@@ -14,6 +14,7 @@ import {
     uuidv7,
 } from '../rules';
 import type { Dated } from '../wire';
+import { branchHandlers } from './branch';
 import { type Answers, customQuestionHandlers } from './customQuestion';
 import { planOldPatientHistory, writeOldPatientHistory } from './migration';
 
@@ -53,12 +54,54 @@ export function createMinimalPatient(input: MinimalPatientInput): PatientRow {
         custom: {},
         notes: input.notes ?? null,
         legacyRef: input.legacyRef ?? null,
+        branchId: input.branchId ?? null,
         createdAt: new Date(),
     };
 
     getDb().patients.push(row);
     save();
     return row;
+}
+
+type Filters = Pick<RouterInput['patient']['search'], 'branchId' | 'procedureId'>;
+
+function matchesFilters(filters: Filters): (row: PatientRow) => boolean {
+    const { branchId, procedureId } = filters;
+    if (branchId === undefined && procedureId === undefined) return () => true;
+
+    const db = getDb();
+    let carrying: Set<string> | null = null;
+    if (procedureId !== undefined) {
+        const matching = new Set(
+            db.procedureTypes
+                .filter((row) => row.id === procedureId || row.parentId === procedureId)
+                .map((row) => row.id),
+        );
+        const patientOf = new Map(db.appointments.map((row) => [row.id, row.patientId]));
+        const visitAppointment = new Map(db.visits.map((row) => [row.id, row.appointmentId]));
+        const appointmentIds = [
+            ...db.visitProcedures
+                .filter((line) => matching.has(line.procedureId))
+                .map((line) => visitAppointment.get(line.visitId)),
+            ...db.appointmentProcedures
+                .filter((line) => matching.has(line.procedureId))
+                .map((line) => line.appointmentId),
+        ];
+        carrying = new Set(
+            appointmentIds.map((id) => (id === undefined ? undefined : patientOf.get(id))).filter(isDefined),
+        );
+    }
+
+    return (row) =>
+        (branchId === undefined || row.branchId === branchId) && (carrying === null || carrying.has(row.id));
+}
+
+function isDefined<T>(value: T | undefined): value is T {
+    return value !== undefined;
+}
+
+function assertBranch(branchId: string | null | undefined): void {
+    if (branchId) branchHandlers.byId(branchId);
 }
 
 function newestFirst(a: PatientRow, b: PatientRow): number {
@@ -83,13 +126,16 @@ export const patientHandlers = {
 
         const needle = term.toLowerCase();
 
+        const filtered = matchesFilters(input);
+
         return [...getDb().patients]
             .filter(
                 (row) =>
-                    row.name.toLowerCase().includes(needle) ||
-                    (phoneTerm !== null && row.phone.includes(phoneTerm)) ||
-                    row.ref.toLowerCase().includes(needle) ||
-                    (row.legacyRef ?? '').toLowerCase().includes(needle),
+                    (row.name.toLowerCase().includes(needle) ||
+                        (phoneTerm !== null && row.phone.includes(phoneTerm)) ||
+                        row.ref.toLowerCase().includes(needle) ||
+                        (row.legacyRef ?? '').toLowerCase().includes(needle)) &&
+                    filtered(row),
             )
             .sort(newestFirst)
             .slice(...pageOf(input))
@@ -111,7 +157,9 @@ export const patientHandlers = {
     },
 
     recent(input: RouterInput['patient']['recent']): Dated<RouterOutput['patient']['recent']> {
-        const rows = [...getDb().patients].sort(input.order === 'name' ? byName : newestFirst);
+        const rows = getDb()
+            .patients.filter(matchesFilters(input))
+            .sort(input.order === 'name' ? byName : newestFirst);
 
         return {
             patients: rows.slice(...pageOf(input)).map(toPatient),
@@ -181,6 +229,7 @@ export const patientHandlers = {
 
     create(input: RouterInput['patient']['create']): Patient {
         assertRegistrable(input, getDb().settings);
+        assertBranch(input.branchId);
         const custom = customQuestionHandlers.validateIntake(input.custom ?? {});
 
         if (input.old === undefined) {
@@ -219,6 +268,7 @@ export const patientHandlers = {
         const { id, ...patch } = input;
         const current = requirePatient(id);
         assertNotCleared(patch, getDb().settings);
+        assertBranch(patch.branchId);
 
         const custom = patch.custom
             ? customQuestionHandlers.validatePatch(answersOf(current), patch.custom)

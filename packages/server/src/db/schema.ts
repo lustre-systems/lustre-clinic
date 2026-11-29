@@ -73,10 +73,12 @@ export const patients = pgTable(
         custom: jsonb('custom').notNull().default(sql`'{}'::jsonb`),
         notes: text('notes'),
         legacyRef: text('legacy_ref'),
+        branchId: uuid('branch_id').references(() => branches.id),
         createdAt: timestamptz('created_at').notNull().defaultNow(),
     },
     (t) => [
         index('patients_phone_idx').on(t.phone),
+        index('patients_branch_id_idx').on(t.branchId),
         index('patients_legacy_ref_idx').on(t.legacyRef),
         index('patients_name_idx').using('gin', sql`to_tsvector('simple', ${t.name})`),
     ],

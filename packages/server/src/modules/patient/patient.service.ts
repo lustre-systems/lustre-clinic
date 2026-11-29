@@ -1,6 +1,6 @@
 import type { AppointmentStatus } from '@lustre/shared';
 import { ERROR_CODE, type Role, seesPayments, viewOf, WS_EVENT } from '@lustre/shared';
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { db, type Executor } from '../../db/index.ts';
 import {
     appointmentProcedures,
@@ -19,6 +19,7 @@ import { normalizePhone, phoneSearchTerm } from '../../util/phone.ts';
 import { isPatientRef, normalizeRef } from '../../util/ref.ts';
 import { ageFromBirthDate } from '../../util/time.ts';
 import { broadcast } from '../../ws/index.ts';
+import { branchService } from '../branch/branch.service.ts';
 import type { Answers, QuestionnaireGap } from '../customQuestion/customQuestion.service.ts';
 import { customQuestionService } from '../customQuestion/customQuestion.service.ts';
 import { planOldPatientHistory, writeOldPatientHistory } from '../migration/migration.service.ts';
@@ -27,6 +28,7 @@ import type {
     CreatePatientInput,
     OldPatientInput,
     PatientByPhoneInput,
+    PatientFilters,
     RecentPatientsInput,
     SearchPatientInput,
     UpdatePatientInput,
@@ -275,6 +277,64 @@ async function requireRow(id: string): Promise<PatientRow> {
     return row;
 }
 
+function filtered(input: PatientFilters): SQL | undefined {
+    const conditions: SQL[] = [];
+
+    if (input.branchId === null) conditions.push(isNull(patients.branchId));
+    else if (input.branchId !== undefined) conditions.push(eq(patients.branchId, input.branchId));
+
+    if (input.procedureId !== undefined) {
+        const matching = db
+            .select({ id: procedureTypes.id })
+            .from(procedureTypes)
+            .where(
+                or(eq(procedureTypes.id, input.procedureId), eq(procedureTypes.parentId, input.procedureId)),
+            );
+
+        const performed = db
+            .select({ one: sql`1` })
+            .from(visitProcedures)
+            .innerJoin(visits, eq(visits.id, visitProcedures.visitId))
+            .innerJoin(appointments, eq(appointments.id, visits.appointmentId))
+            .where(
+                and(eq(appointments.patientId, patients.id), inArray(visitProcedures.procedureId, matching)),
+            );
+
+        const planned = db
+            .select({ one: sql`1` })
+            .from(appointmentProcedures)
+            .innerJoin(appointments, eq(appointments.id, appointmentProcedures.appointmentId))
+            .where(
+                and(
+                    eq(appointments.patientId, patients.id),
+                    inArray(appointmentProcedures.procedureId, matching),
+                ),
+            );
+
+        const either = or(exists(performed), exists(planned));
+        if (either) conditions.push(either);
+    }
+
+    return conditions.length > 0 ? and(...conditions) : undefined;
+}
+
+async function assertBranch(branchId: string | null | undefined): Promise<void> {
+    if (branchId) await branchService.byId(branchId);
+}
+
+export async function backfillPatientBranches(executor: Executor): Promise<void> {
+    await executor.execute(sql`
+        UPDATE patients SET branch_id = latest.branch_id
+        FROM (
+            SELECT DISTINCT ON (a.patient_id) a.patient_id, a.branch_id
+            FROM appointments a
+            INNER JOIN visits v ON v.appointment_id = a.id
+            ORDER BY a.patient_id, a.is_opening_balance, a.date_unknown, a.starts_at DESC, v.checked_in_at DESC
+        ) AS latest
+        WHERE patients.id = latest.patient_id AND patients.branch_id IS NULL
+    `);
+}
+
 const newestFirst = [desc(patients.createdAt), desc(patients.id)];
 const byName = [asc(patients.name), asc(patients.id)];
 
@@ -289,11 +349,14 @@ export const patientService = {
             .select()
             .from(patients)
             .where(
-                or(
-                    ilike(patients.name, `%${term}%`),
-                    ...(phoneTerm ? [ilike(patients.phone, `%${phoneTerm}%`)] : []),
-                    ilike(patients.ref, `%${term}%`),
-                    ilike(patients.legacyRef, `%${term}%`),
+                and(
+                    or(
+                        ilike(patients.name, `%${term}%`),
+                        ...(phoneTerm ? [ilike(patients.phone, `%${phoneTerm}%`)] : []),
+                        ilike(patients.ref, `%${term}%`),
+                        ilike(patients.legacyRef, `%${term}%`),
+                    ),
+                    filtered(input),
                 ),
             )
             .orderBy(...newestFirst)
@@ -321,14 +384,16 @@ export const patientService = {
     },
 
     async recent(input: RecentPatientsInput): Promise<RecentPatients> {
+        const where = filtered(input);
         const rows = await db
             .select()
             .from(patients)
+            .where(where)
             .orderBy(...(input.order === 'name' ? byName : newestFirst))
             .limit(input.limit)
             .offset(input.offset ?? 0);
 
-        const [counted] = await db.select({ total: sql<number>`COUNT(*)::int` }).from(patients);
+        const [counted] = await db.select({ total: sql<number>`COUNT(*)::int` }).from(patients).where(where);
 
         return { patients: rows.map(toPatient), total: counted?.total ?? 0 };
     },
@@ -396,6 +461,7 @@ export const patientService = {
 
     async create(input: CreatePatientInput): Promise<Patient> {
         await assertRegistrable(input);
+        await assertBranch(input.branchId);
         const custom = await customQuestionService.validateIntake(input.custom);
 
         const values = {
@@ -407,6 +473,7 @@ export const patientService = {
             custom,
             notes: input.notes ?? null,
             legacyRef: input.legacyRef ?? null,
+            branchId: input.branchId ?? null,
         };
 
         if (input.old === undefined) {
@@ -431,6 +498,7 @@ export const patientService = {
     async update({ id, ...patch }: UpdatePatientInput): Promise<Patient> {
         const current = await requireRow(id);
         assertNotCleared(patch, await settingsService.patientRequirements());
+        await assertBranch(patch.branchId);
 
         const custom = patch.custom
             ? await customQuestionService.validatePatch(answersOf(current), patch.custom)
@@ -566,6 +634,7 @@ export const patientService = {
             gender: input.gender ?? null,
             notes: input.notes ?? null,
             legacyRef: input.legacyRef ?? null,
+            branchId: input.branchId ?? null,
         });
     },
 

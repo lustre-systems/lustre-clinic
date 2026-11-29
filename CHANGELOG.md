@@ -8,6 +8,10 @@ listed.
 
 ## [Unreleased]
 
+- Every patient now belongs to a branch. Existing patients were given the branch of their latest visit; patients who never visited show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record.
+
+- The Patients list can be filtered by branch (including "No branch") and by procedure, for example to find everyone still carrying the placeholder procedure from the migration. Both filters work together with the search.
+
 ## [1.11.0] - 2026-11-02
 
 - A clinic kept on one phone backs itself up to Google Drive. Settings → Backups links the phone's Google account; a copy then goes to a hidden folder in it once a day when the clinic has changed, and the last 14 are kept. The same screen has Back up now, restores any backup, deletes them all, and unlinks. The card at the top of Settings shows the backup status, and a warning over the day and in Settings says when backups are off, need a new sign-in, or are behind. On a new phone or after reinstalling, "Restore from Google Drive" on the "Connect to the clinic" screen brings the newest one back. The backups do not show in Drive and can only be restored from the app. This needs the new APK.

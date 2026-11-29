@@ -25,6 +25,7 @@ import {
     visits,
 } from '../src/db/schema.ts';
 import { logger } from '../src/logger.ts';
+import { backfillPatientBranches } from '../src/modules/patient/patient.service.ts';
 import { seedService } from '../src/modules/seed/seed.service.ts';
 import { buildRef } from '../src/util/ref.ts';
 
@@ -1074,6 +1075,7 @@ await db.transaction(async (tx) => {
     if (planRows.length > 0) await tx.insert(appointmentProcedures).values(planRows);
     await tx.insert(visits).values(visitRows);
     if (lineRows.length > 0) await tx.insert(visitProcedures).values(lineRows);
+    await backfillPatientBranches(tx);
     if (paymentRows.length > 0) await tx.insert(payments).values(paymentRows);
     await tx.insert(reminders).values(reminderRows);
 

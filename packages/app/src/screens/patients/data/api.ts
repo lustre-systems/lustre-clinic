@@ -2,6 +2,7 @@ import { errorCodeOf, isOffline, trpcClient } from '../../../api';
 import type { PatientRequirements } from '../../../components/domain/patientDraft';
 import { arrivalQueue } from '../../day/chair';
 import { checkInTimes, api as dayApi } from '../../day/data';
+import type { Branch, ProcedureCategory } from '../../day/data/types';
 import { clinicOffsetNow, todayKey } from '../../day/time';
 import { PatientsRequestError } from './requestError';
 import type {
@@ -12,6 +13,7 @@ import type {
     Patient,
     PatientBalance,
     PatientDetail,
+    PatientFilters,
     RecentPatients,
     RefEdit,
     SettleInput,
@@ -62,6 +64,14 @@ interface OutstandingRow {
 export const patientsApi = {
     listBranches: () => dayApi.branches(),
 
+    everyBranch(): Promise<Branch[]> {
+        return wrap(() => trpcClient.branch.list.query({ includeInactive: true }));
+    },
+
+    everyProcedure(): Promise<ProcedureCategory[]> {
+        return wrap(() => trpcClient.procedure.tree.query({ includeInactive: true }));
+    },
+
     schedule: () => dayApi.schedule(),
 
     async requirements(): Promise<PatientRequirements> {
@@ -76,12 +86,17 @@ export const patientsApi = {
         return rows.map((row) => ({ ...row, options: optionsOf(row.options) }));
     },
 
-    search(q: string, offset = 0, limit = PAGE_SIZE): Promise<Patient[]> {
-        return wrap(() => trpcClient.patient.search.query({ q: q.trim(), limit, offset }));
+    search(q: string, offset = 0, filters: PatientFilters = {}, limit = PAGE_SIZE): Promise<Patient[]> {
+        return wrap(() => trpcClient.patient.search.query({ q: q.trim(), ...filters, limit, offset }));
     },
 
-    recent(offset = 0, order: 'newest' | 'name' = 'newest', limit = PAGE_SIZE): Promise<RecentPatients> {
-        return wrap(() => trpcClient.patient.recent.query({ order, limit, offset }));
+    recent(
+        offset = 0,
+        order: 'newest' | 'name' = 'newest',
+        filters: PatientFilters = {},
+        limit = PAGE_SIZE,
+    ): Promise<RecentPatients> {
+        return wrap(() => trpcClient.patient.recent.query({ order, ...filters, limit, offset }));
     },
 
     byId(id: string): Promise<PatientDetail> {

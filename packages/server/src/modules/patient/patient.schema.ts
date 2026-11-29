@@ -19,6 +19,7 @@ export const createPatientInput = z.object({
     custom: customAnswers.default({}),
     notes: z.string().trim().max(4000).nullish(),
     legacyRef: legacyRef.nullish(),
+    branchId: z.uuid().nullish(),
     old: oldPatientInput.optional(),
 });
 
@@ -32,6 +33,7 @@ export const updatePatientInput = z.object({
     custom: customAnswers.optional(),
     notes: z.string().trim().max(4000).nullish(),
     legacyRef: legacyRef.nullish(),
+    branchId: z.uuid().nullish(),
 });
 
 const page = {
@@ -39,12 +41,22 @@ const page = {
     offset: z.number().int().min(0).max(1_000_000).default(0),
 };
 
+const filters = {
+    branchId: z.uuid().nullable().optional(),
+    procedureId: z.uuid().optional(),
+};
+
 export const searchPatientInput = z.object({
     q: z.string().trim().max(120),
+    ...filters,
     ...page,
 });
 
-export const recentPatientsInput = z.object({ order: z.enum(['newest', 'name']).default('newest'), ...page });
+export const recentPatientsInput = z.object({
+    order: z.enum(['newest', 'name']).default('newest'),
+    ...filters,
+    ...page,
+});
 
 export const patientByIdInput = z.object({ id: z.uuid() });
 
@@ -69,4 +81,5 @@ export type SearchPatientInput = FirstPageByDefault<z.infer<typeof searchPatient
 export type RecentPatientsInput = FirstPageByDefault<Omit<z.infer<typeof recentPatientsInput>, 'order'>> & {
     order?: z.infer<typeof recentPatientsInput>['order'];
 };
+export type PatientFilters = Pick<SearchPatientInput, 'branchId' | 'procedureId'>;
 export type PatientByPhoneInput = z.infer<typeof patientByPhoneInput>;

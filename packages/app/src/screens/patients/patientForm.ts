@@ -37,6 +37,7 @@ export type PatientForm = {
     gender: string;
     answers: Draft;
     notes: string;
+    branchId: string;
     old: OldPatientForm;
 };
 
@@ -58,7 +59,11 @@ export function prefillOf(term: string): PatientPrefill | null {
     return PHONE_LIKE.test(text) && /\d/.test(text) ? { phone: text } : { name: text };
 }
 
-export function emptyForm(questions: CustomQuestion[], prefill?: PatientPrefill): PatientForm {
+export function emptyForm(
+    questions: CustomQuestion[],
+    prefill?: PatientPrefill,
+    branchId: string | null = null,
+): PatientForm {
     return {
         name: prefill && 'name' in prefill ? prefill.name : '',
         phone: prefill && 'phone' in prefill ? prefill.phone : '',
@@ -68,6 +73,7 @@ export function emptyForm(questions: CustomQuestion[], prefill?: PatientPrefill)
         gender: '',
         answers: blankAnswers(questions),
         notes: '',
+        branchId: branchId ?? '',
         old: EMPTY_OLD,
     };
 }
@@ -85,6 +91,7 @@ export function formOf(patient: Patient, questions: CustomQuestion[]): PatientFo
         gender: patient.gender ?? '',
         answers,
         notes: patient.notes ?? '',
+        branchId: patient.branchId ?? '',
         old: EMPTY_OLD,
     };
 }
@@ -216,6 +223,7 @@ export function createInputOf(
         gender: orNull(form.gender),
         custom: answersOf(form, questions, (key) => isAnswered(form.answers[key] ?? '')),
         notes: orNull(form.notes),
+        branchId: orNull(form.branchId),
         ...(form.old.on ? { old: oldInputOf(form) } : {}),
     };
 }
@@ -239,6 +247,7 @@ export function updateInputOf(
     if (form.gender !== initial.gender) patch.gender = orNull(form.gender);
     if (form.notes.trim() !== initial.notes.trim()) patch.notes = orNull(form.notes);
     if (form.age.trim() !== initial.age.trim()) patch.birthDate = birthDateInputOf(form.age, today);
+    if (form.branchId !== initial.branchId) patch.branchId = orNull(form.branchId);
 
     const custom = answersOf(
         form,

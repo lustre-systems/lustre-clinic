@@ -38,6 +38,7 @@ export interface PatientRow {
     custom: Record<string, unknown>;
     notes: string | null;
     legacyRef: string | null;
+    branchId: string | null;
     createdAt: Date;
 }
 
@@ -304,6 +305,10 @@ export function revive(parsed: DemoDb): DemoDb {
         delete single.nextProcedureTooth;
         visit.nextAppointmentId ??= null;
     }
+    if (parsed.patients?.some((row) => row.branchId === undefined)) {
+        for (const row of parsed.patients) row.branchId ??= null;
+        backfillPatientBranches(parsed);
+    }
     if (typeof parsed.settings?.updatedAt === 'string') {
         parsed.settings.updatedAt = new Date(parsed.settings.updatedAt);
     }
@@ -321,4 +326,24 @@ export async function loadStored(): Promise<DemoDb | null> {
     } catch {
         return null;
     }
+}
+
+export function backfillPatientBranches(db: DemoDb): void {
+    const visited = new Set(db.visits.map((visit) => visit.appointmentId));
+    const latest = new Map<string, AppointmentRow>();
+    for (const appointment of db.appointments) {
+        if (!visited.has(appointment.id)) continue;
+        const held = latest.get(appointment.patientId);
+        if (!held || laterVisit(appointment, held)) latest.set(appointment.patientId, appointment);
+    }
+    for (const patient of db.patients) {
+        if (patient.branchId !== null) continue;
+        patient.branchId = latest.get(patient.id)?.branchId ?? null;
+    }
+}
+
+function laterVisit(a: AppointmentRow, b: AppointmentRow): boolean {
+    if (a.isOpeningBalance !== b.isOpeningBalance) return !a.isOpeningBalance;
+    if (a.dateUnknown !== b.dateUnknown) return !a.dateUnknown;
+    return a.startsAt.getTime() > b.startsAt.getTime();
 }

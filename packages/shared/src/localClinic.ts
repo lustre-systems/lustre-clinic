@@ -70,6 +70,7 @@ const patient = z.object({
     custom: z.record(z.string(), z.unknown()),
     notes: z.string().nullable(),
     legacyRef: z.string().nullable(),
+    branchId: uuid.nullable().default(null),
     createdAt: instant,
 });
 

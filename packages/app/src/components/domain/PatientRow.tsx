@@ -15,11 +15,12 @@ export type PatientSummary = Pick<SearchedPatient, 'name' | 'phone'> &
 export type PatientRowProps = {
     patient: PatientSummary;
     balance?: number;
+    branch?: string;
     onPress?: () => void;
     testID?: string;
 };
 
-export function PatientRow({ patient, balance = 0, onPress, testID }: PatientRowProps) {
+export function PatientRow({ patient, balance = 0, branch, onPress, testID }: PatientRowProps) {
     const { id, name, phone, age, gender } = patient;
     const t = useT();
 
@@ -30,7 +31,7 @@ export function PatientRow({ patient, balance = 0, onPress, testID }: PatientRow
         .filter((part): part is string => Boolean(part))
         .join(' ');
 
-    const meta = [phone && phoneText(phone), person].filter(Boolean).join(' · ');
+    const meta = [phone && phoneText(phone), person, branch].filter(Boolean).join(' · ');
     const spoken = [
         name,
         phone,
