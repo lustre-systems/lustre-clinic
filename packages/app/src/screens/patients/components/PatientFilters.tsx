@@ -4,7 +4,7 @@ import { Chevron, DropdownMenu, type MenuAnchor, Sheet } from '../../../componen
 import { useT } from '../../../i18n';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import type { Branch, ProcedureCategory } from '../../day/data/types';
-import { type BranchFilter, NO_BRANCH } from '../branches';
+import { type BranchFilter, hasBranches, NO_BRANCH } from '../branches';
 
 const MENU_GAP = 8;
 const ALL = '__all__';
@@ -49,7 +49,7 @@ export function PatientFilters({
 
     return (
         <View style={styles.row}>
-            {branches.length > 0 ? (
+            {hasBranches(branches) || branch.kind !== 'all' ? (
                 <FilterChip
                     ref={button}
                     label={t(branchLabel)}

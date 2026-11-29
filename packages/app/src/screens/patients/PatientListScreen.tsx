@@ -76,7 +76,6 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
     const filterKey = [branch.kind === 'branch' ? branch.id : branch.kind, procedureId ?? 'any'];
 
     const branches = useQuery(['branches', 'all'], () => patientsApi.everyBranch());
-    const several = (branches.data?.length ?? 0) > 1;
     const procedures = useQuery(['procedures', 'all'], () => patientsApi.everyProcedure());
 
     const { granted } = useRole();
@@ -181,7 +180,7 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
                                 patient={item.patient}
                                 balance={item.balance}
                                 branch={
-                                    several && item.branchId !== undefined
+                                    item.branchId !== undefined
                                         ? branchLabelOf(item.branchId, branches.data, t)
                                         : undefined
                                 }

@@ -30,12 +30,21 @@ export function branchOptionsOf(
     ];
 }
 
+export function hasBranches(branches: readonly Pick<Branch, 'active'>[] | undefined): boolean {
+    return (branches ?? []).filter((branch) => branch.active).length > 1;
+}
+
+export function choosesBranch(branches: readonly BranchSummary[] | undefined, current: string): boolean {
+    if (hasBranches(branches)) return true;
+    return current !== '' && !(branches ?? []).some((branch) => branch.active && branch.id === current);
+}
+
 export function branchLabelOf(
     branchId: string | null,
     branches: readonly BranchSummary[] | undefined,
     t: (copy: string) => string,
 ): string | undefined {
-    if (!branches || branches.length === 0) return undefined;
+    if (!branches || !hasBranches(branches)) return undefined;
     if (branchId === null) return t(NO_BRANCH);
     return branches.find((branch) => branch.id === branchId)?.name;
 }

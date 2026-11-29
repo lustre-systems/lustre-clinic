@@ -8,7 +8,7 @@ listed.
 
 ## [Unreleased]
 
-- Every patient now belongs to a branch. Existing patients were given the branch of their latest visit; patients who never visited show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record.
+- Every patient now belongs to a branch. Existing patients were given the branch of their latest visit; patients who never visited show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record. A clinic with only one branch never sees any of this: new patients go on that branch by themselves.
 
 - The Patients list can be filtered by branch (including "No branch") and by procedure, for example to find everyone still carrying the placeholder procedure from the migration. Both filters work together with the search.
 

@@ -16,7 +16,7 @@ import { useRole } from '../../shell/useRole';
 import { border, color, radius, size, space, Text } from '../../theme';
 import { scheduledBranch, usePickedBranch } from '../day/currentBranch';
 import { todayKey } from '../day/time';
-import { branchOptionsOf, defaultBranchOf } from './branches';
+import { branchOptionsOf, choosesBranch, defaultBranchOf } from './branches';
 import { AnswerEditor, ReadOnlyAnswer } from './components/AnswerEditor';
 import { BasicsCard } from './components/BasicsCard';
 import { displayAnswer, isEditable } from './components/customFields';
@@ -309,7 +309,7 @@ export function PatientEditScreen({
                             }
                         />
 
-                        {branches.data && branches.data.length > 0 ? (
+                        {branches.data && choosesBranch(branches.data, form.branchId) ? (
                             <View style={styles.section}>
                                 <Text variant="eyebrow" tone="muted" style={styles.eyebrow}>
                                     {t('BRANCH')}

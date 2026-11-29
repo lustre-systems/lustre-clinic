@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { setRuntimeLocale } from '../../i18n/runtime';
-import { ALL_BRANCHES, branchFilterInput, branchLabelOf, branchOptionsOf, defaultBranchOf } from './branches';
+import {
+    ALL_BRANCHES,
+    branchFilterInput,
+    branchLabelOf,
+    branchOptionsOf,
+    choosesBranch,
+    defaultBranchOf,
+    hasBranches,
+} from './branches';
 import {
     displayAnswer,
     fromDraft,
@@ -884,9 +892,23 @@ describe('the patient branch', () => {
     });
 
     it('says when a patient has no branch, and stays quiet before branches load', () => {
-        expect(branchLabelOf('main', [main], english)).toBe('Main');
-        expect(branchLabelOf(null, [main], english)).toBe('No branch');
+        expect(branchLabelOf('main', [main, second], english)).toBe('Main');
+        expect(branchLabelOf(null, [main, second], english)).toBe('No branch');
         expect(branchLabelOf('main', undefined, english)).toBeUndefined();
+    });
+
+    it('never mentions the branch at a clinic with only one open', () => {
+        expect(hasBranches([main, closed])).toBe(false);
+        expect(hasBranches([main, second])).toBe(true);
+        expect(branchLabelOf('main', [main, closed], english)).toBeUndefined();
+        expect(branchLabelOf(null, [main], english)).toBeUndefined();
+    });
+
+    it('asks for a branch only when there is a choice to make', () => {
+        expect(choosesBranch([main], 'main')).toBe(false);
+        expect(choosesBranch([main, closed], 'main')).toBe(false);
+        expect(choosesBranch([main, second], 'main')).toBe(true);
+        expect(choosesBranch([main, closed], 'closed')).toBe(true);
     });
 
     it('sends the branch on registration and only when it moved on an edit', () => {
