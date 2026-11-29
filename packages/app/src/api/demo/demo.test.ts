@@ -1220,6 +1220,52 @@ describe('patient branches and list filters', () => {
         expect(unplaced.patients.map((row) => row.id)).toContain(booked.patientId);
     });
 
+    it('refuses to book a new patient into a branch that does not exist', () => {
+        expect(() =>
+            appointmentHandlers.create({
+                patient: { kind: 'new', name: 'Nowhere', phone: '01055550002', birthDate: '1990-01-01' },
+                branchId: '0192f000-0000-7000-8000-00000000dead',
+                startsAt: new Date(instantAt(today(), 23 * 60)).toISOString(),
+                offsetMinutes: offsetMinutes(),
+            }),
+        ).toThrow();
+        expect(getDb().patients.some((row) => row.name === 'Nowhere')).toBe(false);
+    });
+
+    it('breaks a tie on the appointment time by the later check-in', async () => {
+        const { backfillPatientBranches } = await import('./db');
+        const db = getDb();
+        const [main, second] = db.branches;
+        const patient = db.patients[0];
+        if (!main || !second || !patient) throw new Error('the demo seeds branches and patients');
+
+        db.appointments = db.appointments.filter((row) => row.patientId !== patient.id);
+        const at = new Date('2026-05-01T09:00:00.000Z');
+        for (const [index, branch] of [second, main].entries()) {
+            const appointmentId = `0192f000-0000-7000-8000-00000000000${index}`;
+            db.appointments.push({
+                ...(db.appointments[0] as (typeof db.appointments)[number]),
+                id: appointmentId,
+                patientId: patient.id,
+                branchId: branch.id,
+                startsAt: at,
+                isOpeningBalance: false,
+                dateUnknown: false,
+            });
+            db.visits.push({
+                ...(db.visits[0] as (typeof db.visits)[number]),
+                id: `0192f000-0000-7000-8000-00000000010${index}`,
+                appointmentId,
+                checkedInAt: new Date(at.getTime() + index * 60_000),
+            });
+        }
+        patient.branchId = null;
+
+        backfillPatientBranches(db);
+
+        expect(patient.branchId as string | null).toBe(main.id);
+    });
+
     it('filters by a procedure the patient had or has planned', () => {
         const db = getDb();
         const line = db.visitProcedures[0];

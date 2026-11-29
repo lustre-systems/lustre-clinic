@@ -36,6 +36,7 @@ export function PatientRow({ patient, balance = 0, branch, onPress, testID }: Pa
         name,
         phone,
         age === null || age === undefined ? null : t(age === 1 ? '1 year' : '{count} years', { count: age }),
+        branch,
         balance > 0 ? t('Owes {amount}', { amount: formatMoney(balance) }) : null,
     ]
         .filter(Boolean)

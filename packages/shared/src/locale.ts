@@ -278,7 +278,7 @@ export const COPY_AR = {
     'Any procedure': 'أي إجراء',
     'Filter by branch': 'تصفية حسب الفرع',
     'Filter by procedure': 'تصفية حسب الإجراء',
-    'Patients who had': 'المرضى الذين أجروا',
+    'Patients with this procedure': 'المرضى الذين لديهم هذا الإجراء',
     '{name} (retired)': '{name} (متوقف)',
     'Nobody matches these filters.': 'لا أحد يطابق هذه التصفية.',
     'Nobody owes anything.': 'لا أحد عليه مستحقات.',

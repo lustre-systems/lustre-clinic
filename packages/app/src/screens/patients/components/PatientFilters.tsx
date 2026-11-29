@@ -91,7 +91,7 @@ export function PatientFilters({
             <Sheet
                 visible={picking}
                 onClose={() => setPicking(false)}
-                title="Patients who had"
+                title="Patients with this procedure"
                 scrollBody
                 maxHeightRatio={0.8}
             >

@@ -95,8 +95,8 @@ export function PatientEditScreen({
         [questions.data],
     );
 
-    const branchesSettled = branches.data !== undefined || branches.error !== undefined;
-    const scheduleSettled = !creating || schedule.data !== undefined || schedule.error !== undefined;
+    const branchesSettled = branches.data !== undefined || (!creating && branches.error !== undefined);
+    const scheduleSettled = !creating || schedule.data !== undefined;
 
     const initial = useMemo<PatientForm | null>(() => {
         if (!questions.data || !requirements.data || !branchesSettled || !scheduleSettled) return null;
@@ -130,8 +130,16 @@ export function PatientEditScreen({
     const [savedRef, setSavedRef] = useState<string | null>(null);
     const refBaseline = refBaselineOf(initial, seededRef, savedRef);
 
-    const loading = questions.loading || requirements.loading || record.loading;
-    const failed = questions.error ?? requirements.error ?? record.error;
+    const loading =
+        questions.loading ||
+        requirements.loading ||
+        record.loading ||
+        (creating && (branches.loading || schedule.loading));
+    const failed =
+        questions.error ??
+        requirements.error ??
+        record.error ??
+        (creating ? (branches.error ?? schedule.error) : undefined);
 
     const requires: PatientRequirements | undefined = requirements.data;
     const blank = form && requires ? blankBasics(form, requires) : [];
@@ -235,6 +243,8 @@ export function PatientEditScreen({
                         questions.refetch();
                         requirements.refetch();
                         record.refetch();
+                        branches.refetch();
+                        if (creating) schedule.refetch();
                     }}
                     weight="panel"
                 />

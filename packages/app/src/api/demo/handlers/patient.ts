@@ -42,6 +42,7 @@ type MinimalPatientInput = Omit<RouterInput['patient']['create'], 'custom'>;
 
 export function createMinimalPatient(input: MinimalPatientInput): PatientRow {
     assertRegistrable(input, getDb().settings);
+    assertBranch(input.branchId);
 
     const row: PatientRow = {
         id: uuidv7(),
