@@ -44,6 +44,15 @@ export const QUADRANTS: Quadrant[] = ['UR', 'UL', 'LL', 'LR'].map((key) => {
     };
 });
 
+export function quadrantsMatching(term: string): Quadrant[] {
+    const query = term.trim().toUpperCase();
+    if (!query) return QUADRANTS;
+    return QUADRANTS.map((quadrant) => ({
+        ...quadrant,
+        codes: quadrant.codes.filter((code) => code.includes(query)),
+    })).filter((quadrant) => quadrant.codes.length > 0);
+}
+
 const TOOTH_ORDER = new Map<string, number>(
     QUADRANTS.flatMap((quadrant, index) =>
         quadrant.codes.map((code, at) => [code, index * 100 + at] as const),

@@ -1,10 +1,10 @@
 import type { Tooth } from '@lustre/shared';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SearchField, Sheet } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { border, color, radius, space, Text } from '../../../theme';
-import { QUADRANTS } from '../procedures';
+import { quadrantsMatching } from '../procedures';
 
 export type ToothSheetProps = {
     visible: boolean;
@@ -16,12 +16,7 @@ export type ToothSheetProps = {
 export function ToothSheet({ visible, onClose, onPick, required }: ToothSheetProps) {
     const t = useT();
     const [term, setTerm] = useState('');
-    const query = term.trim().toUpperCase();
-
-    const quadrants = QUADRANTS.map((quadrant) => ({
-        ...quadrant,
-        codes: query ? quadrant.codes.filter((code) => code.includes(query)) : quadrant.codes,
-    })).filter((quadrant) => quadrant.codes.length > 0);
+    const quadrants = quadrantsMatching(term);
 
     function pick(tooth: Tooth | null) {
         if (!visible) return;
@@ -68,7 +63,7 @@ export function ToothSheet({ visible, onClose, onPick, required }: ToothSheetPro
                     {t('No matching teeth.')}
                 </Text>
             ) : (
-                <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
+                <View>
                     {quadrants.map((quadrant) => (
                         <View key={quadrant.key} style={styles.quadrant}>
                             <Text variant="eyebrow" tone="muted">
@@ -91,14 +86,13 @@ export function ToothSheet({ visible, onClose, onPick, required }: ToothSheetPro
                             </View>
                         </View>
                     ))}
-                </ScrollView>
+                </View>
             )}
         </Sheet>
     );
 }
 
 const styles = StyleSheet.create({
-    scroll: { maxHeight: 360 },
     quadrant: { gap: space[2], marginBottom: space[4] },
     teeth: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1.5] },
     tooth: {

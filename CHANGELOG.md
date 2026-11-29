@@ -8,6 +8,8 @@ listed.
 
 ## [Unreleased]
 
+- The tooth picker shows every tooth again. The lower right teeth were cut off below the list and could only be reached by searching for them.
+
 ## [1.11.0] - 2026-11-02
 
 - A clinic kept on one phone backs itself up to Google Drive. Settings → Backups links the phone's Google account; a copy then goes to a hidden folder in it once a day when the clinic has changed, and the last 14 are kept. The same screen has Back up now, restores any backup, deletes them all, and unlinks. The card at the top of Settings shows the backup status, and a warning over the day and in Settings says when backups are off, need a new sign-in, or are behind. On a new phone or after reinstalling, "Restore from Google Drive" on the "Connect to the clinic" screen brings the newest one back. The backups do not show in Drive and can only be restored from the app. This needs the new APK.
