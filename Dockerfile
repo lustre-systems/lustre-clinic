@@ -8,7 +8,7 @@
 # pg_dump and pg_restore must be the same major version as the database (17, per
 # §2 and compose.yaml). The binary is Bun's musl build, which needs the C++
 # runtime that Alpine does not ship by default.
-FROM alpine:3.22
+FROM alpine:3.24
 
 RUN apk add --no-cache postgresql17-client libstdc++ libgcc ca-certificates
 
