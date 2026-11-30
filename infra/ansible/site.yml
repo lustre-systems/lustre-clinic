@@ -59,6 +59,10 @@
       ansible.builtin.import_tasks: tasks/base.yml
       tags: [base]
 
+    - name: Nightly updates and reboots
+      ansible.builtin.import_tasks: tasks/updates.yml
+      tags: [updates]
+
     - name: Power cuts
       ansible.builtin.import_tasks: tasks/power.yml
       tags: [power]

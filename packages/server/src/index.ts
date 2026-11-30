@@ -6,6 +6,7 @@ import { healthService } from './modules/health/health.service.ts';
 import { settingsService } from './modules/settings/settings.service.ts';
 import { alert, startMonitoring, stopMonitoring } from './monitoring/index.ts';
 import { createServer } from './server.ts';
+import { disconnectAll } from './ws/index.ts';
 
 startMonitoring({ isHealthy: async () => (await healthService.check()).ok });
 
@@ -34,11 +35,26 @@ const server = createServer();
 
 logger.info({ port: server.port }, 'lustre server listening');
 
-function shutdown(signal: string) {
+// Under compose.yaml's stop_grace_period, so a stuck request ends here rather
+// than in Docker's SIGKILL.
+const DRAIN_TIMEOUT_MS = 20_000;
+let stopping = false;
+
+async function shutdown(signal: string) {
+    if (stopping) return;
+    stopping = true;
     logger.info({ signal }, 'shutting down');
     backupJob.stop();
     stopMonitoring();
-    server.stop();
+    // Phones hold their socket open indefinitely, and server.stop() waits on
+    // them too, so they are told to go first. They reconnect once it is back.
+    disconnectAll();
+    const drained = await Promise.race([
+        server.stop().then(() => true),
+        Bun.sleep(DRAIN_TIMEOUT_MS).then(() => false),
+    ]);
+    if (!drained)
+        logger.warn({ timeoutMs: DRAIN_TIMEOUT_MS }, 'requests still open at shutdown; exiting anyway');
     process.exit(0);
 }
 

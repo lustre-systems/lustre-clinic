@@ -1,0 +1,90 @@
+# Security updates install themselves every night at 05:00, while the clinic
+# is closed, and the server reboots when an update needs it. Nothing upgrades
+# or reboots while a phone is connected: files/lustre-maintenance waits for
+# the clinic to go quiet and skips the night if it never does.
+
+- name: Unattended upgrades
+  ansible.builtin.apt:
+    name: [unattended-upgrades, apt-listchanges, curl]
+    state: present
+
+- name: Run apt every day
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+# Debian's default only takes Debian's own archive. Docker and Tailscale come
+# from their own repositories and would otherwise never update. The reboot is
+# left to lustre-maintenance, which drains the app first.
+- name: Upgrade Docker and Tailscale too
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52lustre-unattended-upgrades
+    content: |
+      Unattended-Upgrade::Origins-Pattern {
+              "origin=Docker,label=Docker CE";
+              "origin=Tailscale,label=Tailscale";
+      };
+      Unattended-Upgrade::Automatic-Reboot "false";
+      Dpkg::Options {
+              "--force-confdef";
+              "--force-confold";
+      };
+    mode: "0644"
+
+- name: Maintenance script
+  ansible.builtin.copy:
+    src: lustre-maintenance
+    dest: /usr/local/bin/lustre-maintenance
+    mode: "0755"
+
+- name: Systemd drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    mode: "0755"
+  loop: [apt-daily.timer, apt-daily-upgrade.timer, apt-daily-upgrade.service]
+
+- name: Fetch package lists before the window
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/apt-daily.timer.d/lustre.conf
+    content: |
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* 04:00
+      RandomizedDelaySec=30m
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Upgrade at 05:00
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/apt-daily-upgrade.timer.d/lustre.conf
+    content: |
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* 05:00
+      RandomizedDelaySec=0
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Wait for the clinic to be idle, then reboot if needed
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/apt-daily-upgrade.service.d/lustre.conf
+    content: |
+      [Service]
+      Environment=LUSTRE_CLINIC={{ inventory_hostname }}
+      ExecStartPre=/usr/local/bin/lustre-maintenance wait-idle
+      ExecStartPost=/usr/local/bin/lustre-maintenance reboot-if-required
+      TimeoutStartSec=infinity
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Timers are on
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: [apt-daily.timer, apt-daily-upgrade.timer]

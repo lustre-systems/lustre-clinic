@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# The nightly maintenance window (tasks/updates.yml). Hooked into
+# apt-daily-upgrade.service, which the timer starts at 05:00:
+#
+#   wait-idle            before the upgrade: hold until no phone is connected
+#   reboot-if-required   after the upgrade: drain the app, then reboot
+#
+# "Idle" is no established TCP connection to the app's port inside any server
+# container: no open request and no phone holding its live socket. It has to
+# stay that way for QUIET_FOR seconds, so a gap between two requests from the
+# same phone does not count. If the clinic never goes idle before DEADLINE the
+# night is skipped (the unit fails, apt upgrades nothing) and tomorrow tries
+# again. Discord is told once a reboot has been waiting for STALE_DAYS.
+set -uo pipefail
+
+CLINIC=${LUSTRE_CLINIC:?set LUSTRE_CLINIC}
+ENV_FILE=${LUSTRE_ENV_FILE:-/opt/lustre-prod/.env}
+APP_PORT=${LUSTRE_APP_PORT:-3000}
+DEADLINE=${LUSTRE_MAINTENANCE_DEADLINE:-07:00}
+QUIET_FOR=${LUSTRE_MAINTENANCE_QUIET_FOR:-120}
+POLL=${LUSTRE_MAINTENANCE_POLL:-15}
+STALE_DAYS=${LUSTRE_MAINTENANCE_STALE_DAYS:-3}
+DRAIN_TIMEOUT=${LUSTRE_MAINTENANCE_DRAIN_TIMEOUT:-30}
+REBOOT_FLAG=/var/run/reboot-required
+
+log() {
+    printf '%s\n' "$*" >&2
+}
+
+# Fire and forget, unlike lustre-power-alert's outbox: at 05:00 the network is
+# up, and a lost note about maintenance costs nothing.
+notify() {
+    local code=$1 summary=$2 url
+    log "ALERT $code: $summary"
+    [[ -r $ENV_FILE ]] || return 0
+    url=$(sed -n 's/^DISCORD_WEBHOOK_URL=//p' "$ENV_FILE" | tail -n 1)
+    [[ $url == https://* ]] || return 0
+    curl -fsS --max-time 10 -H 'content-type: application/json' \
+        -d "{\"content\":\"**$CLINIC** \`$code\`\\n$summary\"}" \
+        "$url" >/dev/null 2>&1 || log "could not reach Discord"
+}
+
+server_containers() {
+    docker ps --quiet --filter 'label=com.docker.compose.service=server'
+}
+
+# Established connections on the app's port, read from the container's own
+# network namespace: Docker's NAT hides them from the host's `ss`.
+connections() {
+    local port_hex total=0 id count
+    port_hex=$(printf '%04X' "$APP_PORT")
+    for id in $(server_containers); do
+        count=$(docker exec "$id" cat /proc/net/tcp /proc/net/tcp6 2>/dev/null |
+            awk -v port=":$port_hex" '$4 == "01" && substr($2, length($2) - 4) == port' | wc -l)
+        total=$((total + count))
+    done
+    echo "$total"
+}
+
+warn_if_stale() {
+    [[ -e $REBOOT_FLAG ]] || return 0
+    local age_days=$((($(date +%s) - $(stat -c %Y "$REBOOT_FLAG")) / 86400))
+    if ((age_days >= STALE_DAYS)); then
+        notify maintenance.reboot_overdue \
+            "A security reboot has waited ${age_days} days: a phone was connected every night between 05:00 and $DEADLINE. Close the app overnight or reboot by hand."
+    fi
+}
+
+wait_idle() {
+    local deadline quiet_since=
+    deadline=$(date -d "today $DEADLINE" +%s)
+    while (($(date +%s) < deadline)); do
+        if (($(connections) == 0)); then
+            quiet_since=${quiet_since:-$(date +%s)}
+            if (($(date +%s) - quiet_since >= QUIET_FOR)); then
+                log "idle for ${QUIET_FOR}s; starting maintenance"
+                return 0
+            fi
+        else
+            quiet_since=
+        fi
+        sleep "$POLL"
+    done
+    log "still busy at $DEADLINE; skipping tonight"
+    warn_if_stale
+    return 1
+}
+
+reboot_if_required() {
+    if [[ ! -e $REBOOT_FLAG ]]; then
+        log "no reboot needed"
+        return 0
+    fi
+    # The app goes first, while Postgres is still up to answer whatever it is
+    # finishing. A host shutdown would stop every container at once.
+    local ids
+    ids=$(server_containers)
+    if [[ -n $ids ]]; then
+        log "stopping the app"
+        # shellcheck disable=SC2086
+        docker stop --time "$DRAIN_TIMEOUT" $ids >/dev/null
+    fi
+    notify maintenance.reboot "Rebooting for security updates ($(tr '\n' ' ' <"$REBOOT_FLAG.pkgs" 2>/dev/null | cut -c1-200)). Back in about a minute."
+    systemctl reboot
+}
+
+case ${1:-} in
+wait-idle) wait_idle ;;
+reboot-if-required) reboot_if_required ;;
+*)
+    log "usage: $0 wait-idle|reboot-if-required"
+    exit 2
+    ;;
+esac

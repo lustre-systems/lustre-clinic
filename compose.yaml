@@ -61,6 +61,9 @@ services:
         # clinic laptop's Sandy Bridge CPU has no AVX2.
         build: .
         restart: always
+        # Room for the shutdown in index.ts to finish in-flight requests
+        # (DRAIN_TIMEOUT_MS) before Docker sends SIGKILL.
+        stop_grace_period: 30s
         working_dir: /app
         # The image's ENTRYPOINT is the binary, so a subcommand runs against the
         # live stack: `docker compose run --rm server backup`.

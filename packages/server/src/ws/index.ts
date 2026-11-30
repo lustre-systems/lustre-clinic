@@ -23,6 +23,7 @@ type Socket = ServerWebSocket<WsData>;
 type EventFrame = Extract<WsFrame, { type: 'event' }>;
 
 const REPLAY_LIMIT = 256;
+const WS_CLOSE_GOING_AWAY = 1001;
 
 const epoch = Bun.randomUUIDv7();
 let seq = 0;
@@ -70,6 +71,10 @@ export function disconnectDevice(deviceId: string): void {
 export function disconnectUnprovisioned(): void {
     for (const ws of sockets)
         if (ws.data.deviceId === null) ws.close(WS_CLOSE_REFUSED, 'provisioning required');
+}
+
+export function disconnectAll(): void {
+    for (const ws of sockets) ws.close(WS_CLOSE_GOING_AWAY, 'server shutting down');
 }
 
 export function broadcast(event: WsEvent, payload: { id?: string } = {}): void {
