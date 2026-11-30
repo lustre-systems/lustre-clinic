@@ -153,7 +153,7 @@ services:
             retries: 10
 
     glitchtip-web:
-        image: glitchtip/glitchtip:v4.2.2
+        image: glitchtip/glitchtip:7.0.0
         profiles: [glitchtip]
         restart: always
         environment: &glitchtip-env
@@ -197,7 +197,7 @@ services:
     # Runs the retention purge and the event-ingest queue. Without beat, events
     # accumulate forever regardless of GLITCHTIP_MAX_EVENT_LIFE_DAYS.
     glitchtip-worker:
-        image: glitchtip/glitchtip:v4.2.2
+        image: glitchtip/glitchtip:7.0.0
         profiles: [glitchtip]
         restart: always
         command: ./bin/run-celery-with-beat.sh
@@ -213,7 +213,7 @@ services:
                 condition: service_completed_successfully
 
     glitchtip-migrate:
-        image: glitchtip/glitchtip:v4.2.2
+        image: glitchtip/glitchtip:7.0.0
         profiles: [glitchtip]
         restart: 'no'
         command: ./bin/run-migrate.sh
