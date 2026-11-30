@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
     Button,
     Callout,
+    DropdownField,
     EmptyState,
     ProgressBar,
     SkeletonRows,
@@ -13,6 +14,9 @@ import {
 import { useLocale, useT } from '../../i18n';
 import { useRole } from '../../shell/useRole';
 import { border, color, radius, size, space, Text } from '../../theme';
+import { scheduledBranch, usePickedBranch } from '../day/currentBranch';
+import { todayKey } from '../day/time';
+import { branchOptionsOf, choosesBranch, defaultBranchOf } from './branches';
 import { AnswerEditor, ReadOnlyAnswer } from './components/AnswerEditor';
 import { BasicsCard } from './components/BasicsCard';
 import { displayAnswer, isEditable } from './components/customFields';
@@ -64,6 +68,9 @@ export function PatientEditScreen({
 
     const questions = useQuery(['questions'], () => patientsApi.listQuestions());
     const requirements = useQuery(['requirements'], () => patientsApi.requirements());
+    const branches = useQuery(['branches', 'all'], () => patientsApi.everyBranch());
+    const schedule = useQuery(['schedule'], () => patientsApi.schedule(), { enabled: creating });
+    const picked = usePickedBranch();
     const record = useQuery(
         ['byId', patientId],
         (): Promise<PatientDetail | undefined> =>
@@ -88,11 +95,30 @@ export function PatientEditScreen({
         [questions.data],
     );
 
+    const branchesSettled = branches.data !== undefined || (!creating && branches.error !== undefined);
+    const scheduleSettled = !creating || schedule.data !== undefined;
+
     const initial = useMemo<PatientForm | null>(() => {
-        if (!questions.data || !requirements.data) return null;
-        if (creating) return emptyForm(editable, prefill);
+        if (!questions.data || !requirements.data || !branchesSettled || !scheduleSettled) return null;
+        if (creating) {
+            const open = (branches.data ?? []).filter((branch) => branch.active);
+            const branch = defaultBranchOf(picked, scheduledBranch(todayKey(), schedule.data), open);
+            return emptyForm(editable, prefill, branch);
+        }
         return record.data ? formOf(record.data.patient, editable) : null;
-    }, [creating, prefill, questions.data, requirements.data, record.data, editable]);
+    }, [
+        creating,
+        prefill,
+        questions.data,
+        requirements.data,
+        record.data,
+        editable,
+        branchesSettled,
+        scheduleSettled,
+        branches.data,
+        schedule.data,
+        picked,
+    ]);
 
     const [form, setForm] = useState<PatientForm | null>(null);
     const [seededRef, setSeededRef] = useState<string | null>(null);
@@ -104,8 +130,16 @@ export function PatientEditScreen({
     const [savedRef, setSavedRef] = useState<string | null>(null);
     const refBaseline = refBaselineOf(initial, seededRef, savedRef);
 
-    const loading = questions.loading || requirements.loading || record.loading;
-    const failed = questions.error ?? requirements.error ?? record.error;
+    const loading =
+        questions.loading ||
+        requirements.loading ||
+        record.loading ||
+        (creating && (branches.loading || schedule.loading));
+    const failed =
+        questions.error ??
+        requirements.error ??
+        record.error ??
+        (creating ? (branches.error ?? schedule.error) : undefined);
 
     const requires: PatientRequirements | undefined = requirements.data;
     const blank = form && requires ? blankBasics(form, requires) : [];
@@ -209,6 +243,8 @@ export function PatientEditScreen({
                         questions.refetch();
                         requirements.refetch();
                         record.refetch();
+                        branches.refetch();
+                        if (creating) schedule.refetch();
                     }}
                     weight="panel"
                 />
@@ -272,6 +308,23 @@ export function PatientEditScreen({
                                 ) : null
                             }
                         />
+
+                        {branches.data && choosesBranch(branches.data, form.branchId) ? (
+                            <View style={styles.section}>
+                                <Text variant="eyebrow" tone="muted" style={styles.eyebrow}>
+                                    {t('BRANCH')}
+                                </Text>
+                                <DropdownField
+                                    options={branchOptionsOf(branches.data, form.branchId)}
+                                    value={form.branchId}
+                                    onChange={(branchId) => change({ branchId })}
+                                    accessibilityLabel="Branch"
+                                    hint={form.branchId === '' ? 'Not seen at any branch yet.' : undefined}
+                                    disabled={saving}
+                                    testID="patient-branch"
+                                />
+                            </View>
+                        ) : null}
 
                         <Questions
                             questions={editable}

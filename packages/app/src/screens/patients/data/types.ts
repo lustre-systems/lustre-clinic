@@ -37,8 +37,14 @@ export interface Patient {
     custom: Answers;
     notes: string | null;
     legacyRef: string | null;
+    branchId: string | null;
     createdAt: string;
     age: number | null;
+}
+
+export interface PatientFilters {
+    branchId?: string | null;
+    procedureId?: string;
 }
 
 export interface HistoryProcedure {
@@ -115,6 +121,7 @@ export interface CreatePatientInput {
     gender?: string | null;
     custom?: Answers;
     notes?: string | null;
+    branchId?: string | null;
     old?: OldPatientInput;
 }
 
@@ -160,6 +167,7 @@ export interface UpdatePatientInput {
     gender?: string | null;
     custom?: Answers;
     notes?: string | null;
+    branchId?: string | null;
 }
 
 export interface UpdatePatientRefInput {

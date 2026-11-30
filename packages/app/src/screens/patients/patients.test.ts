@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import { setRuntimeLocale } from '../../i18n/runtime';
 import {
+    ALL_BRANCHES,
+    branchFilterInput,
+    branchLabelOf,
+    branchOptionsOf,
+    choosesBranch,
+    defaultBranchOf,
+    hasBranches,
+} from './branches';
+import {
     displayAnswer,
     fromDraft,
     isAnswered,
@@ -68,6 +77,7 @@ const patient = (over: Partial<Patient> = {}): Patient => ({
     custom: {},
     notes: null,
     legacyRef: null,
+    branchId: null,
     createdAt: '2024-01-01T00:00:00.000Z',
     age: 34,
     ...over,
@@ -82,6 +92,7 @@ const sound = (over: Partial<PatientForm> = {}): PatientForm => ({
     gender: 'female',
     answers: {},
     notes: '',
+    branchId: '',
     old: EMPTY_OLD,
     ...over,
 });
@@ -854,5 +865,86 @@ describe('patient notes', () => {
             createInputOf({ ...form, notes: ' Brother of 4121 ' }, [], DEFAULT_PATIENT_REQUIREMENTS)?.notes,
         ).toBe('Brother of 4121');
         expect(createInputOf(form, [], DEFAULT_PATIENT_REQUIREMENTS)?.notes).toBeNull();
+    });
+});
+
+describe('the patient branch', () => {
+    const main = { id: 'main', name: 'Main', active: true };
+    const second = { id: 'second', name: 'Second', active: true };
+    const closed = { id: 'closed', name: 'Closed', active: false };
+    const english = (copy: string) => copy;
+
+    it('defaults a new patient to the branch picked today, then the one scheduled', () => {
+        expect(defaultBranchOf('second', 'main', [main, second])).toBe('second');
+        expect(defaultBranchOf(null, 'main', [main, second])).toBe('main');
+        expect(defaultBranchOf('closed', null, [main, second])).toBeNull();
+        expect(defaultBranchOf(null, null, [main])).toBe('main');
+        expect(defaultBranchOf(null, null, [])).toBeNull();
+    });
+
+    it('lists open branches, keeps the patient on a closed one, and offers no branch', () => {
+        expect(branchOptionsOf([main, closed], '').map((option) => option.value)).toEqual(['', 'main']);
+        expect(branchOptionsOf([main, closed], 'closed').map((option) => option.value)).toEqual([
+            '',
+            'main',
+            'closed',
+        ]);
+    });
+
+    it('says when a patient has no branch, and stays quiet before branches load', () => {
+        expect(branchLabelOf('main', [main, second], english)).toBe('Main');
+        expect(branchLabelOf(null, [main, second], english)).toBe('No branch');
+        expect(branchLabelOf('main', undefined, english)).toBeUndefined();
+    });
+
+    it('never mentions the branch at a clinic with only one open', () => {
+        expect(hasBranches([main, closed])).toBe(false);
+        expect(hasBranches([main, second])).toBe(true);
+        expect(branchLabelOf('main', [main, closed], english)).toBeUndefined();
+        expect(branchLabelOf(null, [main], english)).toBeUndefined();
+    });
+
+    it('asks for a branch only when there is a choice to make', () => {
+        expect(choosesBranch([main], 'main')).toBe(false);
+        expect(choosesBranch([main, closed], 'main')).toBe(false);
+        expect(choosesBranch([main, second], 'main')).toBe(true);
+        expect(choosesBranch([main, closed], 'closed')).toBe(true);
+    });
+
+    it('sends the branch on registration and only when it moved on an edit', () => {
+        const created = createInputOf(sound({ branchId: 'main' }), [], DEFAULT_PATIENT_REQUIREMENTS, TODAY);
+        expect(created?.branchId).toBe('main');
+        expect(createInputOf(sound(), [], DEFAULT_PATIENT_REQUIREMENTS, TODAY)?.branchId).toBeNull();
+
+        const initial = formOf(patient({ branchId: 'main' }), []);
+        expect(initial.branchId).toBe('main');
+        const same = updateInputOf('id', initial, initial, [], DEFAULT_PATIENT_REQUIREMENTS, TODAY);
+        expect(same && 'branchId' in same).toBe(false);
+
+        const moved = updateInputOf(
+            'id',
+            { ...initial, branchId: 'second' },
+            initial,
+            [],
+            DEFAULT_PATIENT_REQUIREMENTS,
+            TODAY,
+        );
+        expect(moved?.branchId).toBe('second');
+
+        const cleared = updateInputOf(
+            'id',
+            { ...initial, branchId: '' },
+            initial,
+            [],
+            DEFAULT_PATIENT_REQUIREMENTS,
+            TODAY,
+        );
+        expect(cleared?.branchId).toBeNull();
+    });
+
+    it('turns the list filter into what the server reads', () => {
+        expect(branchFilterInput(ALL_BRANCHES)).toEqual({});
+        expect(branchFilterInput({ kind: 'none' })).toEqual({ branchId: null });
+        expect(branchFilterInput({ kind: 'branch', id: 'main' })).toEqual({ branchId: 'main' });
     });
 });

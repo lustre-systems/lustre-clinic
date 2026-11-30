@@ -74,13 +74,13 @@ async function resolveDuration(requested: number | undefined): Promise<number> {
     return requested;
 }
 
-async function resolvePatient(executor: Executor, ref: PatientRefInput): Promise<string> {
+async function resolvePatient(executor: Executor, ref: PatientRefInput, branchId: string): Promise<string> {
     if (ref.kind === 'existing') {
         await patientService.requireExists(ref.patientId);
         return ref.patientId;
     }
     const { kind: _kind, ...details } = ref;
-    const created = await patientService.createMinimal(details, executor);
+    const created = await patientService.createMinimal({ ...details, branchId }, executor);
     return created.id;
 }
 
@@ -350,7 +350,7 @@ export const appointmentService = {
 
             const reminderLeadHours = await settingsService.leadHoursForWrite(tx);
 
-            const patientId = await resolvePatient(tx, input.patient);
+            const patientId = await resolvePatient(tx, input.patient, input.branchId);
 
             const appointment = await insertWithRef(
                 tx,
@@ -391,7 +391,7 @@ export const appointmentService = {
 
                 const reminderLeadHours = await settingsService.leadHoursForWrite(tx);
 
-                const patientId = await resolvePatient(tx, input.patient);
+                const patientId = await resolvePatient(tx, input.patient, input.branchId);
 
                 const { startsAt, moved } = await makeRoomForWalkIn(tx, arrivedAt, durationMinutes);
 

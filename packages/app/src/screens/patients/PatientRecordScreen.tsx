@@ -19,6 +19,7 @@ import {
 import { useT } from '../../i18n';
 import { border, color, radius, size, space, Text } from '../../theme';
 import { dateKey, formatMonth, todayKey } from '../day/time';
+import { branchLabelOf } from './branches';
 import { CustomAnswerRow } from './components/CustomAnswerRow';
 import { HistoryRow } from './components/HistoryRow';
 import {
@@ -92,11 +93,13 @@ export function PatientRecordScreen({
 
     const record = useQuery(['byId', patientId], () => patientsApi.byId(patientId));
     const questions = useQuery(['questions'], () => patientsApi.listQuestions());
+    const branches = useQuery(['branches', 'all'], () => patientsApi.everyBranch());
     const settle = useMutation(patientsApi.settle);
     const remove = useMutation(patientsApi.delete);
 
     const patient = record.data?.patient;
     const history = record.data?.history ?? [];
+    const branchLabel = patient ? branchLabelOf(patient.branchId, branches.data, t) : undefined;
 
     const today = todayKey();
     const arrived = history.find(
@@ -166,7 +169,7 @@ export function PatientRecordScreen({
                     showsVerticalScrollIndicator={false}
                 >
                     <View style={styles.top}>
-                        <PatientHeader patient={patient} onFailed={setToast} />
+                        <PatientHeader patient={patient} branch={branchLabel} onFailed={setToast} />
 
                         <Openers
                             patient={patient}

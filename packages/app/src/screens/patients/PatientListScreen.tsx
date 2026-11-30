@@ -29,10 +29,12 @@ import { useT } from '../../i18n';
 import { useRole } from '../../shell/useRole';
 import { color, radius, size, space, Text } from '../../theme';
 import { MoneyValue } from '../stats/MoneyValue';
+import { ALL_BRANCHES, type BranchFilter, branchFilterInput, branchLabelOf } from './branches';
 import { PatientsIcon, PlusIcon, RetryIcon, SearchIcon } from './components/icons';
+import { PatientFilters } from './components/PatientFilters';
 import { PAGE_SIZE, patientsApi } from './data/api';
 import { errorText } from './data/errors';
-import { usePagedQuery, useQueryEach } from './data/hooks';
+import { usePagedQuery, useQuery, useQueryEach } from './data/hooks';
 import type { Patient } from './data/types';
 import { useOutstanding } from './owes/data';
 import { matchDebtors } from './owes/debtors';
@@ -57,12 +59,24 @@ const MODE_LABEL: Record<ListMode, string> = {
 };
 
 export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientListScreenProps) {
+    const t = useT();
     const keyboard = useKeyboardHeight();
     const [term, setTerm] = useState('');
     const [toast, setToast] = useState<string | null>(null);
     const [mode, setMode] = useState<ListMode>('recent');
+    const [branch, setBranch] = useState<BranchFilter>(ALL_BRANCHES);
+    const [procedureId, setProcedureId] = useState<string | null>(null);
     const query = useDebounced(term, DEBOUNCE_MS);
     const searching = query.trim().length > 0;
+    const filters = {
+        ...branchFilterInput(branch),
+        ...(procedureId === null ? {} : { procedureId }),
+    };
+    const filtering = Object.keys(filters).length > 0;
+    const filterKey = [branch.kind === 'branch' ? branch.id : branch.kind, procedureId ?? 'any'];
+
+    const branches = useQuery(['branches', 'all'], () => patientsApi.everyBranch());
+    const procedures = useQuery(['procedures', 'all'], () => patientsApi.everyProcedure());
 
     const { granted } = useRole();
     const owing = mode === 'owes' && seesPayments(granted);
@@ -71,16 +85,16 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
     const outstanding = useOutstanding(owing);
 
     const recent = usePagedQuery(
-        ['recent', order],
-        (offset) => patientsApi.recent(offset, order),
+        ['recent', order, ...filterKey],
+        (offset) => patientsApi.recent(offset, order, filters),
         (page, offset) =>
             page.patients.length === PAGE_SIZE && offset + PAGE_SIZE < page.total
                 ? offset + PAGE_SIZE
                 : undefined,
     );
     const results = usePagedQuery(
-        ['search', query],
-        (offset) => patientsApi.search(query, offset),
+        ['search', query, ...filterKey],
+        (offset) => patientsApi.search(query, offset, filters),
         (page, offset) => (page.length === PAGE_SIZE ? offset + PAGE_SIZE : undefined),
         { enabled: searching && !owing },
     );
@@ -113,7 +127,12 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
               patient: { ...row, id: row.patientId },
               balance: row.balance,
           }))
-        : rows.map((patient) => ({ id: patient.id, patient, balance: dueByPatient.get(patient.id) ?? 0 }));
+        : rows.map((patient) => ({
+              id: patient.id,
+              patient,
+              balance: dueByPatient.get(patient.id) ?? 0,
+              branchId: patient.branchId,
+          }));
 
     const view = owing ? 'owes' : order;
     const seen = useRef({ view, ids: new Set<string>() });
@@ -160,6 +179,11 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
                             <PatientRow
                                 patient={item.patient}
                                 balance={item.balance}
+                                branch={
+                                    item.branchId !== undefined
+                                        ? branchLabelOf(item.branchId, branches.data, t)
+                                        : undefined
+                                }
                                 onPress={() => openPatient(item.id)}
                             />
                         </FadeUp>
@@ -189,6 +213,17 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
                                 testID="patient-search"
                             />
                         </View>
+
+                        {owing ? null : (
+                            <PatientFilters
+                                branches={branches.data ?? []}
+                                procedures={procedures.data ?? []}
+                                branch={branch}
+                                procedureId={procedureId}
+                                onBranch={setBranch}
+                                onProcedure={setProcedureId}
+                            />
+                        )}
 
                         {!owing && list.error && pages && (
                             <View style={styles.inset}>
@@ -223,7 +258,12 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
                             weight="panel"
                         />
                     ) : (
-                        <NoPatients searching={searching} unmatched={unmatched} onRegister={register} />
+                        <NoPatients
+                            searching={searching}
+                            filtering={filtering}
+                            unmatched={unmatched}
+                            onRegister={register}
+                        />
                     )
                 }
                 ListFooterComponent={
@@ -242,7 +282,7 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
     );
 }
 
-type Listed = { id: string; patient: PatientSummary; balance: number };
+type Listed = { id: string; patient: PatientSummary; balance: number; branchId?: string | null };
 
 function ModeLabel({
     mode,
@@ -314,15 +354,27 @@ function ModeLabel({
 
 function NoPatients({
     searching,
+    filtering,
     unmatched,
     onRegister,
 }: {
     searching: boolean;
+    filtering: boolean;
     unmatched: string;
     onRegister: (prefill?: PatientPrefill) => void;
 }) {
     const t = useT();
-    const prefill = prefillOf(unmatched);
+    const prefill = filtering ? null : prefillOf(unmatched);
+    if (filtering) {
+        return (
+            <EmptyState
+                icon={<SearchIcon size={22} stroke={color.ink2} />}
+                title={t('No patients found')}
+                body={t('Nobody matches these filters.')}
+                weight="panel"
+            />
+        );
+    }
     return (
         <EmptyState
             icon={

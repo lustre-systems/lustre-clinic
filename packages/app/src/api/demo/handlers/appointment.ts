@@ -61,14 +61,14 @@ function resolveDuration(requested: number | undefined): number {
     return requested;
 }
 
-function resolvePatient(ref: RouterInput['appointment']['create']['patient']): string {
+function resolvePatient(ref: RouterInput['appointment']['create']['patient'], branchId: string): string {
     if (ref.kind === 'existing') {
         requirePatient(ref.patientId);
         return ref.patientId;
     }
 
     const { kind: _kind, ...details } = ref;
-    return createMinimalPatient(details).id;
+    return createMinimalPatient({ ...details, branchId }).id;
 }
 
 function replaceProcedures(
@@ -220,7 +220,7 @@ export const appointmentHandlers = {
 
         assertSlotFree({ startsAt, durationMinutes, branchId: input.branchId });
 
-        const patientId = resolvePatient(input.patient);
+        const patientId = resolvePatient(input.patient, input.branchId);
 
         const row = insertAppointment(
             {
@@ -254,7 +254,7 @@ export const appointmentHandlers = {
         const offsetMinutes = input.offsetMinutes ?? 0;
         const arrivedAt = new Date();
 
-        const patientId = resolvePatient(input.patient);
+        const patientId = resolvePatient(input.patient, input.branchId);
 
         const { startsAt, moved } = makeRoomForWalkIn(input.branchId, arrivedAt, durationMinutes);
 

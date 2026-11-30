@@ -19,6 +19,7 @@ import {
 import {
     type AppointmentRow,
     type BranchRow,
+    backfillPatientBranches,
     type CustomQuestionRow,
     type DemoDb,
     type PatientRow,
@@ -198,6 +199,7 @@ function buildPatients(createdFrom: number): PatientRow[] {
         custom: {},
         notes: null,
         legacyRef: index < 4 ? `OLD-${1200 + index}` : null,
+        branchId: null,
         createdAt: new Date(createdFrom - (NAMES.length - index) * 21 * DAY),
     }));
 }
@@ -688,6 +690,7 @@ export function seedDemoDb(): DemoDb {
         db.clinicDays.push({ weekday, branchId: main.id, opensAt: opens, closesAt });
     }
 
+    backfillPatientBranches(db);
     return db;
 }
 

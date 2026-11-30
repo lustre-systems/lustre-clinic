@@ -12,6 +12,7 @@ import { CallIcon, WhatsAppIcon } from './icons';
 
 export type PatientHeaderProps = {
     patient: Patient;
+    branch?: string;
     onFailed: (message: string) => void;
 };
 
@@ -20,7 +21,7 @@ const WHATSAPP_CHOICES: readonly { app: WhatsAppApp; label: string }[] = [
     { app: 'business', label: 'WhatsApp Business' },
 ];
 
-export function PatientHeader({ patient, onFailed }: PatientHeaderProps) {
+export function PatientHeader({ patient, branch, onFailed }: PatientHeaderProps) {
     const t = useT();
     const [choosing, setChoosing] = useState(false);
     const chosen = useRef<WhatsAppApp | null>(null);
@@ -57,6 +58,15 @@ export function PatientHeader({ patient, onFailed }: PatientHeaderProps) {
                             </Text>
                         </Fragment>
                     ))}
+
+                    {branch === undefined ? null : (
+                        <>
+                            <View style={styles.divider} />
+                            <Text variant="subhead" tone="muted" testID="patient-branch-label">
+                                {branch}
+                            </Text>
+                        </>
+                    )}
                 </View>
             </View>
 

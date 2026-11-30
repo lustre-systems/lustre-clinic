@@ -28,6 +28,7 @@ import {
     visits,
 } from '../../db/schema.ts';
 import { AppError } from '../../errors/AppError.ts';
+import { backfillPatientBranches } from '../patient/patient.service.ts';
 
 const CHUNK = 500;
 
@@ -123,6 +124,7 @@ export async function importLocalClinic(file: LocalClinicFile): Promise<LocalImp
             ),
         );
         await insertAll(tx, visitProcedures, clinic.visitProcedures);
+        await backfillPatientBranches(tx);
         await insertAll(tx, payments, clinic.payments);
         await insertAll(tx, reminders, clinic.reminders);
         await insertAll(tx, refEdits, clinic.refEdits);

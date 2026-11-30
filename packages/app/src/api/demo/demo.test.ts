@@ -1169,3 +1169,119 @@ describe('stats', () => {
         expect(points.map((point) => point.revenue > 0)).toEqual([false, true]);
     });
 });
+
+describe('patient branches and list filters', () => {
+    it('gives every seeded patient who visited the branch of their latest visit', () => {
+        const db = getDb();
+        const visited = db.patients.filter((row) =>
+            db.appointments.some(
+                (appointment) =>
+                    appointment.patientId === row.id &&
+                    db.visits.some((visit) => visit.appointmentId === appointment.id),
+            ),
+        );
+        expect(visited.length).toBeGreaterThan(0);
+        for (const row of visited) expect(row.branchId).not.toBeNull();
+    });
+
+    it('books a new patient into the booking branch and filters by it', () => {
+        const [main, second] = branchHandlers.list({ includeInactive: false });
+        if (!main || !second) throw new Error('the demo seeds two branches');
+
+        const booked = appointmentHandlers.create({
+            patient: { kind: 'new', name: 'Branch Filter', phone: '01055550001', birthDate: '1990-01-01' },
+            branchId: second.id,
+            startsAt: new Date(instantAt(today(), 23 * 60)).toISOString(),
+            offsetMinutes: offsetMinutes(),
+        });
+
+        const patient = patientHandlers.byId({ id: booked.patientId }).patient;
+        expect(patient.branchId).toBe(second.id);
+
+        const inSecond = patientHandlers.recent({
+            order: 'newest',
+            limit: 100,
+            offset: 0,
+            branchId: second.id,
+        });
+        expect(inSecond.patients.every((row) => row.branchId === second.id)).toBe(true);
+        expect(inSecond.patients.some((row) => row.id === booked.patientId)).toBe(true);
+
+        const searched = patientHandlers.search({
+            q: 'Branch Filter',
+            limit: 25,
+            offset: 0,
+            branchId: main.id,
+        });
+        expect(searched).toEqual([]);
+
+        patientHandlers.update({ id: booked.patientId, branchId: null });
+        const unplaced = patientHandlers.recent({ order: 'newest', limit: 100, offset: 0, branchId: null });
+        expect(unplaced.patients.map((row) => row.id)).toContain(booked.patientId);
+    });
+
+    it('refuses to book a new patient into a branch that does not exist', () => {
+        expect(() =>
+            appointmentHandlers.create({
+                patient: { kind: 'new', name: 'Nowhere', phone: '01055550002', birthDate: '1990-01-01' },
+                branchId: '0192f000-0000-7000-8000-00000000dead',
+                startsAt: new Date(instantAt(today(), 23 * 60)).toISOString(),
+                offsetMinutes: offsetMinutes(),
+            }),
+        ).toThrow();
+        expect(getDb().patients.some((row) => row.name === 'Nowhere')).toBe(false);
+    });
+
+    it('breaks a tie on the appointment time by the later check-in', async () => {
+        const { backfillPatientBranches } = await import('./db');
+        const db = getDb();
+        const [main, second] = db.branches;
+        const patient = db.patients[0];
+        if (!main || !second || !patient) throw new Error('the demo seeds branches and patients');
+
+        db.appointments = db.appointments.filter((row) => row.patientId !== patient.id);
+        const at = new Date('2026-05-01T09:00:00.000Z');
+        for (const [index, branch] of [second, main].entries()) {
+            const appointmentId = `0192f000-0000-7000-8000-00000000000${index}`;
+            db.appointments.push({
+                ...(db.appointments[0] as (typeof db.appointments)[number]),
+                id: appointmentId,
+                patientId: patient.id,
+                branchId: branch.id,
+                startsAt: at,
+                isOpeningBalance: false,
+                dateUnknown: false,
+            });
+            db.visits.push({
+                ...(db.visits[0] as (typeof db.visits)[number]),
+                id: `0192f000-0000-7000-8000-00000000010${index}`,
+                appointmentId,
+                checkedInAt: new Date(at.getTime() + index * 60_000),
+            });
+        }
+        patient.branchId = null;
+
+        backfillPatientBranches(db);
+
+        expect(patient.branchId as string | null).toBe(main.id);
+    });
+
+    it('filters by a procedure the patient had or has planned', () => {
+        const db = getDb();
+        const line = db.visitProcedures[0];
+        if (!line) throw new Error('the demo seeds performed procedures');
+
+        const found = patientHandlers.recent({
+            order: 'newest',
+            limit: 100,
+            offset: 0,
+            procedureId: line.procedureId,
+        });
+        const visit = db.visits.find((row) => row.id === line.visitId);
+        const owner = db.appointments.find((row) => row.id === visit?.appointmentId)?.patientId;
+        if (!owner) throw new Error('the procedure belongs to a seeded visit');
+        expect(found.patients.map((row) => row.id)).toContain(owner);
+        expect(found.total).toBe(found.patients.length);
+        expect(found.total).toBeLessThan(db.patients.length);
+    });
+});
