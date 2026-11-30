@@ -8,6 +8,8 @@ listed.
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-11-30
+
 - Every patient now belongs to a branch. Existing patients were given the branch of their latest visit, or of their latest booking if they never came in; patients with no appointments at all show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record. A clinic with only one branch never sees any of this: new patients go on that branch by themselves.
 
 - The Patients list can be filtered by branch (including "No branch") and by procedure, for example to find everyone still carrying the placeholder procedure from the migration. Both filters work together with the search.
@@ -289,7 +291,8 @@ The first release at the clinic.
 - Settings for working hours, branches, procedures and reminders.
 - Runs on the clinic's own server over Tailscale, with over-the-air updates.
 
-[Unreleased]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.10.2...v1.11.0
 [1.10.2]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.10.0...v1.10.1
