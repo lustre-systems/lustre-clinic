@@ -328,8 +328,14 @@ export async function backfillPatientBranches(executor: Executor): Promise<void>
         FROM (
             SELECT DISTINCT ON (a.patient_id) a.patient_id, a.branch_id
             FROM appointments a
-            INNER JOIN visits v ON v.appointment_id = a.id
-            ORDER BY a.patient_id, a.is_opening_balance, a.date_unknown, a.starts_at DESC, v.checked_in_at DESC
+            LEFT JOIN visits v ON v.appointment_id = a.id
+            ORDER BY a.patient_id,
+                v.id IS NULL,
+                a.status IN ('cancelled', 'no_show'),
+                a.is_opening_balance,
+                a.date_unknown,
+                a.starts_at DESC,
+                v.checked_in_at DESC NULLS LAST
         ) AS latest
         WHERE patients.id = latest.patient_id AND patients.branch_id IS NULL
     `);

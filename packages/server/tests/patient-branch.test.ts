@@ -99,6 +99,47 @@ describe('backfilling patient branches', () => {
         expect(await branchOf(never.id)).toBeNull();
     });
 
+    test('falls back to the latest booking, preferring one that was kept', async () => {
+        const booked = await register('Booked Only', '01022220005');
+        await appointmentService.create({
+            patient: { kind: 'existing', patientId: booked.id },
+            branchId: second,
+            startsAt: slot(),
+            offsetMinutes: 0,
+        });
+
+        const cancelledLater = await register('Cancelled Later', '01022220006');
+        await appointmentService.create({
+            patient: { kind: 'existing', patientId: cancelledLater.id },
+            branchId: second,
+            startsAt: slot(30),
+            offsetMinutes: 0,
+        });
+        const later = await appointmentService.create({
+            patient: { kind: 'existing', patientId: cancelledLater.id },
+            branchId: clinic.branch.id,
+            startsAt: slot(24 * 60),
+            offsetMinutes: 0,
+        });
+        await sql`UPDATE appointments SET status = 'cancelled' WHERE id = ${later.id}`;
+
+        const visitedToo = await register('Visited Too', '01022220007');
+        await visit(visitedToo.id, clinic.branch.id, '2026-01-10');
+        await appointmentService.create({
+            patient: { kind: 'existing', patientId: visitedToo.id },
+            branchId: second,
+            startsAt: slot(60),
+            offsetMinutes: 0,
+        });
+
+        await sql`UPDATE patients SET branch_id = NULL`;
+        await backfillPatientBranches(db);
+
+        expect(await branchOf(booked.id)).toBe(second);
+        expect(await branchOf(cancelledLater.id)).toBe(second);
+        expect(await branchOf(visitedToo.id)).toBe(clinic.branch.id);
+    });
+
     test('leaves a branch already set alone', async () => {
         const patient = await register('Kept', '01022220004', clinic.branch.id);
         await visit(patient.id, second, '2026-03-10');

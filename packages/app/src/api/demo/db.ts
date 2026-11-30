@@ -332,9 +332,7 @@ export function backfillPatientBranches(db: DemoDb): void {
     const checkedIn = new Map(db.visits.map((visit) => [visit.appointmentId, visit.checkedInAt]));
     const latest = new Map<string, VisitedAppointment>();
     for (const appointment of db.appointments) {
-        const checkedInAt = checkedIn.get(appointment.id);
-        if (checkedInAt === undefined) continue;
-        const visited = { ...appointment, checkedInAt };
+        const visited = { ...appointment, checkedInAt: checkedIn.get(appointment.id) ?? null };
         const held = latest.get(appointment.patientId);
         if (!held || laterVisit(visited, held)) latest.set(appointment.patientId, visited);
     }
@@ -344,12 +342,18 @@ export function backfillPatientBranches(db: DemoDb): void {
     }
 }
 
-type VisitedAppointment = AppointmentRow & { checkedInAt: Date };
+type VisitedAppointment = AppointmentRow & { checkedInAt: Date | null };
+
+function missed(row: AppointmentRow): boolean {
+    return row.status === 'cancelled' || row.status === 'no_show';
+}
 
 function laterVisit(a: VisitedAppointment, b: VisitedAppointment): boolean {
+    if ((a.checkedInAt === null) !== (b.checkedInAt === null)) return a.checkedInAt !== null;
+    if (missed(a) !== missed(b)) return !missed(a);
     if (a.isOpeningBalance !== b.isOpeningBalance) return !a.isOpeningBalance;
     if (a.dateUnknown !== b.dateUnknown) return !a.dateUnknown;
     const starts = a.startsAt.getTime() - b.startsAt.getTime();
     if (starts !== 0) return starts > 0;
-    return a.checkedInAt.getTime() > b.checkedInAt.getTime();
+    return (a.checkedInAt?.getTime() ?? 0) > (b.checkedInAt?.getTime() ?? 0);
 }
