@@ -15,12 +15,12 @@ One command ships everything: `bun ship`. There are no other release commands.
 
 | The user wants | They run |
 |---|---|
-| to release what's on `main` (the usual) | `bun ship` |
-| a release the phones take right away (download screen, restart) | `bun ship --minor` |
+| to release what's on `main` (the usual) | `bun run patch` or `bun ship` (plain `bun patch` is Bun's own package-patching command) |
+| a release the phones take right away (download screen, restart) | `bun minor` (same as `bun ship --minor`) |
 | a patch the phones take right away, without moving to a minor | `bun ship --screen` |
 | an update that fresh installs should start on, not take on first launch (rare: rebuilds and sends the APK too) | `bun ship --with-apk` (adds to any of the three above) |
 | a new APK: native dependency, `app.json`, config plugin, a baked-in env var | `bun ship --apk` |
-| a breaking change the server and app must ship together | `bun ship --apk --major` |
+| a breaking change the server and app must ship together | `bun major` (same as `bun ship --apk --major`) |
 | to see the next number without changing anything | `bun ship --dry-run` |
 | to retry only the deploy, after `bun ship` failed at the sudo prompt or the play | `bun ship deploy` |
 | a test build on the dev stack (any branch, no changelog, no push) | `bun ship:dev` (`--apk` for a new dev APK, `--screen` or `--minor` to test the download screen) |
