@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { type AppointmentStatus, COPY_AR, ERROR_CODE, type Tooth } from '@lustre/shared';
+import { type AppointmentStatus, COPY_AR, ERROR_CODE, TEETH, type Tooth } from '@lustre/shared';
 import { computeTotal } from '../../api/demo/rules';
 import { setRuntimeLocale } from '../../i18n/runtime';
 import { procedureLabel, rowSummary, splitDay } from './agenda';
@@ -54,6 +54,7 @@ import {
     type PlannedProcedure,
     planFrom,
     QUADRANTS,
+    quadrantsMatching,
     repriced,
     samePlan,
     toothPosition,
@@ -1218,6 +1219,17 @@ describe('the procedure plan', () => {
         expect(upperRight?.codes[0]).toBe('UR8');
         expect(upperRight?.codes[7]).toBe('UR1');
         expect(upperRight?.codes.slice(8)).toEqual(['URA', 'URB', 'URC', 'URD', 'URE']);
+    });
+
+    it('browses every tooth that a search can find', () => {
+        const browsed = quadrantsMatching('').flatMap((quadrant) => quadrant.codes);
+
+        expect([...browsed].sort()).toEqual([...TEETH].sort());
+        for (const tooth of TEETH) {
+            expect(quadrantsMatching(tooth.toLowerCase()).flatMap((quadrant) => quadrant.codes)).toContain(
+                tooth,
+            );
+        }
     });
 
     it('totals the plan', () => {
