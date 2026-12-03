@@ -6,18 +6,13 @@
 # Every reading is taken once a minute. A threshold has a duration, so one spike
 # alerts nobody: the reading has to stay over it for several samples in a row.
 # An alert is sent once when a condition starts and once when it clears, never
-# on every tick. Alerts go through the same on-disk outbox as lustre-power-alert,
-# so one raised while the router is down still arrives, late, with the time it
-# happened. Discord gets the clinic, a code and a fixed sentence with numbers
-# only: no patient data is read here.
-#
-# The webhook is the prod stack's, read from its generated .env on every send.
-# The latest readings are kept on one line in $STATE_DIR/status for the daily
-# summary to fold in.
+# on every tick. Alerts go out through lustre-alert-lib.sh, which queues them on
+# disk until Discord takes them. Numbers only: no patient data is read here.
+# The latest readings are one line in $MON_DIR/hardware.status for the daily
+# summary (lustre-monitor-summary).
 set -uo pipefail
 
 CLINIC=${LUSTRE_CLINIC:?set LUSTRE_CLINIC}
-ENV_FILE=${LUSTRE_ENV_FILE:-/opt/lustre-prod/.env}
 STATE_DIR=${LUSTRE_HW_STATE_DIR:-/var/lib/lustre-hardware}
 INTERVAL=${LUSTRE_HW_INTERVAL:-60}
 ONCE=${LUSTRE_HW_ONCE:-}
@@ -48,78 +43,10 @@ SMART_EVERY=${LUSTRE_HW_SMART_EVERY:-360}
 # A throttling storm is one alert an hour, not one a minute.
 THROTTLE_QUIET=${LUSTRE_HW_THROTTLE_QUIET:-3600}
 
-OUTBOX="$STATE_DIR/outbox"
-mkdir -p "$OUTBOX"
-
-log() {
-    printf '%s\n' "$*" >&2
-}
-
-queue() {
-    local code=$1 summary=$2 temporary="$OUTBOX/.queue.$$"
-    log "ALERT $code: $summary"
-    printf '%s\n%s\n' "$code" "$summary" >"$temporary" &&
-        mv "$temporary" "$OUTBOX/$(date +%s%N)-$code"
-}
-
-webhook() {
-    [[ -r $ENV_FILE ]] || return
-    sed -n 's/^DISCORD_WEBHOOK_URL=//p' "$ENV_FILE" | tail -n 1
-}
-
-# Oldest first, stopping at the first failure so Discord shows the order things
-# happened in. A record that is not two non-empty lines is dropped.
-flush() {
-    local url message code summary
-    url=$(webhook)
-    [[ -n $url ]] || return 0
-    if [[ $url != https://* ]]; then
-        log "DISCORD_WEBHOOK_URL is not https; alerts stay queued"
-        return 0
-    fi
-    for message in "$OUTBOX"/*; do
-        [[ -e $message ]] || return 0
-        code=
-        summary=
-        if ! { read -r code && read -r summary; } <"$message" || [[ -z $code || -z $summary ]]; then
-            log "dropping unreadable alert record $message"
-            rm -f "$message"
-            continue
-        fi
-        if curl -fsS --max-time 10 -H 'content-type: application/json' \
-            -d "{\"content\":\"**$CLINIC** \`$code\`\\n$summary\"}" \
-            "$url" >/dev/null 2>&1; then
-            rm -f "$message"
-        else
-            return 0
-        fi
-    done
-}
-
-# A condition's state survives a restart of this service, so a restart in the
-# middle of a hot spell does not alert twice.
-declare -A streak
-is_active() { [[ -e "$STATE_DIR/active.$1" ]]; }
-
-# condition KEY BAD TICKS CODE START CLEARED
-#   BAD is 1 when the reading is over the threshold right now. After TICKS bad
-#   samples in a row it raises CODE once; the first good sample clears it.
-condition() {
-    local key=$1 bad=$2 ticks=$3 code=$4 start=$5 cleared=$6
-    if ((bad)); then
-        streak[$key]=$((${streak[$key]:-0} + 1))
-        if ((streak[$key] >= ticks)) && ! is_active "$key"; then
-            : >"$STATE_DIR/active.$key"
-            queue "$code" "$start"
-        fi
-    else
-        streak[$key]=0
-        if is_active "$key"; then
-            rm -f "$STATE_DIR/active.$key"
-            queue "$code" "$cleared"
-        fi
-    fi
-}
+mkdir -p "$STATE_DIR"
+ACTIVE_DIR=$STATE_DIR
+# shellcheck source=lustre-alert-lib.sh
+. "${LUSTRE_ALERT_LIB:-/usr/local/lib/lustre/alert-lib.sh}"
 
 # The hottest sensor in whole degrees C. Thermal zones and hwmon both report
 # millidegrees; a sensor that reads nonsense is ignored.
@@ -273,7 +200,7 @@ while true; do
         "Load average back to $load5."
     status+=("load $load5")
 
-    printf '%s\n' "${status[*]}" >"$STATE_DIR/status"
+    printf '%s\n' "${status[*]}" >"$MON_DIR/hardware.status"
 
     flush
     [[ -n $ONCE ]] && break
