@@ -15,6 +15,7 @@ import { useT } from '../i18n';
 import { ScanCodeScreen } from '../screens/settings';
 import { color, space } from '../theme';
 import { DeadEnd } from './DeadEnd';
+import { requestReconfigure } from './serverStore';
 
 const TITLE: Record<Exclude<Refusal, 'none'>, string> = {
     new: 'Scan your role code',
@@ -36,6 +37,10 @@ export function ProvisionScreen({ refusal }: { refusal: Exclude<Refusal, 'none'>
     const inDemo = useDemoMode().enabled;
     useHardwareBack(scanning, () => {
         setScanning(false);
+        return true;
+    });
+    useHardwareBack(!scanning, () => {
+        requestReconfigure();
         return true;
     });
 
@@ -78,6 +83,15 @@ export function ProvisionScreen({ refusal }: { refusal: Exclude<Refusal, 'none'>
                         testID="provision-demo"
                     />
                 ) : null}
+
+                <Button
+                    label="Change server address"
+                    onPress={requestReconfigure}
+                    variant="text"
+                    size="md"
+                    style={styles.retry}
+                    testID="provision-reconfigure"
+                />
             </DeadEnd>
 
             <PushView visible={scanning} testID="provision-scan-pane">

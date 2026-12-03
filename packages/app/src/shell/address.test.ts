@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { noAnswer, nothingEntered, toBase, toCandidate } from './address';
+import { noAnswer, nothingEntered, sharesAddress, toBase, toCandidate } from './address';
 
 describe('toBase', () => {
     it('assumes http for a bare host, which is how the address is read aloud', () => {
@@ -63,5 +63,21 @@ describe('prod setup', () => {
     it('asks for the one field there is', () => {
         expect(nothingEntered(false)).toBe('Enter the Tailscale address.');
         expect(nothingEntered(true)).toBe('Enter at least one address.');
+    });
+});
+
+describe('sharesAddress', () => {
+    const before = { lan: 'http://192.168.1.20:3000', tailscale: 'http://clinic.tailnet.ts.net:3000' };
+
+    it('is the same server when either address is kept', () => {
+        expect(sharesAddress(before, { lan: '', tailscale: 'http://clinic.tailnet.ts.net:3000' })).toBe(true);
+        expect(
+            sharesAddress(before, { lan: 'http://192.168.1.20:3000', tailscale: 'http://other:3000' }),
+        ).toBe(true);
+    });
+
+    it('is another server when nothing matches, and empty fields never match', () => {
+        expect(sharesAddress(before, { lan: '', tailscale: 'http://other.tailnet.ts.net:3000' })).toBe(false);
+        expect(sharesAddress({ lan: null, tailscale: null }, { lan: '', tailscale: '' })).toBe(false);
     });
 });

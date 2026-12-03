@@ -8,6 +8,8 @@ listed.
 
 ## [Unreleased]
 
+- The "Scan your role code" screen now has a "Change server address" button, and the back button goes there too, so a phone that joined the wrong server is no longer stuck. A phone whose role was withdrawn stays refused if it reconnects to the same clinic.
+
 ## [1.12.0] - 2026-11-30
 
 - Every patient now belongs to a branch. Existing patients were given the branch of their latest visit, or of their latest booking if they never came in; patients with no appointments at all show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record. A clinic with only one branch never sees any of this: new patients go on that branch by themselves.

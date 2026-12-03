@@ -145,6 +145,12 @@ in Settings → Phones & role codes. Phones that have not scanned a code keep
 working until the admin turns on "Every phone needs a role code" there. From a
 checkout, `bun cli grant admin` does the same against `.env`'s database.
 
+From the dev machine, `bun grant admin "Owner phone"` runs that over SSH on the
+clinic server and prints the QR in the local terminal. `bun grant doctor` and
+`bun grant secretary` work the same, and `--stack=dev` targets the dev stack
+(the default is prod). It uses the same SSH host as `bun ship`; pass
+`--host=user@address` if the inventory does not name exactly one clinic.
+
 ### Moving a phone-only clinic onto the server
 
 `import-local` reads a `.db.gz` snapshot of a phone-only clinic, but the app no
