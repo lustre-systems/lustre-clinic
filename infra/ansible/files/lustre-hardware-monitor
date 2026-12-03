@@ -1,0 +1,282 @@
+#!/usr/bin/env bash
+# Tells Discord when the clinic server runs hot, a disk starts failing, space or
+# memory runs short, or the kernel kills a process for lack of memory
+# (tasks/hardware.yml). Nothing needs to be watched by hand.
+#
+# Every reading is taken once a minute. A threshold has a duration, so one spike
+# alerts nobody: the reading has to stay over it for several samples in a row.
+# An alert is sent once when a condition starts and once when it clears, never
+# on every tick. Alerts go through the same on-disk outbox as lustre-power-alert,
+# so one raised while the router is down still arrives, late, with the time it
+# happened. Discord gets the clinic, a code and a fixed sentence with numbers
+# only: no patient data is read here.
+#
+# The webhook is the prod stack's, read from its generated .env on every send.
+# The latest readings are kept on one line in $STATE_DIR/status for the daily
+# summary to fold in.
+set -uo pipefail
+
+CLINIC=${LUSTRE_CLINIC:?set LUSTRE_CLINIC}
+ENV_FILE=${LUSTRE_ENV_FILE:-/opt/lustre-prod/.env}
+STATE_DIR=${LUSTRE_HW_STATE_DIR:-/var/lib/lustre-hardware}
+INTERVAL=${LUSTRE_HW_INTERVAL:-60}
+ONCE=${LUSTRE_HW_ONCE:-}
+
+HWMON_DIR=${LUSTRE_HW_HWMON_DIR:-/sys/class/hwmon}
+THERMAL_DIR=${LUSTRE_HW_THERMAL_DIR:-/sys/class/thermal}
+CPU_DIR=${LUSTRE_HW_CPU_DIR:-/sys/devices/system/cpu}
+MEMINFO=${LUSTRE_HW_MEMINFO:-/proc/meminfo}
+LOADAVG=${LUSTRE_HW_LOADAVG:-/proc/loadavg}
+DISK_PATHS=${LUSTRE_HW_DISK_PATHS:-/ /opt}
+BOOT_ID=$(cat "${LUSTRE_BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}")
+
+TEMP_WARN=${LUSTRE_HW_TEMP_WARN:-80}
+TEMP_WARN_TICKS=${LUSTRE_HW_TEMP_WARN_TICKS:-5}
+TEMP_CRIT=${LUSTRE_HW_TEMP_CRIT:-90}
+TEMP_CRIT_TICKS=${LUSTRE_HW_TEMP_CRIT_TICKS:-2}
+DISK_WARN=${LUSTRE_HW_DISK_WARN:-80}
+DISK_CRIT=${LUSTRE_HW_DISK_CRIT:-90}
+DISK_TICKS=${LUSTRE_HW_DISK_TICKS:-3}
+# Memory: percent of RAM still available, and percent of swap in use.
+MEM_AVAILABLE_MIN=${LUSTRE_HW_MEM_AVAILABLE_MIN:-10}
+SWAP_USED_MAX=${LUSTRE_HW_SWAP_USED_MAX:-50}
+MEM_TICKS=${LUSTRE_HW_MEM_TICKS:-5}
+# Load: the 5-minute average per core.
+LOAD_PER_CORE=${LUSTRE_HW_LOAD_PER_CORE:-2}
+LOAD_TICKS=${LUSTRE_HW_LOAD_TICKS:-10}
+SMART_EVERY=${LUSTRE_HW_SMART_EVERY:-360}
+# A throttling storm is one alert an hour, not one a minute.
+THROTTLE_QUIET=${LUSTRE_HW_THROTTLE_QUIET:-3600}
+
+OUTBOX="$STATE_DIR/outbox"
+mkdir -p "$OUTBOX"
+
+log() {
+    printf '%s\n' "$*" >&2
+}
+
+queue() {
+    local code=$1 summary=$2 temporary="$OUTBOX/.queue.$$"
+    log "ALERT $code: $summary"
+    printf '%s\n%s\n' "$code" "$summary" >"$temporary" &&
+        mv "$temporary" "$OUTBOX/$(date +%s%N)-$code"
+}
+
+webhook() {
+    [[ -r $ENV_FILE ]] || return
+    sed -n 's/^DISCORD_WEBHOOK_URL=//p' "$ENV_FILE" | tail -n 1
+}
+
+# Oldest first, stopping at the first failure so Discord shows the order things
+# happened in. A record that is not two non-empty lines is dropped.
+flush() {
+    local url message code summary
+    url=$(webhook)
+    [[ -n $url ]] || return 0
+    if [[ $url != https://* ]]; then
+        log "DISCORD_WEBHOOK_URL is not https; alerts stay queued"
+        return 0
+    fi
+    for message in "$OUTBOX"/*; do
+        [[ -e $message ]] || return 0
+        code=
+        summary=
+        if ! { read -r code && read -r summary; } <"$message" || [[ -z $code || -z $summary ]]; then
+            log "dropping unreadable alert record $message"
+            rm -f "$message"
+            continue
+        fi
+        if curl -fsS --max-time 10 -H 'content-type: application/json' \
+            -d "{\"content\":\"**$CLINIC** \`$code\`\\n$summary\"}" \
+            "$url" >/dev/null 2>&1; then
+            rm -f "$message"
+        else
+            return 0
+        fi
+    done
+}
+
+# A condition's state survives a restart of this service, so a restart in the
+# middle of a hot spell does not alert twice.
+declare -A streak
+is_active() { [[ -e "$STATE_DIR/active.$1" ]]; }
+
+# condition KEY BAD TICKS CODE START CLEARED
+#   BAD is 1 when the reading is over the threshold right now. After TICKS bad
+#   samples in a row it raises CODE once; the first good sample clears it.
+condition() {
+    local key=$1 bad=$2 ticks=$3 code=$4 start=$5 cleared=$6
+    if ((bad)); then
+        streak[$key]=$((${streak[$key]:-0} + 1))
+        if ((streak[$key] >= ticks)) && ! is_active "$key"; then
+            : >"$STATE_DIR/active.$key"
+            queue "$code" "$start"
+        fi
+    else
+        streak[$key]=0
+        if is_active "$key"; then
+            rm -f "$STATE_DIR/active.$key"
+            queue "$code" "$cleared"
+        fi
+    fi
+}
+
+# The hottest sensor in whole degrees C. Thermal zones and hwmon both report
+# millidegrees; a sensor that reads nonsense is ignored.
+max_temp() {
+    local file value max=
+    for file in "$THERMAL_DIR"/thermal_zone*/temp "$HWMON_DIR"/hwmon*/temp*_input; do
+        [[ -r $file ]] || continue
+        value=$(cat "$file" 2>/dev/null) || continue
+        [[ $value =~ ^[0-9]+$ ]] || continue
+        value=$((value / 1000))
+        ((value > 0 && value < 150)) || continue
+        if [[ -z $max ]] || ((value > max)); then max=$value; fi
+    done
+    printf '%s' "$max"
+}
+
+throttle_total() {
+    local file value total=0
+    for file in "$CPU_DIR"/cpu*/thermal_throttle/core_throttle_count; do
+        [[ -r $file ]] || continue
+        value=$(cat "$file" 2>/dev/null) || continue
+        [[ $value =~ ^[0-9]+$ ]] && total=$((total + value))
+    done
+    printf '%s' "$total"
+}
+
+disk_percent() {
+    df --output=pcent "$1" 2>/dev/null | tail -n 1 | tr -dc '0-9'
+}
+
+meminfo() {
+    awk -v key="$1:" '$1 == key { print $2 }' "$MEMINFO"
+}
+
+# SMART, every SMART_EVERY ticks. Failing health, any reallocated or pending
+# sector, or a worn-out SSD. Prints a reason, or nothing when the disk is fine.
+smart_problem() {
+    local device out reason
+    command -v smartctl >/dev/null || return 0
+    for device in $(smartctl --scan 2>/dev/null | awk '{ print $1 }'); do
+        out=$(smartctl -H "$device" 2>/dev/null)
+        if grep -qiE 'result: *FAILED|overall-health.*: *FAILED' <<<"$out"; then
+            printf '%s reports a failing SMART health check.' "$device"
+            return
+        fi
+        out=$(smartctl -A "$device" 2>/dev/null)
+        reason=$(awk -v dev="$device" '
+            $2 == "Reallocated_Sector_Ct" && $NF + 0 > 0 { printf "%s has %d reallocated sectors.", dev, $NF;; exit }
+            $2 == "Current_Pending_Sector" && $NF + 0 > 0 { printf "%s has %d sectors pending reallocation.", dev, $NF;; exit }
+            $2 == "Offline_Uncorrectable" && $NF + 0 > 0 { printf "%s has %d uncorrectable sectors.", dev, $NF;; exit }
+            # Normalized value counts down from 100 on SATA SSD wear counters.
+            ($2 == "Wear_Leveling_Count" || $2 == "SSD_Life_Left" || $2 == "Media_Wearout_Indicator") && $4 + 0 <= 10 { printf "%s has %d%% of its rated life left.", dev, $4;; exit }
+            /^Percentage Used:/ { gsub("%", "", $3); if ($3 + 0 >= 90) { printf "%s has used %d%% of its rated life.", dev, $3;; exit } }
+            /^Media and Data Integrity Errors:/ && $NF + 0 > 0 { printf "%s logged %d media errors.", dev, $NF;; exit }
+        ' <<<"$out")
+        if [[ -n $reason ]]; then
+            printf '%s' "$reason"
+            return
+        fi
+    done
+}
+
+oom_kills() {
+    journalctl -k -b --no-pager -q 2>/dev/null | grep -cE 'Out of memory:|oom-kill:' || true
+}
+
+last_throttle=$(throttle_total)
+last_throttle_alert=0
+last_oom=$(oom_kills)
+tick=0
+
+while true; do
+    now=$(date +%s)
+    status=()
+
+    temp=$(max_temp)
+    if [[ -n $temp ]]; then
+        status+=("max ${temp}°C")
+        condition temp_crit $((temp >= TEMP_CRIT)) "$TEMP_CRIT_TICKS" hardware.temp_critical \
+            "CPU at ${temp}°C, over $TEMP_CRIT°C for $TEMP_CRIT_TICKS min. Check the vents and shut the server down if it keeps climbing." \
+            "Temperature back under $TEMP_CRIT°C (now ${temp}°C)."
+        condition temp_warn $((temp >= TEMP_WARN && temp < TEMP_CRIT)) "$TEMP_WARN_TICKS" hardware.temp_high \
+            "CPU at ${temp}°C, over $TEMP_WARN°C for $TEMP_WARN_TICKS min. Check the vents." \
+            "Temperature back under $TEMP_WARN°C (now ${temp}°C)."
+    fi
+
+    throttle=$(throttle_total)
+    if ((throttle > last_throttle && now - last_throttle_alert >= THROTTLE_QUIET)); then
+        last_throttle_alert=$now
+        queue hardware.thermal_throttle "CPU slowed itself down $((throttle - last_throttle)) times to cool off${temp:+ (now ${temp}°C)}."
+    fi
+    last_throttle=$throttle
+
+    worst=0
+    for path in $DISK_PATHS; do
+        percent=$(disk_percent "$path")
+        [[ -n $percent ]] || continue
+        ((percent > worst)) && worst=$percent
+        key=${path//\//_}
+        condition "disk_crit$key" $((percent >= DISK_CRIT)) "$DISK_TICKS" hardware.disk_space \
+            "Disk holding $path is $percent% full (critical at $DISK_CRIT%). Backups and old Docker images are the usual cause." \
+            "Disk holding $path is back under $DISK_CRIT% ($percent%)."
+        condition "disk_warn$key" $((percent >= DISK_WARN && percent < DISK_CRIT)) "$DISK_TICKS" hardware.disk_space \
+            "Disk holding $path is $percent% full (warning at $DISK_WARN%)." \
+            "Disk holding $path is back under $DISK_WARN% ($percent%)."
+    done
+    status+=("disk ${worst}%")
+
+    if ((tick % SMART_EVERY == 0)); then
+        problem=$(smart_problem)
+        if [[ -n $problem ]]; then
+            condition smart 1 1 hardware.disk_smart "$problem Back up now and plan a replacement." ""
+        else
+            condition smart 0 1 hardware.disk_smart "" "SMART checks pass again."
+        fi
+        smart_state=${problem:+FAILING}
+        echo "${smart_state:-OK}" >"$STATE_DIR/smart"
+    fi
+    status+=("SMART $(cat "$STATE_DIR/smart" 2>/dev/null || echo unknown)")
+
+    mem_total=$(meminfo MemTotal)
+    mem_available=$(meminfo MemAvailable)
+    swap_total=$(meminfo SwapTotal)
+    swap_free=$(meminfo SwapFree)
+    if [[ -n $mem_total && -n $mem_available ]] && ((mem_total > 0)); then
+        available_percent=$((mem_available * 100 / mem_total))
+        condition memory $((available_percent < MEM_AVAILABLE_MIN)) "$MEM_TICKS" hardware.memory_high \
+            "Only $available_percent% of memory is free, for $MEM_TICKS min." \
+            "Free memory back to $available_percent%."
+        status+=("mem free ${available_percent}%")
+    fi
+    if [[ -n $swap_total && -n $swap_free ]] && ((swap_total > 0)); then
+        swap_percent=$(((swap_total - swap_free) * 100 / swap_total))
+        condition swap $((swap_percent > SWAP_USED_MAX)) "$MEM_TICKS" hardware.memory_high \
+            "Swap is $swap_percent% used, for $MEM_TICKS min." \
+            "Swap use back to $swap_percent%."
+    fi
+
+    oom=$(oom_kills)
+    if ((oom > last_oom)); then
+        queue hardware.oom "The kernel killed $((oom - last_oom)) process(es) for lack of memory."
+    fi
+    last_oom=$oom
+
+    read -r _ load5 _ <"$LOADAVG"
+    cores=$(nproc 2>/dev/null || echo 1)
+    # Whole hundredths avoid floating point in the comparison.
+    load_hundredths=$((10#${load5/./} ))
+    condition load $((load_hundredths > LOAD_PER_CORE * cores * 100)) "$LOAD_TICKS" hardware.load_high \
+        "Load average is $load5 on $cores cores, for $LOAD_TICKS min." \
+        "Load average back to $load5."
+    status+=("load $load5")
+
+    printf '%s\n' "${status[*]}" >"$STATE_DIR/status"
+
+    flush
+    [[ -n $ONCE ]] && break
+    tick=$((tick + 1))
+    sleep "$INTERVAL"
+done

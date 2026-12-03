@@ -586,6 +586,50 @@ those with `bun run --cwd packages/app <name>`.
 | `bun ship:dev [--apk]` | The same on the dev track and dev stack. No changelog, no push |
 | `bun play [tags] [--stack=prod\|dev]` | The ansible play (Running it, above). Builds the server first when it deploys `app`. `app` and `releases` act on both stacks unless `--stack` is given |
 
+## Hardware monitoring
+
+`bun play hardware` installs `smartmontools` and the `lustre-hardware-monitor`
+service, and is safe to repeat. It samples once a minute and alerts Discord
+(the prod stack's webhook, through an on-disk outbox like the power alerts, so
+an alert raised during a network outage arrives late) once when a condition
+starts and once when it clears. A threshold has a duration, so a single spike
+alerts nobody. Alerts carry numbers only, never patient data.
+
+| Code | Fires when |
+|---|---|
+| `hardware.temp_high` | hottest sensor 80 °C or more for 5 minutes |
+| `hardware.temp_critical` | 90 °C or more for 2 minutes |
+| `hardware.thermal_throttle` | the CPU's throttle counter rose; at most one alert an hour |
+| `hardware.disk_space` | `/` or `/opt` 80% full (warning) or 90% (critical) for 3 minutes |
+| `hardware.disk_smart` | failing SMART health, reallocated, pending or uncorrectable sectors, or an SSD at 90% worn; checked every 6 hours |
+| `hardware.memory_high` | under 10% of RAM available, or swap over 50% used, for 5 minutes |
+| `hardware.oom` | the kernel log shows a new out-of-memory kill |
+| `hardware.load_high` | 5-minute load over 2 per core for 10 minutes |
+
+Loss of mains power is already alerted by `lustre-power-alert` (`on_battery`,
+`battery_low`, `power_back`), so it is not repeated here. Load is not limited
+to clinic hours, so the 05:00 update window can trip it if it runs long.
+Every threshold is an environment variable (`LUSTRE_HW_TEMP_WARN`,
+`LUSTRE_HW_DISK_CRIT`, and so on, listed at the top of
+`ansible/files/lustre-hardware-monitor`).
+
+The latest readings are one line in `/var/lib/lustre-hardware/status`
+(`max 56°C disk 41% SMART OK mem free 38% load 0.40`), for a daily "all quiet"
+summary to fold in. No security-monitoring task exists in `infra/` yet, so
+nothing reads it today.
+
+To test, watch `journalctl -fu lustre-hardware-monitor` and expect the Discord
+alert within a few minutes:
+
+```sh
+stress-ng --cpu 0 --timeout 60s     # heat; stop early if it nears 90 °C
+fallocate -l 20G /opt/fill && rm /opt/fill   # size to push the disk past 80%
+# unplug AC: lustre-power-alert sends on_battery
+```
+
+Cooling itself is a service job (vents, thermal paste); the monitor only says
+the machine is hot.
+
 ## Adding a clinic
 
 Add a host under `clinics` in `ansible/inventory.yml` with its Tailscale IP and
@@ -598,6 +642,7 @@ the clinic's LAN range, then run the playbook with `--limit <host>`.
 | `tailscale` | Asserts the node is logged in, prints tailnet, IPs, MagicDNS name and key expiry. Turns off Tailscale DNS so it stops fighting dhcpcd, and Tailscale SSH so tailnet logins go through sshd's key-only rules instead of bypassing them. |
 | `base` | Timezone, unattended security upgrades, never suspends (lid shut, sleep targets masked), boots to text mode. |
 | `power` | Survives power cuts unattended: boot-time fsck repairs without asking, upower starts on text-mode boots and powers the machine off cleanly at 35% on a long cut (the first laptop's worn battery reads 35% and then 3% a minute later), and Tailscale and SSH start on boot. `lustre-power-alert` tells Discord when mains is lost, when the battery reaches 40%, and when mains or the machine comes back; alerts wait on disk while the network is down with the power, and it uses the prod stack's webhook (`journalctl -u lustre-power-alert`). |
+| `hardware` | `lustre-hardware-monitor` samples heat, disk, memory and load every minute and tells Discord when one stays over its threshold (see Hardware monitoring). |
 | `network` | Wired ports follow the cable (systemd-networkd, preferred over Wi-Fi, no boot wait without one); Wi-Fi stays as the fallback. The host uses fixed DNS servers instead of whatever DHCP last wrote. |
 | `ssh` | Key-only, no root, only the admin user. |
 | `firewall` | nftables, own table only. Inbound: everything over `tailscale0`, SSH from the LAN, Tailscale's direct-connection port. Nothing else. The allow-list is enforced in prerouting as well as input, because Docker's published ports bypass input: a container published on `0.0.0.0` or the LAN IP is still unreachable from the LAN. |
