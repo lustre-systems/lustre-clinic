@@ -1,0 +1,76 @@
+{
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": ["config:recommended", ":semanticCommitTypeAll(chore)"],
+    "timezone": "Africa/Cairo",
+    "schedule": ["* 9-12 * * 0"],
+    "dependencyDashboard": true,
+    "dependencyDashboardTitle": "Dependency dashboard",
+    "minimumReleaseAge": "3 days",
+    "prConcurrentLimit": 5,
+    "vulnerabilityAlerts": {
+        "enabled": true,
+        "schedule": ["at any time"],
+        "minimumReleaseAge": null,
+        "labels": ["security"]
+    },
+    "packageRules": [
+        {
+            "description": "Safe minors and patches arrive as one weekly PR.",
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "minor and patch"
+        },
+        {
+            "description": "Majors can break things: listed on the dashboard, and a PR opens only when ticked there.",
+            "matchUpdateTypes": ["major"],
+            "minimumReleaseAge": "7 days",
+            "dependencyDashboardApproval": true
+        },
+        {
+            "description": "Dev tools merge themselves once CI is green. A Biome release that reformats the repo fails lint and waits for a person.",
+            "matchDepTypes": ["devDependencies"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "matchPackageNames": ["@biomejs/biome", "@types/**", "fallow", "drizzle-kit", "pino-pretty"],
+            "groupName": "dev tools",
+            "automerge": true
+        },
+        {
+            "description": "CI actions merge themselves once CI is green.",
+            "matchManagers": ["github-actions"],
+            "matchUpdateTypes": ["minor", "patch", "digest"],
+            "groupName": "github actions",
+            "automerge": true
+        },
+        {
+            "description": "Expo pins React Native and every native module to its SDK. They move together, in one deliberate SDK upgrade run with `npx expo install --fix`, and need a new APK (bun ship --apk). So nothing here opens a PR until ticked on the dashboard.",
+            "matchPackageNames": [
+                "expo",
+                "expo-*",
+                "@expo/**",
+                "react",
+                "react-dom",
+                "@types/react",
+                "react-native",
+                "react-native-*",
+                "@react-native/**",
+                "@react-native-community/**",
+                "@react-native-async-storage/**"
+            ],
+            "groupName": "Expo SDK and native modules",
+            "dependencyDashboardApproval": true,
+            "automerge": false
+        },
+        {
+            "description": "Image bumps are not built or run by CI, and the server image's pg_dump must match the database. Reviewed by hand.",
+            "matchManagers": ["dockerfile", "docker-compose"],
+            "groupName": "docker images",
+            "dependencyDashboardApproval": true
+        },
+        {
+            "description": "The Postgres major is tied to pg_dump in the server image and to CI's postgresql-client-17. Moving it is a planned migration, not a bump.",
+            "matchManagers": ["dockerfile", "docker-compose"],
+            "matchPackageNames": ["postgres"],
+            "matchUpdateTypes": ["major"],
+            "enabled": false
+        }
+    ]
+}
