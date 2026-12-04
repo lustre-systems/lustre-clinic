@@ -53,14 +53,16 @@ function versionCodeAt(nowMs) {
     return Math.floor((nowMs - EPOCH_MS) / STEP_MS);
 }
 
-module.exports = function withReleaseVersionCode(config) {
+function withReleaseVersionCode(config) {
     return withAppBuildGradle(config, (cfg) => {
         cfg.modResults.contents = applyReleaseVersionCode(cfg.modResults.contents);
         return cfg;
     });
-};
+}
 
-module.exports.applyReleaseVersionCode = applyReleaseVersionCode;
-module.exports.versionCodeAt = versionCodeAt;
-module.exports.EPOCH_MS = EPOCH_MS;
-module.exports.STEP_MS = STEP_MS;
+module.exports = Object.assign(withReleaseVersionCode, {
+    applyReleaseVersionCode,
+    versionCodeAt,
+    EPOCH_MS,
+    STEP_MS,
+});

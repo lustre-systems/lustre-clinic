@@ -18,11 +18,13 @@ function allowCleartext(manifest) {
     return manifest;
 }
 
-module.exports = function withCleartextTraffic(config) {
+function withCleartextTraffic(config) {
     return withAndroidManifest(config, (cfg) => {
         cfg.modResults = allowCleartext(cfg.modResults);
         return cfg;
     });
-};
+}
 
-module.exports.allowCleartext = allowCleartext;
+module.exports = Object.assign(withCleartextTraffic, {
+    allowCleartext,
+});

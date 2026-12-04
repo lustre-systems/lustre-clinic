@@ -73,12 +73,14 @@ function applyReleaseSigning(contents) {
         .replace(ANDROID_BLOCK, (match) => `\n${PREAMBLE}${match}`);
 }
 
-module.exports = function withReleaseSigning(config) {
+function withReleaseSigning(config) {
     return withAppBuildGradle(config, (cfg) => {
         cfg.modResults.contents = applyReleaseSigning(cfg.modResults.contents);
         return cfg;
     });
-};
+}
 
-module.exports.applyReleaseSigning = applyReleaseSigning;
-module.exports.PROPERTIES = PROPERTIES;
+module.exports = Object.assign(withReleaseSigning, {
+    applyReleaseSigning,
+    PROPERTIES,
+});
