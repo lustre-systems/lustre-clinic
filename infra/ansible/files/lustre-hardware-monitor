@@ -101,17 +101,22 @@ smart_problem() {
         fi
         out=$(smartctl -A "$device" 2>/dev/null)
         reason=$(awk -v dev="$device" '
-            $2 == "Reallocated_Sector_Ct" && $NF + 0 > 0 { printf "%s has %d reallocated sectors.", dev, $NF;; exit }
-            $2 == "Current_Pending_Sector" && $NF + 0 > 0 { printf "%s has %d sectors pending reallocation.", dev, $NF;; exit }
-            $2 == "Offline_Uncorrectable" && $NF + 0 > 0 { printf "%s has %d uncorrectable sectors.", dev, $NF;; exit }
+            $2 == "Reallocated_Sector_Ct" && $NF + 0 > 0 { printf "%s has %d reallocated sectors.", dev, $NF ; exit }
+            $2 == "Current_Pending_Sector" && $NF + 0 > 0 { printf "%s has %d sectors pending reallocation.", dev, $NF ; exit }
+            $2 == "Offline_Uncorrectable" && $NF + 0 > 0 { printf "%s has %d uncorrectable sectors.", dev, $NF ; exit }
             # Normalized value counts down from 100 on SATA SSD wear counters.
-            ($2 == "Wear_Leveling_Count" || $2 == "SSD_Life_Left" || $2 == "Media_Wearout_Indicator") && $4 + 0 <= 10 { printf "%s has %d%% of its rated life left.", dev, $4;; exit }
-            /^Percentage Used:/ { gsub("%", "", $3); if ($3 + 0 >= 90) { printf "%s has used %d%% of its rated life.", dev, $3;; exit } }
-            /^Media and Data Integrity Errors:/ && $NF + 0 > 0 { printf "%s logged %d media errors.", dev, $NF;; exit }
+            ($2 == "Wear_Leveling_Count" || $2 == "SSD_Life_Left" || $2 == "Media_Wearout_Indicator") && $4 + 0 <= 10 { printf "%s has %d%% of its rated life left.", dev, $4 ; exit }
+            /^Percentage Used:/ { gsub("%", "", $3); if ($3 + 0 >= 90) { printf "%s has used %d%% of its rated life.", dev, $3 ; exit } }
+            /^Media and Data Integrity Errors:/ && $NF + 0 > 0 { printf "%s logged %d media errors.", dev, $NF ; exit }
         ' <<<"$out")
         if [[ -n $reason ]]; then
             printf '%s' "$reason"
             return
+        fi
+        # No attribute table (ATA) or health log (NVMe) means the read failed,
+        # not that the sectors and wear are fine.
+        if ! grep -qE '^ID# +ATTRIBUTE_NAME|^Percentage Used:' <<<"$out"; then
+            unreadable=1
         fi
     done
     ((read && !unreadable)) || return 2
