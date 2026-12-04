@@ -8,6 +8,7 @@ import {
     driveClientId,
     enableDemoMode,
     fetchDriveBackup,
+    forgetServerCredential,
     getConnectionState,
     isTailnetAddress,
     LocalStoreError,
@@ -18,12 +19,20 @@ import {
     serverAddresses,
     startLocalMode,
     startLocalModeFrom,
+    useCredential,
 } from '../api';
 import { BrandMark } from '../components/domain';
 import { Button, ConfirmSheet, Dot, TextField } from '../components/ui';
 import { useT } from '../i18n';
 import { color, radius, space, Text } from '../theme';
-import { NOT_DEV_SERVER, NOT_ON_TAILNET, noAnswer, nothingEntered, toCandidate } from './address';
+import {
+    NOT_DEV_SERVER,
+    NOT_ON_TAILNET,
+    noAnswer,
+    nothingEntered,
+    sharesAddress,
+    toCandidate,
+} from './address';
 import { signInToDrive } from './driveSignIn';
 import { usePendingJoin } from './joinLink';
 import { applyAddresses, learnTailnetAddress, saveServerAddresses } from './serverStore';
@@ -40,6 +49,7 @@ const DEMO_ALLOWED = allowsDemo(BUILD_VARIANT);
 
 export function SetupScreen() {
     const t = useT();
+    const { refusal } = useCredential();
     const current = serverAddresses();
     const suggested = usePendingJoin()?.server ?? null;
     const onTailnet = suggested !== null && isTailnetAddress(suggested);
@@ -133,6 +143,8 @@ export function SetupScreen() {
         }
 
         setAttempt({ ok: true, address: getConnectionState().address ?? 'lan', ms });
+
+        if (refusal === 'revoked' && !sharesAddress(previous, candidate)) forgetServerCredential();
 
         const learned = await learnTailnetAddress();
         await saveServerAddresses({ lan: candidate.lan, tailscale: learned ?? candidate.tailscale });

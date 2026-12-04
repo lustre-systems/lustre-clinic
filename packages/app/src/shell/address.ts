@@ -32,3 +32,13 @@ export function noAnswer(candidate: ServerCandidate): string {
         ? 'That address did not answer. Check the clinic computer is on, that you are on the clinic wifi or signed in to Tailscale, and that the address ends in the port (:3000).'
         : 'That address did not answer. Check the clinic computer is on, that you are signed in to Tailscale, and that the address ends in the port (:3000).';
 }
+
+export function sharesAddress(
+    before: { lan: string | null; tailscale: string | null },
+    after: ServerCandidate,
+): boolean {
+    return (
+        (!!after.lan && after.lan === before.lan) ||
+        (!!after.tailscale && after.tailscale === before.tailscale)
+    );
+}
