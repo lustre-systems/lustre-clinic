@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# The daily "all quiet" line (tasks/monitoring.yml). A monitor that has died
+# says nothing, so silence alone proves nothing; this proves they are running
+# and says what they last saw. No summary at all means the machine is down.
+set -uo pipefail
+
+export LUSTRE_CLINIC=${LUSTRE_CLINIC:?set LUSTRE_CLINIC}
+# shellcheck source=lustre-alert-lib.sh
+. "${LUSTRE_ALERT_LIB:-/usr/local/lib/lustre/alert-lib.sh}"
+
+since=$(($(date +%s) - 86400))
+log_file="$MON_DIR/alerts.log"
+touch "$log_file"
+# A week of history is plenty.
+awk -v cutoff=$(($(date +%s) - 604800)) '$1 >= cutoff' "$log_file" >"$log_file.new" && mv "$log_file.new" "$log_file"
+
+read -r security hardware < <(awk -v since="$since" '
+    $1 >= since && $2 ~ /^security\./ { s++ }
+    $1 >= since && $2 ~ /^hardware\./ { h++ }
+    END { print s + 0, h + 0 }' "$log_file")
+
+down=
+for service in lustre-hardware-monitor lustre-security-monitor; do
+    systemctl is-active --quiet "$service" || down="$down $service"
+done
+
+line() { cat "$MON_DIR/$1.status" 2>/dev/null || echo "no reading"; }
+readings="Hardware: $(line hardware). Security: $(line security)."
+
+if [[ -n $down ]]; then
+    queue monitor.down "Not running:$down. $readings"
+elif ((security + hardware == 0)); then
+    queue monitor.summary "All quiet in the last 24h. $readings"
+else
+    queue monitor.summary "Last 24h: $security security and $hardware hardware alert(s). $readings"
+fi
+flush

@@ -1,0 +1,172 @@
+# Heat, disk, memory and load (tag hardware) and signs of intruders (tag
+# security) are watched without anyone looking. Both share one Discord outbox
+# (lustre-alert-lib.sh) and one daily "all quiet" summary, so `bun play
+# monitoring` installs all of it, and `hardware` or `security` alone installs
+# one monitor plus what it shares. Thresholds and tests are in infra/README.md.
+
+- name: Monitoring packages
+  ansible.builtin.apt:
+    name: [curl, util-linux]
+    state: present
+  tags: [monitoring, hardware, security]
+
+- name: Shared alert library
+  ansible.builtin.copy:
+    src: lustre-alert-lib.sh
+    dest: /usr/local/lib/lustre/alert-lib.sh
+    mode: "0644"
+  tags: [monitoring, hardware, security]
+  notify:
+    - Restart hardware monitor
+    - Restart security monitor
+
+- name: Monitoring state directory
+  ansible.builtin.file:
+    path: /var/lib/lustre-monitoring
+    state: directory
+    mode: "0750"
+  tags: [monitoring, hardware, security]
+
+- name: Daily summary script
+  ansible.builtin.copy:
+    src: lustre-monitor-summary
+    dest: /usr/local/bin/lustre-monitor-summary
+    mode: "0755"
+  tags: [monitoring, hardware, security]
+
+- name: Daily summary service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/lustre-monitor-summary.service
+    content: |
+      [Unit]
+      Description=Daily all-quiet summary of the clinic monitors
+
+      [Service]
+      Type=oneshot
+      Environment=LUSTRE_CLINIC={{ inventory_hostname }}
+      ExecStart=/usr/local/bin/lustre-monitor-summary
+    mode: "0644"
+  tags: [monitoring, hardware, security]
+  notify: Reload systemd
+
+- name: Daily summary timer
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/lustre-monitor-summary.timer
+    content: |
+      [Unit]
+      Description=Daily all-quiet summary of the clinic monitors
+
+      [Timer]
+      OnCalendar=*-*-* 08:00
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+    mode: "0644"
+  tags: [monitoring, hardware, security]
+  notify: Reload systemd
+
+- name: Daily summary timer is running
+  ansible.builtin.systemd_service:
+    name: lustre-monitor-summary.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  tags: [monitoring, hardware, security]
+
+# Hardware
+
+- name: Hardware monitoring packages
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+  tags: [monitoring, hardware]
+
+- name: Hardware monitor script
+  ansible.builtin.copy:
+    src: lustre-hardware-monitor
+    dest: /usr/local/bin/lustre-hardware-monitor
+    mode: "0755"
+  tags: [monitoring, hardware]
+  notify: Restart hardware monitor
+
+- name: Hardware monitor service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/lustre-hardware-monitor.service
+    content: |
+      [Unit]
+      Description=Discord alerts for heat, disk, memory and load on the clinic server
+      After=network.target
+
+      [Service]
+      Environment=LUSTRE_CLINIC={{ inventory_hostname }}
+      ExecStart=/usr/local/bin/lustre-hardware-monitor
+      StateDirectory=lustre-hardware
+      Restart=always
+      RestartSec=10
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  tags: [monitoring, hardware]
+  notify:
+    - Reload systemd
+    - Restart hardware monitor
+
+- name: Hardware monitor is running
+  ansible.builtin.systemd_service:
+    name: lustre-hardware-monitor
+    enabled: true
+    state: started
+    daemon_reload: true
+  tags: [monitoring, hardware]
+
+# Security
+
+- name: Security monitor script
+  ansible.builtin.copy:
+    src: lustre-security-monitor
+    dest: /usr/local/bin/lustre-security-monitor
+    mode: "0755"
+  tags: [monitoring, security]
+  notify: Restart security monitor
+
+- name: Security monitor service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/lustre-security-monitor.service
+    content: |
+      [Unit]
+      Description=Discord alerts for signs of intruders on the clinic server
+      After=network.target docker.service
+
+      [Service]
+      Environment=LUSTRE_CLINIC={{ inventory_hostname }}
+      Environment=LUSTRE_OPERATOR_IPS={{ operator_ips | default([]) | join(',') }}
+      ExecStart=/usr/local/bin/lustre-security-monitor
+      StateDirectory=lustre-security
+      Restart=always
+      RestartSec=10
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  tags: [monitoring, security]
+  notify:
+    - Reload systemd
+    - Restart security monitor
+
+- name: Security monitor is running
+  ansible.builtin.systemd_service:
+    name: lustre-security-monitor
+    enabled: true
+    state: started
+    daemon_reload: true
+  tags: [monitoring, security]
+
+# Whatever this play just changed is the new normal, so it is not alerted on.
+- name: Take the new baseline of files, ports and containers
+  ansible.builtin.command: /usr/local/bin/lustre-security-monitor rebaseline
+  environment:
+    LUSTRE_CLINIC: "{{ inventory_hostname }}"
+  changed_when: false
+  tags: [monitoring, security]

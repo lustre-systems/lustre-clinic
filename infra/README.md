@@ -145,6 +145,12 @@ in Settings → Phones & role codes. Phones that have not scanned a code keep
 working until the admin turns on "Every phone needs a role code" there. From a
 checkout, `bun cli grant admin` does the same against `.env`'s database.
 
+From the dev machine, `bun grant admin "Owner phone"` runs that over SSH on the
+clinic server and prints the QR in the local terminal. `bun grant doctor` and
+`bun grant secretary` work the same, and `--stack=dev` targets the dev stack
+(the default is prod). It uses the same SSH host as `bun ship`; pass
+`--host=user@address` if the inventory does not name exactly one clinic.
+
 ### Moving a phone-only clinic onto the server
 
 `import-local` reads a `.db.gz` snapshot of a phone-only clinic, but the app no
@@ -586,6 +592,91 @@ those with `bun run --cwd packages/app <name>`.
 | `bun ship:dev [--apk]` | The same on the dev track and dev stack. No changelog, no push |
 | `bun play [tags] [--stack=prod\|dev]` | The ansible play (Running it, above). Builds the server first when it deploys `app`. `app` and `releases` act on both stacks unless `--stack` is given |
 
+## Hardware and security monitoring
+
+`bun play monitoring` installs all of it and is safe to repeat; `bun play
+hardware` or `bun play security` installs one monitor plus what the two share.
+Both monitors queue their Discord alerts on disk through one library
+(`ansible/files/lustre-alert-lib.sh`), so an alert raised while the router is
+down arrives late, with the time it happened. They use the prod stack's webhook
+and alert once when a condition starts and once when it clears, never every
+tick. Alerts carry numbers, IPs, user names and file paths only, never patient
+data, file contents or commands.
+
+Every day at 08:00 `lustre-monitor-summary` sends `monitor.summary` ("All quiet
+in the last 24h", or the alert counts) with the latest hardware and security
+readings, or `monitor.down` when a monitor service is not running. No summary
+by 08:00 means the machine itself is down.
+
+### Hardware
+
+`lustre-hardware-monitor` samples once a minute. A threshold has a duration, so
+one spike alerts nobody.
+
+| Code | Fires when |
+|---|---|
+| `hardware.temp_high` | hottest sensor 80 °C or more for 5 minutes |
+| `hardware.temp_critical` | 90 °C or more for 2 minutes |
+| `hardware.thermal_throttle` | the CPU's throttle counter rose; at most one alert an hour |
+| `hardware.disk_space` | `/` or `/opt` 80% full (warning) or 90% (critical) for 3 minutes |
+| `hardware.disk_smart` | failing SMART health, reallocated, pending or uncorrectable sectors, or an SSD at 90% worn; checked every 6 hours |
+| `hardware.memory_high` | under 10% of RAM available, or swap over 50% used, for 5 minutes |
+| `hardware.oom` | the kernel log shows a new out-of-memory kill |
+| `hardware.load_high` | 5-minute load over 2 per core for 10 minutes |
+
+Loss of mains power is already alerted by `lustre-power-alert` (`on_battery`,
+`battery_low`, `power_back`). Load is not limited to clinic hours, so a long
+05:00 update window can trip it. Every threshold is an environment variable
+(`LUSTRE_HW_TEMP_WARN`, `LUSTRE_HW_DISK_CRIT`, ...) listed at the top of
+`ansible/files/lustre-hardware-monitor`.
+
+To test, watch `journalctl -fu lustre-hardware-monitor` and expect the alert
+within a few minutes:
+
+```sh
+stress-ng --cpu 0 --timeout 60s     # heat; stop early if it nears 90 °C
+fallocate -l 20G /opt/fill && rm /opt/fill   # size it to push the disk past 80%
+# unplug AC: lustre-power-alert sends on_battery
+```
+
+Cooling itself is a service job (vents, thermal paste); the monitor only says
+the machine is hot.
+
+### Security
+
+The realistic threat is a stolen phone or a compromised tailnet device, so
+everything is host level; the app's own errors are not watched here.
+`lustre-security-monitor` checks every 30 seconds (files, ports and containers
+every 5 minutes). Failed logins, bans and sudo are deliberately not watched:
+SSH is key-only and reachable only from the operator's machine, so they would
+only be noise.
+
+| Code | Fires when |
+|---|---|
+| `security.ssh_login` | any successful SSH login; marked "NOT an operator address" unless its IP is in `operator_ips` |
+| `security.file_changed` | a watched file was added, changed or removed: passwd, shadow, group, sudoers, sshd config, `authorized_keys`, cron, systemd units, `/usr/local/bin`, nftables, the stacks' `.env` files |
+| `security.port_opened` | a TCP port started listening that was not in the baseline |
+| `security.container_new` | a container is running that was not in the baseline |
+| `security.updates_off` | unattended upgrades are switched off |
+| `security.reboot_pending` | an update has waited two days for a reboot |
+
+Set `operator_ips` in `ansible/inventory.yml` to the Tailscale IPs the operator
+logs in from. Left empty, logins are still alerted but none is flagged.
+The baseline of files, ports and containers is taken the first time the monitor
+starts and at the end of every `bun play monitoring`, so what the playbook
+changes is never alerted on. A deploy that adds a port or container (`bun play
+app`) alerts once; run `sudo lustre-security-monitor rebaseline` to accept it.
+Changing a watched file by hand alerts once and then becomes normal.
+
+To test, watch `journalctl -fu lustre-security-monitor` and expect each alert
+within a few minutes:
+
+```sh
+ssh <server>                                         # ssh_login
+sudo touch /etc/cron.d/test && sudo rm /etc/cron.d/test   # file_changed (twice)
+python3 -m http.server 8999 & kill %1                # port_opened; hold it open for 5 minutes
+```
+
 ## Adding a clinic
 
 Add a host under `clinics` in `ansible/inventory.yml` with its Tailscale IP and
@@ -598,6 +689,9 @@ the clinic's LAN range, then run the playbook with `--limit <host>`.
 | `tailscale` | Asserts the node is logged in, prints tailnet, IPs, MagicDNS name and key expiry. Turns off Tailscale DNS so it stops fighting dhcpcd, and Tailscale SSH so tailnet logins go through sshd's key-only rules instead of bypassing them. |
 | `base` | Timezone, unattended security upgrades, never suspends (lid shut, sleep targets masked), boots to text mode. |
 | `power` | Survives power cuts unattended: boot-time fsck repairs without asking, upower starts on text-mode boots and powers the machine off cleanly at 35% on a long cut (the first laptop's worn battery reads 35% and then 3% a minute later), and Tailscale and SSH start on boot. `lustre-power-alert` tells Discord when mains is lost, when the battery reaches 40%, and when mains or the machine comes back; alerts wait on disk while the network is down with the power, and it uses the prod stack's webhook (`journalctl -u lustre-power-alert`). |
+| `monitoring` | Both of the next two, plus the daily 08:00 summary to Discord. See Hardware and security monitoring. |
+| `hardware` | `lustre-hardware-monitor`: heat, disk health and space, memory and load, alerted to Discord when one stays over its threshold. |
+| `security` | `lustre-security-monitor`: SSH logins, changes to sensitive files, new ports and containers, updates switched off or a reboot left pending. |
 | `network` | Wired ports follow the cable (systemd-networkd, preferred over Wi-Fi, no boot wait without one); Wi-Fi stays as the fallback. The host uses fixed DNS servers instead of whatever DHCP last wrote. |
 | `ssh` | Key-only, no root, only the admin user. |
 | `firewall` | nftables, own table only. Inbound: everything over `tailscale0`, SSH from the LAN, Tailscale's direct-connection port. Nothing else. The allow-list is enforced in prerouting as well as input, because Docker's published ports bypass input: a container published on `0.0.0.0` or the LAN IP is still unreachable from the LAN. |
