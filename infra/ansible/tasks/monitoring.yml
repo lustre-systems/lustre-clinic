@@ -123,42 +123,6 @@
 
 # Security
 
-# fail2ban bans repeat offenders by itself. python3-systemd lets it read sshd's
-# journal, since Debian 13 keeps no auth.log.
-- name: Security monitoring packages
-  ansible.builtin.apt:
-    name: [fail2ban, python3-systemd, nftables]
-    state: present
-  tags: [monitoring, security]
-
-- name: fail2ban bans SSH offenders
-  ansible.builtin.copy:
-    dest: /etc/fail2ban/jail.d/lustre.local
-    content: |
-      [DEFAULT]
-      backend = systemd
-      banaction = nftables
-      banaction_allports = nftables[type=allports]
-      ignoreip = 127.0.0.1/8 ::1 {{ operator_ips | default([]) | join(' ') }}
-      bantime = 1h
-      bantime.increment = true
-      bantime.maxtime = 1w
-      findtime = 10m
-      maxretry = 5
-
-      [sshd]
-      enabled = true
-    mode: "0644"
-  tags: [monitoring, security]
-  notify: Restart fail2ban
-
-- name: fail2ban is running
-  ansible.builtin.systemd_service:
-    name: fail2ban
-    enabled: true
-    state: started
-  tags: [monitoring, security]
-
 - name: Security monitor script
   ansible.builtin.copy:
     src: lustre-security-monitor

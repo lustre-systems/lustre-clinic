@@ -641,22 +641,21 @@ the machine is hot.
 The realistic threat is a stolen phone or a compromised tailnet device, so
 everything is host level; the app's own errors are not watched here.
 `lustre-security-monitor` checks every 30 seconds (files, ports and containers
-every 5 minutes) and fail2ban bans repeat SSH offenders by itself.
+every 5 minutes). Failed logins, bans and sudo are deliberately not watched:
+SSH is key-only and reachable only from the operator's machine, so they would
+only be noise.
 
 | Code | Fires when |
 |---|---|
 | `security.ssh_login` | any successful SSH login; marked "NOT an operator address" unless its IP is in `operator_ips` |
-| `security.ssh_failed` | 5 failed logins from one address in an hour (at most one alert per address an hour) |
-| `security.ip_banned` | fail2ban banned an address (5 failures in 10 minutes, 1 hour, doubling on repeats up to a week) |
 | `security.file_changed` | a watched file was added, changed or removed: passwd, shadow, group, sudoers, sshd config, `authorized_keys`, cron, systemd units, `/usr/local/bin`, nftables, the stacks' `.env` files |
-| `security.sudo` | sudo was used: who and how many times, never the command; at most one alert per user every 10 minutes |
 | `security.port_opened` | a TCP port started listening that was not in the baseline |
 | `security.container_new` | a container is running that was not in the baseline |
 | `security.updates_off` | unattended upgrades are switched off |
 | `security.reboot_pending` | an update has waited two days for a reboot |
 
 Set `operator_ips` in `ansible/inventory.yml` to the Tailscale IPs the operator
-logs in from. fail2ban never bans them, and without them every login is flagged.
+logs in from; without them every login is flagged.
 The baseline of files, ports and containers is taken the first time the monitor
 starts and at the end of every `bun play monitoring`, so what the playbook
 changes is never alerted on. A deploy that adds a port or container (`bun play
@@ -667,14 +666,10 @@ To test, watch `journalctl -fu lustre-security-monitor` and expect each alert
 within a few minutes:
 
 ```sh
-ssh nobody@<server>                                  # x5 from another machine: ssh_failed, then ip_banned
+ssh <server>                                         # ssh_login
 sudo touch /etc/cron.d/test && sudo rm /etc/cron.d/test   # file_changed (twice)
 python3 -m http.server 8999 & kill %1                # port_opened; hold it open for 5 minutes
-sudo fail2ban-client status sshd                     # bans in effect
 ```
-
-`fail2ban-client status sshd` should show the jail running; if it never counts
-a failure, check that Debian's `sshd` filter reads `sshd-session` entries.
 
 ## Adding a clinic
 
@@ -690,7 +685,7 @@ the clinic's LAN range, then run the playbook with `--limit <host>`.
 | `power` | Survives power cuts unattended: boot-time fsck repairs without asking, upower starts on text-mode boots and powers the machine off cleanly at 35% on a long cut (the first laptop's worn battery reads 35% and then 3% a minute later), and Tailscale and SSH start on boot. `lustre-power-alert` tells Discord when mains is lost, when the battery reaches 40%, and when mains or the machine comes back; alerts wait on disk while the network is down with the power, and it uses the prod stack's webhook (`journalctl -u lustre-power-alert`). |
 | `monitoring` | Both of the next two, plus the daily 08:00 summary to Discord. See Hardware and security monitoring. |
 | `hardware` | `lustre-hardware-monitor`: heat, disk health and space, memory and load, alerted to Discord when one stays over its threshold. |
-| `security` | `lustre-security-monitor` and fail2ban: SSH logins and failures, bans, changes to sensitive files, sudo, new ports and containers. |
+| `security` | `lustre-security-monitor`: SSH logins, changes to sensitive files, new ports and containers, updates switched off or a reboot left pending. |
 | `network` | Wired ports follow the cable (systemd-networkd, preferred over Wi-Fi, no boot wait without one); Wi-Fi stays as the fallback. The host uses fixed DNS servers instead of whatever DHCP last wrote. |
 | `ssh` | Key-only, no root, only the admin user. |
 | `firewall` | nftables, own table only. Inbound: everything over `tailscale0`, SSH from the LAN, Tailscale's direct-connection port. Nothing else. The allow-list is enforced in prerouting as well as input, because Docker's published ports bypass input: a container published on `0.0.0.0` or the LAN IP is still unreachable from the LAN. |

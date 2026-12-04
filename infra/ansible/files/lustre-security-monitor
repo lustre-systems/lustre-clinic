@@ -5,10 +5,7 @@
 #
 #   security.ssh_login      any successful SSH login, flagged when its address is
 #                           not one of LUSTRE_OPERATOR_IPS
-#   security.ssh_failed     repeated failed logins from one address
-#   security.ip_banned      fail2ban banned an address (the ban itself is automatic)
 #   security.file_changed   a watched file was added, changed or removed
-#   security.sudo           sudo was used (who and how many times, never the command)
 #   security.port_opened    a TCP port started listening that was not before
 #   security.container_new  a container appeared that was not there before
 #   security.updates_off    unattended upgrades are switched off
@@ -19,8 +16,9 @@
 # (the playbook runs it). An alert then fires once for a change and the
 # baseline moves on, so each change is reported once.
 #
-# Alerts carry IPs, user names, counts and file paths, never file contents or
-# commands. Anything read from a log goes through clean first. Delivery,
+# Failed logins, bans and sudo are deliberately not watched: SSH is key-only
+# and reachable only from the operator's machine over the tailnet, so they are
+# noise. Alerts carry IPs, user names and file paths, never file contents. Anything read from a log goes through clean first. Delivery,
 # dedupe and the outbox are lustre-alert-lib.sh's.
 set -uo pipefail
 
@@ -31,9 +29,6 @@ INTERVAL=${LUSTRE_SEC_INTERVAL:-30}
 ONCE=${LUSTRE_SEC_ONCE:-}
 OPERATOR_IPS=${LUSTRE_OPERATOR_IPS:-}
 SSH_UNIT=${LUSTRE_SEC_SSH_UNIT:-ssh}
-FAIL_BURST=${LUSTRE_SEC_FAIL_BURST:-5}
-FAIL_QUIET=${LUSTRE_SEC_FAIL_QUIET:-3600}
-SUDO_QUIET=${LUSTRE_SEC_SUDO_QUIET:-600}
 FILES_EVERY=${LUSTRE_SEC_FILES_EVERY:-10}
 SLOW_EVERY=${LUSTRE_SEC_SLOW_EVERY:-120}
 REBOOT_AFTER=${LUSTRE_SEC_REBOOT_AFTER:-172800}
@@ -145,13 +140,8 @@ check_containers() {
     printf '%s\n' "$new" >"$STATE_DIR/baseline.containers"
 }
 
-declare -A fails fail_alerted
-fails_reset=$(date +%s)
-
 check_ssh() {
-    local now line ip user method
-    now=$(date +%s)
-    ((now - fails_reset >= FAIL_QUIET)) && { fails=(); fails_reset=$now; }
+    local line ip user method
     while IFS= read -r line; do
         if [[ $line =~ Accepted\ ([a-z-]+)\ for\ ([^ ]+)\ from\ ([0-9a-fA-F:.]+) ]]; then
             method=${BASH_REMATCH[1]} user=${BASH_REMATCH[2]} ip=${BASH_REMATCH[3]}
@@ -160,53 +150,8 @@ check_ssh() {
             else
                 queue security.ssh_login "SSH login for $(clean "$user") from $(clean "$ip") ($(clean "$method")), NOT an operator address."
             fi
-        elif [[ $line =~ (Failed\ [a-z-]+|Invalid\ user|maximum\ authentication\ attempts).*\ from\ ([0-9a-fA-F:.]+) ]]; then
-            ip=${BASH_REMATCH[2]}
-            fails[$ip]=$((${fails[$ip]:-0} + 1))
-            if ((fails[$ip] >= FAIL_BURST)) && ((now - ${fail_alerted[$ip]:-0} >= FAIL_QUIET)); then
-                fail_alerted[$ip]=$now
-                queue security.ssh_failed "${fails[$ip]} failed SSH logins from $(clean "$ip") in the last hour."
-            fi
         fi
     done < <(journal ssh -u "$SSH_UNIT")
-}
-
-banned_list() {
-    command -v fail2ban-client >/dev/null || return 0
-    fail2ban-client status sshd 2>/dev/null | sed -n 's/.*Banned IP list:[[:space:]]*//p'
-}
-
-check_bans() {
-    local ip known="$STATE_DIR/banned" current
-    current=$(banned_list | tr ' ' '\n' | sed '/^$/d' | sort -u)
-    for ip in $(comm -13 <(sort -u "$known" 2>/dev/null) <(printf '%s\n' "$current")); do
-        queue security.ip_banned "$(clean "$ip") was banned for repeated failed SSH logins."
-    done
-    printf '%s\n' "$current" >"$known"
-    ban_count=$(sed '/^$/d' <<<"$current" | wc -l)
-}
-
-declare -A sudo_count=()
-sudo_total=0
-sudo_last=0
-
-check_sudo() {
-    local line user now
-    now=$(date +%s)
-    while IFS= read -r line; do
-        [[ $line == *COMMAND=* && $line =~ \ ([^\ ]+)\ :\ (TTY|PWD)= ]] || continue
-        user=${BASH_REMATCH[1]}
-        sudo_count[$user]=$((${sudo_count[$user]:-0} + 1))
-        sudo_total=$((sudo_total + 1))
-    done < <(journal sudo _COMM=sudo)
-    if ((sudo_total > 0)) && ((now - sudo_last >= SUDO_QUIET)); then
-        for user in "${!sudo_count[@]}"; do
-            queue security.sudo "sudo used ${sudo_count[$user]} time(s) by $(clean "$user")."
-        done
-        sudo_count=()
-        sudo_total=0
-        sudo_last=$now
-    fi
 }
 
 check_slow() {
@@ -227,15 +172,12 @@ check_slow() {
     fi
 }
 
-ban_count=0
 tick=0
 while true; do
     check_ssh
-    check_bans
-    check_sudo
     ((tick % FILES_EVERY == 0)) && { check_files; check_ports; check_containers; }
     ((tick % SLOW_EVERY == 0)) && check_slow
-    printf 'ssh bans %s, %s watched files\n' "$ban_count" "$(wc -l <"$STATE_DIR/baseline.files")" >"$MON_DIR/security.status"
+    printf '%s watched files\n' "$(wc -l <"$STATE_DIR/baseline.files")" >"$MON_DIR/security.status"
     flush
     [[ -n $ONCE ]] && break
     tick=$((tick + 1))

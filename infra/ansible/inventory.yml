@@ -11,8 +11,8 @@ all:
       vars:
         ansible_user: youssef
         timezone: Africa/Cairo
-        # Tailscale IPs the operator logs in from. fail2ban never bans them, and
-        # any other address that logs in over SSH is flagged as not the operator.
+        # Tailscale IPs the operator logs in from. An SSH login from any other
+        # address is flagged as not the operator.
         operator_ips: []
         # Read from the machine running the play so no key is committed.
         admin_pubkeys:
