@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# Watches the clinic server for signs of someone who should not be there
+# (tasks/security.yml). The realistic threat is a stolen phone or a compromised
+# tailnet device, not the open internet, so everything here is host level.
+#
+#   security.ssh_login      any successful SSH login, flagged when its address is
+#                           not one of LUSTRE_OPERATOR_IPS
+#   security.file_changed   a watched file was added, changed or removed
+#   security.port_opened    a TCP port started listening that was not before
+#   security.container_new  a container appeared that was not there before
+#   security.updates_off    unattended upgrades are switched off
+#   security.reboot_pending an update has been waiting for a reboot for 2 days
+#
+# What counts as normal is a baseline of the watched files, listening ports and
+# containers, taken on first start and by `lustre-security-monitor rebaseline`
+# (the playbook runs it). An alert then fires once for a change and the
+# baseline moves on, so each change is reported once.
+#
+# Failed logins, bans and sudo are deliberately not watched: SSH is key-only
+# and reachable only from the operator's machine over the tailnet, so they are
+# noise. Alerts carry IPs, user names and file paths, never file contents. Anything read from a log goes through clean first. Delivery,
+# dedupe and the outbox are lustre-alert-lib.sh's.
+set -uo pipefail
+
+CLINIC=${LUSTRE_CLINIC:?set LUSTRE_CLINIC}
+export LUSTRE_CLINIC=$CLINIC
+STATE_DIR=${LUSTRE_SEC_STATE_DIR:-/var/lib/lustre-security}
+INTERVAL=${LUSTRE_SEC_INTERVAL:-30}
+ONCE=${LUSTRE_SEC_ONCE:-}
+OPERATOR_IPS=${LUSTRE_OPERATOR_IPS:-}
+SSH_UNIT=${LUSTRE_SEC_SSH_UNIT:-ssh}
+FILES_EVERY=${LUSTRE_SEC_FILES_EVERY:-10}
+SLOW_EVERY=${LUSTRE_SEC_SLOW_EVERY:-120}
+REBOOT_AFTER=${LUSTRE_SEC_REBOOT_AFTER:-172800}
+REBOOT_FILE=${LUSTRE_SEC_REBOOT_FILE:-/var/run/reboot-required}
+# Paths and globs, expanded at each check.
+WATCH=${LUSTRE_SEC_WATCH:-"/etc/passwd /etc/shadow /etc/group /etc/gshadow /etc/sudoers /etc/sudoers.d /etc/ssh/sshd_config /etc/ssh/sshd_config.d /etc/crontab /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /var/spool/cron /etc/systemd/system /etc/nftables.conf /usr/local/bin /root/.ssh /home/*/.ssh/authorized_keys* /opt/lustre-*/.env"}
+
+mkdir -p "$STATE_DIR"
+ACTIVE_DIR=$STATE_DIR
+# shellcheck source=lustre-alert-lib.sh
+. "${LUSTRE_ALERT_LIB:-/usr/local/lib/lustre/alert-lib.sh}"
+
+in_operator_list() {
+    local ip
+    for ip in ${OPERATOR_IPS//,/ }; do
+        [[ $ip == "$1" ]] && return 0
+    done
+    return 1
+}
+
+# New journal lines of a unit since the last call. The first call only sets the
+# cursor, so a restart does not replay history.
+journal() {
+    local name=$1 cursor
+    cursor="$STATE_DIR/cursor.$name"
+    shift
+    if [[ ! -e $cursor ]]; then
+        journalctl -q --no-pager -n 1 -o cat --cursor-file="$cursor" "$@" >/dev/null 2>&1
+        return
+    fi
+    journalctl -q --no-pager -o short-unix --cursor-file="$cursor" "$@" 2>/dev/null
+}
+
+# The state of everything watched, one "hash path" per line.
+snapshot_files() {
+    local path file
+    # shellcheck disable=SC2086
+    for path in $WATCH; do
+        [[ -e $path ]] || continue
+        find "$path" \( -type f -o -type l \) 2>/dev/null
+    done | sort -u | while read -r file; do
+        sha256sum -- "$file" 2>/dev/null
+    done | sed 's/  / /'
+}
+
+snapshot_ports() {
+    ss -Htlnp 2>/dev/null | awk '{
+        name = ""
+        if (match($0, /users:\(\("[^"]+"/)) name = substr($0, RSTART + 9, RLENGTH - 10)
+        print $4, name
+    }' | sort -u
+}
+
+snapshot_containers() {
+    command -v docker >/dev/null || return 0
+    docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -v -- '-run-' | sort -u
+}
+
+rebaseline() {
+    snapshot_files >"$STATE_DIR/baseline.files"
+    snapshot_ports >"$STATE_DIR/baseline.ports"
+    snapshot_containers >"$STATE_DIR/baseline.containers"
+}
+
+if [[ ${1:-} == rebaseline ]]; then
+    rebaseline
+    exit 0
+fi
+[[ -e $STATE_DIR/baseline.files ]] || rebaseline
+
+check_files() {
+    local new changes count list more
+    new=$(snapshot_files)
+    changes=$(awk 'NR == FNR { old[$2] = $1; next }
+        { seen[$2] = 1; if (!($2 in old)) print "added " $2; else if (old[$2] != $1) print "changed " $2 }
+        END { for (p in old) if (!(p in seen)) print "removed " p }' \
+        "$STATE_DIR/baseline.files" <(printf '%s\n' "$new") | sort)
+    [[ -n $changes ]] || return 0
+    count=$(wc -l <<<"$changes")
+    list=$(head -n 5 <<<"$changes" | paste -sd ',' | sed 's/,/, /g')
+    more=
+    ((count > 5)) && more=" and $((count - 5)) more"
+    queue security.file_changed "$count watched file(s) changed: $(clean "$list")$more"
+    printf '%s\n' "$new" >"$STATE_DIR/baseline.files"
+}
+
+check_ports() {
+    local new added
+    new=$(snapshot_ports)
+    added=$(comm -13 <(cut -d' ' -f1 "$STATE_DIR/baseline.ports" | sort -u) \
+        <(printf '%s\n' "$new" | cut -d' ' -f1 | sort -u))
+    for address in $added; do
+        proc=$(printf '%s\n' "$new" | awk -v a="$address" '$1 == a { print $2; exit }')
+        queue security.port_opened "New TCP listener on $(clean "$address")${proc:+ ($(clean "$proc"))}."
+    done
+    printf '%s\n' "$new" >"$STATE_DIR/baseline.ports"
+}
+
+check_containers() {
+    local new added name image
+    command -v docker >/dev/null || return 0
+    new=$(snapshot_containers)
+    added=$(comm -13 <(cut -d' ' -f1 "$STATE_DIR/baseline.containers" | sort -u) \
+        <(printf '%s\n' "$new" | cut -d' ' -f1 | sort -u))
+    for name in $added; do
+        image=$(printf '%s\n' "$new" | awk -v n="$name" '$1 == n { print $2; exit }')
+        queue security.container_new "New container $(clean "$name") (image $(clean "$image")) is running and was not before."
+    done
+    printf '%s\n' "$new" >"$STATE_DIR/baseline.containers"
+}
+
+check_ssh() {
+    local line ip user method
+    while IFS= read -r line; do
+        if [[ $line =~ Accepted\ ([a-z-]+)\ for\ ([^ ]+)\ from\ ([0-9a-fA-F:.]+) ]]; then
+            method=${BASH_REMATCH[1]} user=${BASH_REMATCH[2]} ip=${BASH_REMATCH[3]}
+            if in_operator_list "$ip"; then
+                queue security.ssh_login "SSH login for $(clean "$user") from $(clean "$ip") ($(clean "$method"))."
+            else
+                queue security.ssh_login "SSH login for $(clean "$user") from $(clean "$ip") ($(clean "$method")), NOT an operator address."
+            fi
+        fi
+    done < <(journal ssh -u "$SSH_UNIT")
+}
+
+check_slow() {
+    local age days
+    if apt-config dump 2>/dev/null | grep -q 'APT::Periodic::Unattended-Upgrade "1"'; then
+        condition updates_off 0 1 security.updates_off "" "Unattended upgrades are on again."
+    else
+        condition updates_off 1 1 security.updates_off "Unattended upgrades are switched off, so security updates are not installing." ""
+    fi
+    if [[ -e $REBOOT_FILE ]]; then
+        age=$(($(date +%s) - $(stat -c %Y "$REBOOT_FILE")))
+        days=$((age / 86400))
+        condition reboot_pending $((age >= REBOOT_AFTER)) 1 security.reboot_pending \
+            "An update has been waiting for a reboot for $days day(s). The nightly window skips the reboot when the clinic never goes idle." \
+            "Reboot done."
+    else
+        condition reboot_pending 0 1 security.reboot_pending "" "Reboot done."
+    fi
+}
+
+tick=0
+while true; do
+    check_ssh
+    ((tick % FILES_EVERY == 0)) && { check_files; check_ports; check_containers; }
+    ((tick % SLOW_EVERY == 0)) && check_slow
+    printf '%s watched files\n' "$(wc -l <"$STATE_DIR/baseline.files")" >"$MON_DIR/security.status"
+    flush
+    [[ -n $ONCE ]] && break
+    tick=$((tick + 1))
+    sleep "$INTERVAL"
+done

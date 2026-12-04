@@ -41,6 +41,16 @@
         name: lustre-power-alert
         state: restarted
 
+    - name: Restart hardware monitor
+      ansible.builtin.systemd_service:
+        name: lustre-hardware-monitor
+        state: restarted
+
+    - name: Restart security monitor
+      ansible.builtin.systemd_service:
+        name: lustre-security-monitor
+        state: restarted
+
     - name: Apply sysctl
       ansible.builtin.command: sysctl --system
       changed_when: true
@@ -66,6 +76,9 @@
     - name: Power cuts
       ansible.builtin.import_tasks: tasks/power.yml
       tags: [power]
+
+    - name: Hardware and security monitoring
+      ansible.builtin.import_tasks: tasks/monitoring.yml
 
     - name: Network
       ansible.builtin.import_tasks: tasks/network.yml

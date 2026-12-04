@@ -11,6 +11,9 @@ all:
       vars:
         ansible_user: youssef
         timezone: Africa/Cairo
+        # Tailscale IPs the operator logs in from. An SSH login from any other
+        # address is flagged as not the operator.
+        operator_ips: []
         # Read from the machine running the play so no key is committed.
         admin_pubkeys:
           - "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') ~ '/.ssh/id_ed25519.pub') }}"
