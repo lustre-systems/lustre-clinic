@@ -111,7 +111,9 @@ check_files() {
     list=$(head -n 5 <<<"$changes" | paste -sd ',' | sed 's/,/, /g')
     more=
     ((count > 5)) && more=" and $((count - 5)) more"
-    queue security.file_changed "$count watched file(s) changed: $(clean "$list")$more"
+    # The baseline moves on only once the alert is safely queued, so a full
+    # disk retries the alert rather than losing the change.
+    queue security.file_changed "$count watched file(s) changed: $(clean "$list")$more" || return 0
     printf '%s\n' "$new" >"$STATE_DIR/baseline.files"
 }
 
@@ -122,7 +124,7 @@ check_ports() {
         <(printf '%s\n' "$new" | cut -d' ' -f1 | sort -u))
     for address in $added; do
         proc=$(printf '%s\n' "$new" | awk -v a="$address" '$1 == a { print $2; exit }')
-        queue security.port_opened "New TCP listener on $(clean "$address")${proc:+ ($(clean "$proc"))}."
+        queue security.port_opened "New TCP listener on $(clean "$address")${proc:+ ($(clean "$proc"))}." || return 0
     done
     printf '%s\n' "$new" >"$STATE_DIR/baseline.ports"
 }
@@ -135,7 +137,7 @@ check_containers() {
         <(printf '%s\n' "$new" | cut -d' ' -f1 | sort -u))
     for name in $added; do
         image=$(printf '%s\n' "$new" | awk -v n="$name" '$1 == n { print $2; exit }')
-        queue security.container_new "New container $(clean "$name") (image $(clean "$image")) is running and was not before."
+        queue security.container_new "New container $(clean "$name") (image $(clean "$image")) is running and was not before." || return 0
     done
     printf '%s\n' "$new" >"$STATE_DIR/baseline.containers"
 }
@@ -145,7 +147,8 @@ check_ssh() {
     while IFS= read -r line; do
         if [[ $line =~ Accepted\ ([a-z-]+)\ for\ ([^ ]+)\ from\ ([0-9a-fA-F:.]+) ]]; then
             method=${BASH_REMATCH[1]} user=${BASH_REMATCH[2]} ip=${BASH_REMATCH[3]}
-            if in_operator_list "$ip"; then
+            # Without a list there is nothing to compare against, so no flag.
+            if [[ -z $OPERATOR_IPS ]] || in_operator_list "$ip"; then
                 queue security.ssh_login "SSH login for $(clean "$user") from $(clean "$ip") ($(clean "$method"))."
             else
                 queue security.ssh_login "SSH login for $(clean "$user") from $(clean "$ip") ($(clean "$method")), NOT an operator address."

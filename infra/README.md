@@ -661,7 +661,7 @@ only be noise.
 | `security.reboot_pending` | an update has waited two days for a reboot |
 
 Set `operator_ips` in `ansible/inventory.yml` to the Tailscale IPs the operator
-logs in from; without them every login is flagged.
+logs in from. Left empty, logins are still alerted but none is flagged.
 The baseline of files, ports and containers is taken the first time the monitor
 starts and at the end of every `bun play monitoring`, so what the playbook
 changes is never alerted on. A deploy that adds a port or container (`bun play
