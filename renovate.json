@@ -3,8 +3,10 @@
     "extends": ["config:recommended", ":semanticCommitTypeAll(chore)"],
     "timezone": "Africa/Cairo",
     "schedule": ["* 9-12 * * 0"],
-    "dependencyDashboard": true,
-    "dependencyDashboardTitle": "Dependency dashboard",
+    "dependencyDashboard": {
+        "enabled": true,
+        "title": "Dependency dashboard"
+    },
     "minimumReleaseAge": "3 days",
     "prConcurrentLimit": 5,
     "vulnerabilityAlerts": {
@@ -41,7 +43,7 @@
             "automerge": true
         },
         {
-            "description": "Expo pins React Native and every native module to its SDK. They move together, in one deliberate SDK upgrade run with `npx expo install --fix`, and need a new APK (bun ship --apk). So nothing here opens a PR until ticked on the dashboard.",
+            "description": "Expo pins React Native and every native module to its SDK, Sentry's included (@sentry/core moves with @sentry/react-native). They move together, in one deliberate SDK upgrade run with `npx expo install --fix`, and need a new APK (bun ship --apk). So nothing here opens a PR until ticked on the dashboard.",
             "matchPackageNames": [
                 "expo",
                 "expo-*",
@@ -53,7 +55,9 @@
                 "react-native-*",
                 "@react-native/**",
                 "@react-native-community/**",
-                "@react-native-async-storage/**"
+                "@react-native-async-storage/**",
+                "@sentry/react-native",
+                "@sentry/core"
             ],
             "groupName": "Expo SDK and native modules",
             "dependencyDashboardApproval": true,
@@ -66,8 +70,8 @@
             "dependencyDashboardApproval": true
         },
         {
-            "description": "The Postgres major is tied to pg_dump in the server image and to CI's postgresql-client-17. Moving it is a planned migration, not a bump.",
-            "matchManagers": ["dockerfile", "docker-compose"],
+            "description": "The Postgres major is tied to pg_dump in the server image and to CI's postgresql-client-17. Moving it is a planned migration, not a bump. Covers compose and CI's service container.",
+            "matchDatasources": ["docker"],
             "matchPackageNames": ["postgres"],
             "matchUpdateTypes": ["major"],
             "enabled": false
