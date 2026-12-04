@@ -36,12 +36,14 @@ function applyProperties(items) {
     return next;
 }
 
-module.exports = function withBuildTuning(config) {
+function withBuildTuning(config) {
     return withGradleProperties(config, (cfg) => {
         cfg.modResults = applyProperties(cfg.modResults);
         return cfg;
     });
-};
+}
 
-module.exports.applyProperties = applyProperties;
-module.exports.PROPERTIES = PROPERTIES;
+module.exports = Object.assign(withBuildTuning, {
+    applyProperties,
+    PROPERTIES,
+});

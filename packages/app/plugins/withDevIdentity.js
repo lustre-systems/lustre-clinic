@@ -85,7 +85,7 @@ const DEV_STRINGS_XML = `<?xml version="1.0" encoding="utf-8"?>
 </resources>
 `;
 
-module.exports = function withDevIdentity(config) {
+function withDevIdentity(config) {
     const suffixed = withAppBuildGradle(config, (cfg) => {
         cfg.modResults.contents = applyDevReleaseBuildType(applyDevApplicationId(cfg.modResults.contents));
         return cfg;
@@ -103,12 +103,14 @@ module.exports = function withDevIdentity(config) {
             return cfg;
         },
     ]);
-};
+}
 
-module.exports.applyDevApplicationId = applyDevApplicationId;
-module.exports.applyDevReleaseBuildType = applyDevReleaseBuildType;
-module.exports.APPLICATION_ID_SUFFIX = APPLICATION_ID_SUFFIX;
-module.exports.DEV_APP_NAME = DEV_APP_NAME;
-module.exports.DEV_STRINGS_PATH = DEV_STRINGS_PATH;
-module.exports.DEV_RELEASE_STRINGS_PATH = DEV_RELEASE_STRINGS_PATH;
-module.exports.DEV_STRINGS_XML = DEV_STRINGS_XML;
+module.exports = Object.assign(withDevIdentity, {
+    applyDevApplicationId,
+    applyDevReleaseBuildType,
+    APPLICATION_ID_SUFFIX,
+    DEV_APP_NAME,
+    DEV_STRINGS_PATH,
+    DEV_RELEASE_STRINGS_PATH,
+    DEV_STRINGS_XML,
+});

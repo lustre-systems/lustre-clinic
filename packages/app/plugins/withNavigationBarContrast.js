@@ -32,11 +32,13 @@ function styleNavigationBar(styles) {
     return next;
 }
 
-module.exports = function withNavigationBarContrast(config) {
+function withNavigationBarContrast(config) {
     return withAndroidStyles(config, (cfg) => {
         cfg.modResults = styleNavigationBar(cfg.modResults);
         return cfg;
     });
-};
+}
 
-module.exports.styleNavigationBar = styleNavigationBar;
+module.exports = Object.assign(withNavigationBarContrast, {
+    styleNavigationBar,
+});
