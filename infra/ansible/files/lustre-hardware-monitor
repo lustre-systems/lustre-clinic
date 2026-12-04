@@ -83,11 +83,18 @@ meminfo() {
 
 # SMART, every SMART_EVERY ticks. Failing health, any reallocated or pending
 # sector, or a worn-out SSD. Prints a reason, or nothing when the disk is fine.
+# Returns 2 when nothing could be read (no smartctl, no disk found, or a disk
+# that gave no health verdict), so a failed read is never taken for a pass.
 smart_problem() {
-    local device out reason
-    command -v smartctl >/dev/null || return 0
+    local device out reason read=0 unreadable=0
+    command -v smartctl >/dev/null || return 2
     for device in $(smartctl --scan 2>/dev/null | awk '{ print $1 }'); do
         out=$(smartctl -H "$device" 2>/dev/null)
+        if ! grep -qiE 'self-assessment test result:|SMART Health Status:|overall-health' <<<"$out"; then
+            unreadable=1
+            continue
+        fi
+        read=1
         if grep -qiE 'result: *FAILED|overall-health.*: *FAILED' <<<"$out"; then
             printf '%s reports a failing SMART health check.' "$device"
             return
@@ -107,10 +114,11 @@ smart_problem() {
             return
         fi
     done
+    ((read && !unreadable)) || return 2
 }
 
 oom_kills() {
-    journalctl -k -b --no-pager -q 2>/dev/null | grep -cE 'Out of memory:|oom-kill:' || true
+    journalctl -k -b --no-pager -q 2>/dev/null | grep -cE '[Oo]ut of memory: Killed process' || true
 }
 
 last_throttle=$(throttle_total)
@@ -128,7 +136,7 @@ while true; do
         condition temp_crit $((temp >= TEMP_CRIT)) "$TEMP_CRIT_TICKS" hardware.temp_critical \
             "CPU at ${temp}°C, over $TEMP_CRIT°C for $TEMP_CRIT_TICKS min. Check the vents and shut the server down if it keeps climbing." \
             "Temperature back under $TEMP_CRIT°C (now ${temp}°C)."
-        condition temp_warn $((temp >= TEMP_WARN && temp < TEMP_CRIT)) "$TEMP_WARN_TICKS" hardware.temp_high \
+        condition temp_warn $((temp >= TEMP_WARN)) "$TEMP_WARN_TICKS" hardware.temp_high \
             "CPU at ${temp}°C, over $TEMP_WARN°C for $TEMP_WARN_TICKS min. Check the vents." \
             "Temperature back under $TEMP_WARN°C (now ${temp}°C)."
     fi
@@ -149,7 +157,7 @@ while true; do
         condition "disk_crit$key" $((percent >= DISK_CRIT)) "$DISK_TICKS" hardware.disk_space \
             "Disk holding $path is $percent% full (critical at $DISK_CRIT%). Backups and old Docker images are the usual cause." \
             "Disk holding $path is back under $DISK_CRIT% ($percent%)."
-        condition "disk_warn$key" $((percent >= DISK_WARN && percent < DISK_CRIT)) "$DISK_TICKS" hardware.disk_space \
+        condition "disk_warn$key" $((percent >= DISK_WARN)) "$DISK_TICKS" hardware.disk_space \
             "Disk holding $path is $percent% full (warning at $DISK_WARN%)." \
             "Disk holding $path is back under $DISK_WARN% ($percent%)."
     done
@@ -157,13 +165,17 @@ while true; do
 
     if ((tick % SMART_EVERY == 0)); then
         problem=$(smart_problem)
+        smart_rc=$?
         if [[ -n $problem ]]; then
             condition smart 1 1 hardware.disk_smart "$problem Back up now and plan a replacement." ""
+            echo FAILING >"$STATE_DIR/smart"
+        elif ((smart_rc == 2)); then
+            # A read that failed leaves an active failure standing.
+            is_active smart && echo FAILING >"$STATE_DIR/smart" || echo unknown >"$STATE_DIR/smart"
         else
             condition smart 0 1 hardware.disk_smart "" "SMART checks pass again."
+            echo OK >"$STATE_DIR/smart"
         fi
-        smart_state=${problem:+FAILING}
-        echo "${smart_state:-OK}" >"$STATE_DIR/smart"
     fi
     status+=("SMART $(cat "$STATE_DIR/smart" 2>/dev/null || echo unknown)")
 
