@@ -17,6 +17,8 @@ Done by hand, once per machine:
 
 ## Who may reach what
 
+![The doctor's phone, the assistant's phone and the operator's laptop reach the clinic server over the Tailscale network. The internet and guests on the clinic Wi-Fi are blocked; the server only sends backups to Google Drive and alerts to Discord.](network.svg)
+
 The host firewall accepts anything arriving on `tailscale0`, so the tailnet's
 access policy is the only thing separating a phone from the server's SSH port.
 Tailscale's default policy separates nothing. `infra/tailscale/policy.hujson`

@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540" role="img" aria-label="The doctor's phone, the assistant's phone and the operator's laptop sit inside a private clinic network with the clinic server, which holds the patient records. The internet and guests on the clinic Wi-Fi are blocked at the edge of that network. The server only sends out backups and alerts.">
+<style>
+.bg { fill: #eef4f3; }
+.net { fill: #dcefeb; stroke: #0b7a6f; stroke-width: 2; stroke-dasharray: 8 7; }
+.card { fill: #ffffff; stroke: #cfdedb; stroke-width: 1.5; }
+.server { fill: #ffffff; stroke: #12302e; stroke-width: 2; }
+.inner { fill: #dcefeb; stroke: #0b7a6f; stroke-width: 1.5; }
+.ink { fill: #12302e; }
+.muted { fill: #557370; }
+.acc { fill: #0b7a6f; }
+.icon { fill: none; stroke: #12302e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-acc { fill: none; stroke: #0b7a6f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.flow { stroke: #0b7a6f; stroke-width: 2.5; fill: none; }
+.stop { stroke: #c2412d; stroke-width: 2.5; fill: none; stroke-dasharray: 6 5; }
+.x-bg { fill: #f8e3df; stroke: #c2412d; stroke-width: 2; }
+.x { stroke: #c2412d; stroke-width: 2.5; stroke-linecap: round; }
+.outside { fill: #eef4f3; stroke: #cfdedb; stroke-width: 1.5; }
+.t-title { font-family: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; font-size: 17px; font-weight: 500; }
+.t-big { font-family: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; font-size: 21px; font-weight: 700; }
+.t-sub { font-family: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 13px; }
+.t-cap-sm { font-family: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .1em; }
+.t-label { font-family: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 13.5px; font-weight: 600; }
+.t-cap { font-family: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .12em; }
+.lbl-bg { fill: #dcefeb; }
+.lbl-bg-out { fill: #ffffff; }
+.blk { fill: #c2412d; }
+@media (prefers-color-scheme: dark) {
+.bg { fill: #0c1716 }
+.net { fill: #143a35; stroke: #45cbb8 }
+.card { fill: #13211f; stroke: #24403c }
+.server { fill: #13211f; stroke: #e2efed }
+.inner { fill: #143a35; stroke: #45cbb8 }
+.ink { fill: #e2efed }
+.muted { fill: #8fb0ab }
+.acc { fill: #45cbb8 }
+.icon { stroke: #e2efed }
+.icon-acc { stroke: #45cbb8 }
+.flow { stroke: #45cbb8 }
+.stop { stroke: #f07a66 }
+.x-bg { fill: #3a1d18; stroke: #f07a66 }
+.x { stroke: #f07a66 }
+.outside { fill: #0c1716; stroke: #24403c }
+.lbl-bg { fill: #143a35 }
+.lbl-bg-out { fill: #13211f }
+.blk { fill: #f07a66 }
+}
+</style>
+<rect class="bg" width="1000" height="540" rx="20"/>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" class="acc"/>
+          </marker>
+          <marker id="arr-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" class="blk"/>
+          </marker>
+        </defs>
+
+        <!-- Private network -->
+        <rect class="net" x="20" y="30" width="700" height="360" rx="28"/>
+        <g transform="translate(46 47)">
+          <rect class="icon-acc" x="1" y="8" width="14" height="11" rx="2"/>
+          <path class="icon-acc" d="M4 8 V5 a4 4 0 0 1 8 0 V8"/>
+        </g>
+        <text class="t-cap acc" x="70" y="63">TAILSCALE · PRIVATE CLINIC NETWORK · ENCRYPTED</text>
+
+        <!-- Devices -->
+        <g>
+          <rect class="card" x="50" y="100" width="212" height="64" rx="14"/>
+          <rect class="icon" x="70" y="116" width="18" height="32" rx="4"/>
+          <line class="icon" x1="76" y1="142" x2="82" y2="142"/>
+          <text class="t-title ink" x="104" y="128">Doctor's phone</text>
+          <text class="t-cap-sm acc" x="104" y="148">APP + TAILSCALE</text>
+        </g>
+        <g>
+          <rect class="card" x="50" y="190" width="212" height="64" rx="14"/>
+          <rect class="icon" x="70" y="206" width="18" height="32" rx="4"/>
+          <line class="icon" x1="76" y1="232" x2="82" y2="232"/>
+          <text class="t-title ink" x="104" y="218">Assistant's phone</text>
+          <text class="t-cap-sm acc" x="104" y="238">APP + TAILSCALE</text>
+        </g>
+        <g>
+          <rect class="card" x="50" y="280" width="212" height="64" rx="14"/>
+          <rect class="icon" x="68" y="298" width="24" height="17" rx="2"/>
+          <path class="icon" d="M63 322 H97"/>
+          <text class="t-title ink" x="104" y="308">Operator's laptop</text>
+          <text class="t-cap-sm acc" x="104" y="328">SSH + TAILSCALE</text>
+        </g>
+
+        <!-- Flows into the server -->
+        <path class="flow" d="M262 132 C 360 132, 390 184, 476 184" marker-end="url(#arr)"/>
+        <path class="flow" d="M262 222 C 360 222, 390 200, 476 200" marker-end="url(#arr)"/>
+        <path class="flow" d="M262 312 L 476 312" marker-end="url(#arr)"/>
+        <rect class="lbl-bg" x="318" y="132" width="104" height="22" rx="11"/>
+        <text class="t-label acc" x="370" y="148" text-anchor="middle">uses the app</text>
+        <rect class="lbl-bg" x="306" y="290" width="128" height="22" rx="11"/>
+        <text class="t-label acc" x="370" y="306" text-anchor="middle">updates &amp; repairs</text>
+
+        <!-- Server -->
+        <rect class="server" x="478" y="86" width="216" height="268" rx="18"/>
+        <rect class="icon-acc" x="549" y="101" width="16" height="6" rx="1.5"/>
+        <rect class="icon-acc" x="549" y="110" width="16" height="6" rx="1.5"/>
+        <text class="t-cap acc" x="571" y="114">SERVER</text>
+        <text class="t-big ink" x="586" y="141" text-anchor="middle">Clinic server</text>
+        <text class="t-sub muted" x="586" y="159" text-anchor="middle">a computer in the clinic</text>
+        <rect class="inner" x="500" y="168" width="172" height="54" rx="10"/>
+        <path class="icon-acc" d="M564 179 L559 184 L564 189 M572 179 L577 184 L572 189"/>
+        <text class="t-cap-sm acc" x="584" y="188">API</text>
+        <text class="t-title ink" x="586" y="210" text-anchor="middle">Lustre service</text>
+        <line class="flow" x1="586" y1="222" x2="586" y2="242" marker-end="url(#arr)"/>
+        <path class="inner" d="M526 256 V 318 A 60 12 0 0 0 646 318 V 256"/>
+        <ellipse class="inner" cx="586" cy="256" rx="60" ry="12"/>
+        <ellipse class="icon-acc" cx="549" cy="283" rx="6" ry="2.5"/>
+        <path class="icon-acc" d="M543 283 V 292 A 6 2.5 0 0 0 555 292 V 283"/>
+        <text class="t-cap-sm acc" x="561" y="292">DATABASE</text>
+        <text class="t-label ink" x="586" y="314" text-anchor="middle">Patient records</text>
+
+        <!-- The internet: blocked -->
+        <rect class="outside" x="800" y="104" width="170" height="56" rx="28"/>
+        <circle class="icon" cx="830" cy="132" r="11"/>
+        <path class="icon" d="M819 132 H841 M830 121 C 823 128, 823 136, 830 143 M830 121 C 837 128, 837 136, 830 143"/>
+        <text class="t-title ink" x="850" y="138">The internet</text>
+        <line class="stop" x1="798" y1="132" x2="740" y2="132" marker-end="url(#arr-stop)"/>
+        <circle class="x-bg" cx="720" cy="132" r="15"/>
+        <path class="x" d="M714 126 L726 138 M726 126 L714 138"/>
+        <text class="t-label blk" x="768" y="186" text-anchor="middle">can't find it</text>
+
+        <!-- Guests on Wi-Fi: blocked -->
+        <rect class="outside" x="50" y="452" width="250" height="56" rx="28"/>
+        <path class="icon" d="M72 474 a 18 18 0 0 1 24 0 M77 480 a 10 10 0 0 1 14 0"/>
+        <circle class="ink" cx="84" cy="486" r="2.4"/>
+        <text class="t-title ink" x="108" y="486">Guests on clinic Wi-Fi</text>
+        <line class="stop" x1="175" y1="450" x2="175" y2="410" marker-end="url(#arr-stop)"/>
+        <circle class="x-bg" cx="175" cy="390" r="15"/>
+        <path class="x" d="M169 384 L181 396 M181 384 L169 396"/>
+        <text class="t-label blk" x="198" y="432">can't get in</text>
+
+        <!-- Outbound only -->
+        <line class="flow" x1="586" y1="354" x2="586" y2="440" marker-end="url(#arr)"/>
+        <rect class="lbl-bg-out" x="598" y="398" width="112" height="22" rx="11"/>
+        <text class="t-label acc" x="654" y="414" text-anchor="middle">sends out only</text>
+        <rect class="outside" x="456" y="444" width="260" height="84" rx="16"/>
+        <path class="icon-acc" d="M481 480 H495 A4.5 4.5 0 0 0 494 471.2 A6 6 0 0 0 482.6 472.6 A3.8 3.8 0 0 0 481 480 Z"/>
+        <text class="t-cap-sm acc" x="506" y="479">GOOGLE DRIVE</text>
+        <text class="t-sub muted" x="700" y="479" text-anchor="end">backups</text>
+        <path class="icon-acc" d="M480 510 H496 M482 510 V503 A6 6 0 0 1 494 503 V510 M486 514 H490"/>
+        <text class="t-cap-sm acc" x="506" y="509">DISCORD</text>
+        <text class="t-sub muted" x="700" y="509" text-anchor="end">alerts</text>
+      </svg>
