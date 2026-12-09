@@ -60,6 +60,7 @@ import { useConnectionView } from './data/connection';
 import { useDriveSignIn } from './data/driveSignIn';
 import { errorText } from './data/errors';
 import { minutesFromTime } from './data/reminders';
+import { FaqScreen } from './FaqScreen';
 import { PatientFieldsScreen } from './PatientFieldsScreen';
 import { ProceduresScreen } from './ProceduresScreen';
 import { RemindersScreen } from './RemindersScreen';
@@ -73,6 +74,7 @@ type Route =
     | 'appointments'
     | 'backups'
     | 'driveBackups'
+    | 'faq'
     | 'reminders'
     | 'clinic'
     | 'branches'
@@ -176,6 +178,14 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
 
     const problem = (
         <Group title={t('HELP')}>
+            <SettingsRow
+                icon={<SettingsIcon glyph="help" />}
+                label="FAQ"
+                sub={t('Quick answers for the doctor and the desk')}
+                onPress={() => routes.push('faq')}
+                testID="settings-faq"
+            />
+            <CardDivider />
             <SettingsRow
                 icon={<ReportProblemIcon />}
                 label={t('Report a problem')}
@@ -495,6 +505,7 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
                         />
                     ) : null}
                     {pane === 'driveBackups' ? <DriveBackupsScreen onBack={back} /> : null}
+                    {pane === 'faq' ? <FaqScreen onBack={back} /> : null}
                     {pane === 'reminders' ? <RemindersScreen onBack={back} /> : null}
                     {pane === 'clinic' ? <ClinicScreen onBack={back} /> : null}
                     {pane === 'branches' ? <BranchesScreen onBack={back} /> : null}
