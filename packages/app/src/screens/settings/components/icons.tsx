@@ -16,6 +16,7 @@ const ROW_ICON = {
     procedures: icon(GLYPH.procedures, ROW),
     fields: icon(GLYPH.fields, ROW),
     about: icon(GLYPH.info, ROW),
+    help: icon(GLYPH.help, ROW),
     hours: icon(GLYPH.time, ROW),
     backups: icon(GLYPH.backups, ROW),
     roles: icon(GLYPH.roles, ROW),
