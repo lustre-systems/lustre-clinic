@@ -1479,6 +1479,78 @@ export const COPY_AR = {
     Moved: 'نُقل',
     Finished: 'انتهى',
     Edited: 'عُدّل',
+
+    FAQ: 'الأسئلة الشائعة',
+    'Answers for the doctor and the desk': 'إجابات للطبيب والاستقبال',
+    'Quick answers for the doctor and the desk': 'إجابات سريعة للطبيب والاستقبال',
+    'Search questions': 'ابحث في الأسئلة',
+    'No answer for that yet': 'لا توجد إجابة لهذا بعد',
+    'Try another word. If it is a problem with the app, use Report a problem in settings.':
+        'جرّب كلمة أخرى. إذا كانت مشكلة في التطبيق، استخدم الإبلاغ عن مشكلة في الإعدادات.',
+    All: 'الكل',
+    'Show questions for': 'عرض الأسئلة لـ',
+    'DAY & APPOINTMENTS': 'اليوم والمواعيد',
+    'PATIENTS & RECORDS': 'المرضى والسجلات',
+    MONEY: 'الحسابات',
+    REMINDERS: 'التذكيرات',
+    'How do I book an appointment?': 'كيف أحجز موعدًا؟',
+    'On the Day tab, tap the + button and choose Another time. Pick the patient, what the visit is for, the day, the time and how long it takes, then tap Book it. You can also book from a patient’s record with Book appointment. Two bookings can never overlap: a slot that is taken cannot be booked.':
+        'من تبويب اليوم، اضغط زر + واختر وقت آخر. اختر المريض وسبب الزيارة واليوم والوقت والمدة، ثم اضغط احجز. يمكنك أيضًا الحجز من ملف المريض عبر حجز موعد. لا يمكن أن يتداخل حجزان أبدًا: الموعد المحجوز لا يمكن حجزه مرة أخرى.',
+    'A patient walked in without a booking. What do I do?': 'جاء مريض بدون حجز. ماذا أفعل؟',
+    'On the Day tab, tap the + button and choose Now — walk-in. A walk-in is booked and checked in at once, starting now, so it always lands on today. If the clinic or the branch is closed today, there is no walk-in to take.':
+        'من تبويب اليوم، اضغط زر + واختر الآن — حضور مباشر. الحضور المباشر يُحجز ويُسجل حضوره فورًا ويبدأ الآن، لذا يُسجل دائمًا في اليوم الحالي. إذا كانت العيادة أو الفرع لا يعمل اليوم، فلا يمكن استقبال حضور مباشر.',
+    'How do I check a patient in when they arrive?': 'كيف أسجل حضور المريض عند وصوله؟',
+    'Tap their appointment on the Day tab, then tap Check in.':
+        'اضغط على موعده في تبويب اليوم، ثم اضغط تسجيل الحضور.',
+    'How do I move or cancel an appointment?': 'كيف أنقل موعدًا أو ألغيه؟',
+    'Tap the appointment, then tap Reschedule to pick a new day and time, or Cancel to free the slot. Cancelling deletes nothing: the patient keeps their record and their history.':
+        'اضغط على الموعد، ثم اضغط تغيير الموعد لاختيار يوم ووقت جديدين، أو إلغاء لتحرير الموعد. الإلغاء لا يحذف شيئًا: يبقى ملف المريض وسجل زياراته كما هو.',
+    'A patient never came. Does the app mark them as missed?': 'مريض لم يحضر. هل يسجله التطبيق غائبًا؟',
+    'No. Nothing changes on a timer. Tap the appointment and choose No-show. The slot goes back on the day and the visit is left unbooked, so you can book them again when they call.':
+        'لا. لا يتغير شيء تلقائيًا مع الوقت. اضغط على الموعد واختر لم يحضر. يعود الموعد متاحًا في اليوم وتبقى الزيارة بدون حجز، فيمكنك حجزها له مجددًا عندما يتصل.',
+    'How do I finish a visit and send the patient to the desk?':
+        'كيف أنهي الزيارة وأرسل المريض إلى الاستقبال؟',
+    'Tap Finish visit. The app asks whether the procedures need editing first. Tap Edit procedures to fix them now, or Finish without editing and the desk enters them later from your notes. Either way, the patient goes to the desk to pay.':
+        'اضغط إنهاء الزيارة. يسألك التطبيق إن كانت الإجراءات تحتاج إلى تعديل أولًا. اضغط تعديل الإجراءات لتصحيحها الآن، أو إنهاء دون تعديل ويُدخلها الاستقبال لاحقًا من ملاحظاتك. في الحالتين يذهب المريض إلى الاستقبال للدفع.',
+    'I tapped something by mistake. How do I see what I just did?':
+        'ضغطت على شيء بالخطأ. كيف أرى ما فعلته للتو؟',
+    'Open Last done on the Day tab. It lists what you did on this phone recently, like bookings, check-ins and payments, and you can open any of them to put it right.':
+        'افتح آخر ما فعلت في تبويب اليوم. يعرض ما فعلته مؤخرًا على هذا الهاتف، مثل الحجوزات وتسجيل الحضور والدفعات، ويمكنك فتح أي منها لتصحيحه.',
+    'What does Lab pending mean?': 'ماذا تعني بانتظار المعمل؟',
+    'The visit needs a crown, bridge or denture back from the lab first. When the work arrives, tap Lab’s back. Until then, its reminder warns that the lab is not back yet, so you don’t call the patient in too early.':
+        'الزيارة تحتاج إلى تاج أو جسر أو طقم يرجع من المعمل أولًا. عندما يصل الشغل، اضغط رجع من المعمل. حتى ذلك الحين، ينبهك التذكير بأن الشغل لم يرجع بعد، حتى لا تستدعي المريض مبكرًا.',
+    'How do I find a patient?': 'كيف أجد مريضًا؟',
+    'Open the Patients tab and type part of their name or phone number. Open the patient to see their details, answers and full visit history.':
+        'افتح تبويب المرضى واكتب جزءًا من الاسم أو رقم الهاتف. افتح المريض لترى بياناته وإجاباته وسجل زياراته كاملًا.',
+    'How do I add a visit from the paper book?': 'كيف أضيف زيارة من الدفتر الورقي؟',
+    'Open the patient’s record and tap Old visit. Pick the day it happened, what was done and what was paid on the day. It joins their history like any other visit.':
+        'افتح ملف المريض واضغط زيارة سابقة. اختر اليوم الذي تمت فيه، وما تم عمله، وما دُفع في ذلك اليوم. تُضاف إلى سجله مثل أي زيارة أخرى.',
+    'Can we change the questions asked for each patient?': 'هل يمكننا تغيير الأسئلة المطلوبة لكل مريض؟',
+    'Yes, from Patient fields in settings on the admin phone. You can add a question, make it required, reorder it or deactivate it. Answers already given stay on each record.':
+        'نعم، من حقول المريض في إعدادات هاتف المسؤول. يمكنك إضافة سؤال، أو جعله إلزاميًا، أو تغيير ترتيبه، أو إيقافه. الإجابات المسجلة من قبل تبقى في ملف كل مريض.',
+    'The patient can’t pay everything today. Is that a problem?':
+        'المريض لا يستطيع دفع المبلغ كله اليوم. هل هذه مشكلة؟',
+    'No. Paying part is normal. Record what they paid and the rest stays on their balance, carried to their next visit. Their record shows what they still owe.':
+        'لا. دفع جزء من المبلغ أمر طبيعي. سجّل ما دفعه ويبقى الباقي في رصيده وينتقل إلى زيارته التالية. يظهر في ملفه ما يتبقى عليه.',
+    'How do I record a payment outside a visit?': 'كيف أسجل دفعة خارج الزيارة؟',
+    'Open the patient’s record and tap Record payment. Pick how they paid. If you choose Other, add a note saying what it was.':
+        'افتح ملف المريض واضغط تسجيل دفعة. اختر طريقة الدفع. إذا اخترت أخرى، أضف ملاحظة توضح ما هي.',
+    'If we change a price, do old visits change too?': 'إذا غيّرنا سعرًا، هل تتغير الزيارات القديمة أيضًا؟',
+    'No. Each visit keeps the price from the day it happened. Prices are changed from Procedures & prices in settings on the admin phone.':
+        'لا. كل زيارة تحتفظ بالسعر الذي كان في يومها. تُغيَّر الأسعار من الإجراءات والأسعار في إعدادات هاتف المسؤول.',
+    'Where do I see who owes the clinic money, and the takings?':
+        'أين أرى من عليه فلوس للعيادة، وأين الإيراد؟',
+    'On the Patients tab, choose Who owes to see every open balance, largest first. Takings for any period are on the Stats tab of the admin phone.':
+        'في تبويب المرضى، اختر المدينون لترى كل الأرصدة المستحقة، الأكبر أولًا. الإيراد لأي فترة موجود في تبويب الإحصائيات على هاتف المسؤول.',
+    'The reminder alarm keeps going off. How do I stop it?': 'منبّه التذكيرات يرن باستمرار. كيف أوقفه؟',
+    'It repeats until the list is clear, so send or skip each reminder. To quiet it for the rest of the day, tap Done for today. It never rings overnight.':
+        'يتكرر حتى تفرغ القائمة، لذا أرسل كل تذكير أو تخطَّه. لإسكاته بقية اليوم، اضغط إيقاف لليوم. لا يرن أبدًا أثناء الليل.',
+    'How do I change when reminders come, or what they say?': 'كيف أغيّر موعد وصول التذكيرات أو نص الرسالة؟',
+    'Open Reminders in settings. Set how many days before the visit a reminder is due, the time the notification comes, and the message itself.':
+        'افتح التذكيرات في الإعدادات. حدد قبل الزيارة بكم يوم يستحق التذكير، ووقت وصول الإشعار، ونص الرسالة نفسه.',
+    'Is the clinic’s data backed up?': 'هل بيانات العيادة محفوظة احتياطيًا؟',
+    'Yes. Backups in settings on the admin phone shows when the last one ran. If backups stop, a warning shows at the top of settings. Open Backups and sign in to Google Drive again.':
+        'نعم. النسخ الاحتياطية في إعدادات هاتف المسؤول تعرض وقت آخر نسخة. إذا توقف النسخ، يظهر تنبيه أعلى الإعدادات. افتح النسخ الاحتياطية وسجّل الدخول إلى جوجل درايف مرة أخرى.',
 } as const;
 
 export type CopyKey = keyof typeof COPY_AR;
