@@ -17,6 +17,7 @@ export const licenseStatusSchema = z.object({
     state: licenseStateSchema,
     until: z.iso.date().nullable(),
     clinicId: z.string(),
+    clinicName: z.string(),
     daysLeft: z.number().int().nonnegative().nullable(),
     enforced: z.boolean(),
     history: z.array(
