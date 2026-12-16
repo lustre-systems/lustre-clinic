@@ -65,31 +65,7 @@ export function LicenseScreen({ onBack }: { onBack: () => void }) {
                     </Text>
                 ) : null}
 
-                {status && status.history.length > 0 ? (
-                    <View style={styles.history}>
-                        <SectionLabel inset={false}>{t('HISTORY')}</SectionLabel>
-                        <Card>
-                            {status.history.map((entry, index) => (
-                                <View key={`${entry.at}-${entry.until}`}>
-                                    {index > 0 ? <CardDivider /> : null}
-                                    <View style={styles.historyRow}>
-                                        <Text variant="callout" style={styles.historyText}>
-                                            {t(
-                                                entry.kind === 'extended'
-                                                    ? 'Extended to {date}'
-                                                    : 'Activated until {date}',
-                                                { date: longDate(entry.until) },
-                                            )}
-                                        </Text>
-                                        <Text variant="callout" tone="muted">
-                                            {stampDate(entry.at, serverToday())}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </Card>
-                    </View>
-                ) : null}
+                {status && status.history.length > 0 ? <HistoryCard history={status.history} /> : null}
             </Pane>
 
             <PushView visible={step === 'scan'} testID="license-settings-scan-view">
@@ -108,34 +84,69 @@ export function LicenseScreen({ onBack }: { onBack: () => void }) {
                 />
             </PushView>
 
-            <Sheet
-                visible={extendedTo !== null}
-                onClose={() => setExtendedTo(null)}
-                testID="license-extended"
-            >
-                <View style={styles.sheet}>
-                    <View style={styles.check}>
-                        <GLYPH.check size={36} color={color.success} strokeWidth={2} />
-                    </View>
-                    <Text variant="title2" weight="semibold" style={styles.center}>
-                        {t('License extended')}
-                    </Text>
-                    <Text variant="body" tone="ink2" style={styles.center}>
-                        {t('Active until {date}. Every phone in the clinic picks it up by itself.', {
-                            date: extendedTo ? longDate(extendedTo) : '',
-                        })}
-                    </Text>
-                    <Button
-                        label="Done"
-                        size="lg"
-                        block
-                        style={styles.done}
-                        onPress={() => setExtendedTo(null)}
-                        testID="license-extended-done"
-                    />
-                </View>
-            </Sheet>
+            <ExtendedSheet until={extendedTo} onClose={() => setExtendedTo(null)} />
         </View>
+    );
+}
+
+function HistoryCard({ history }: { history: LicenseStatus['history'] }) {
+    const t = useT();
+    const today = serverToday();
+    return (
+        <View style={styles.history}>
+            <SectionLabel inset={false}>{t('HISTORY')}</SectionLabel>
+            <Card>
+                {history.map((entry, index) => (
+                    <View key={`${entry.at}-${entry.until}`}>
+                        {index > 0 ? <CardDivider /> : null}
+                        <View style={styles.historyRow}>
+                            <Text variant="callout" style={styles.historyText}>
+                                {t(
+                                    entry.kind === 'extended'
+                                        ? 'Extended to {date}'
+                                        : 'Activated until {date}',
+                                    {
+                                        date: longDate(entry.until),
+                                    },
+                                )}
+                            </Text>
+                            <Text variant="callout" tone="muted">
+                                {stampDate(entry.at, today)}
+                            </Text>
+                        </View>
+                    </View>
+                ))}
+            </Card>
+        </View>
+    );
+}
+
+function ExtendedSheet({ until, onClose }: { until: string | null; onClose: () => void }) {
+    const t = useT();
+    return (
+        <Sheet visible={until !== null} onClose={onClose} testID="license-extended">
+            <View style={styles.sheet}>
+                <View style={styles.check}>
+                    <GLYPH.check size={36} color={color.success} strokeWidth={2} />
+                </View>
+                <Text variant="title2" weight="semibold" style={styles.center}>
+                    {t('License extended')}
+                </Text>
+                <Text variant="body" tone="ink2" style={styles.center}>
+                    {t('Active until {date}. Every phone in the clinic picks it up by itself.', {
+                        date: until ? longDate(until) : '',
+                    })}
+                </Text>
+                <Button
+                    label="Done"
+                    size="lg"
+                    block
+                    style={styles.done}
+                    onPress={onClose}
+                    testID="license-extended-done"
+                />
+            </View>
+        </Sheet>
     );
 }
 

@@ -6,44 +6,47 @@ import { daysAfterToday, shortDate } from './format';
 import { useLicense } from './useLicense';
 
 export function LicenseBanner({ onExtend }: { onExtend?: () => void }) {
-    const t = useT();
     const { notice, extends: canExtend } = useLicense();
     if (!notice) return null;
     const extend = canExtend && onExtend ? onExtend : undefined;
     const date = shortDate(notice.until);
+    return notice.kind === 'ending' ? (
+        <EndingBanner days={daysAfterToday(notice.daysLeft)} date={date} extend={extend} />
+    ) : (
+        <ExpiredBanner date={date} extend={extend} />
+    );
+}
 
-    if (notice.kind === 'ending') {
-        const days = daysAfterToday(notice.daysLeft);
-        return (
-            <View
-                style={[styles.card, styles.ending]}
-                accessibilityLiveRegion="polite"
-                testID="license-banner"
-            >
-                <GLYPH.time size={20} color={color.dueText} strokeWidth={1.8} />
-                <View style={styles.words}>
-                    <Text variant="callout" weight="semibold" tone="dueText">
-                        {days === 0
-                            ? t('License ends today')
-                            : days === 1
-                              ? t('License ends tomorrow')
-                              : t('License ends in {days} days', { days })}
-                    </Text>
-                    <Text variant="subhead" tone="dueText">
-                        {extend
-                            ? t('On {date}. After that the app is view-only.', { date })
-                            : t('On {date}. Tell the doctor, or the app goes view-only after that.', {
-                                  date,
-                              })}
-                    </Text>
-                </View>
-                {extend ? (
-                    <Pill label={t('Extend')} tone="ending" onPress={extend} testID="license-banner-extend" />
-                ) : null}
+function EndingBanner({ days, date, extend }: { days: number; date: string; extend?: () => void }) {
+    const t = useT();
+    return (
+        <View style={[styles.card, styles.ending]} accessibilityLiveRegion="polite" testID="license-banner">
+            <GLYPH.time size={20} color={color.dueText} strokeWidth={1.8} />
+            <View style={styles.words}>
+                <Text variant="callout" weight="semibold" tone="dueText">
+                    {days === 0
+                        ? t('License ends today')
+                        : days === 1
+                          ? t('License ends tomorrow')
+                          : t('License ends in {days} days', { days })}
+                </Text>
+                <Text variant="subhead" tone="dueText">
+                    {extend
+                        ? t('On {date}. After that the app is view-only.', { date })
+                        : t('On {date}. Tell the doctor, or the app goes view-only after that.', {
+                              date,
+                          })}
+                </Text>
             </View>
-        );
-    }
+            {extend ? (
+                <Pill label={t('Extend')} tone="ending" onPress={extend} testID="license-banner-extend" />
+            ) : null}
+        </View>
+    );
+}
 
+function ExpiredBanner({ date, extend }: { date: string; extend?: () => void }) {
+    const t = useT();
     return (
         <View style={[styles.card, styles.expired]} accessibilityLiveRegion="polite" testID="license-banner">
             <View style={styles.titleRow}>

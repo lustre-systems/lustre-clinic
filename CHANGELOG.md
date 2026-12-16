@@ -14,6 +14,10 @@ listed.
 
 - The clinic server can now hold a license. Once licensing is switched on for a clinic, a server without a license refuses the app until one is applied, and after it ends the clinic becomes view-only: records, search and export keep working, but booking, check-in, payments and edits are refused until it is extended. Nothing is ever deleted or hidden. Licensing stays off for every clinic until it is turned on.
 
+- When the clinic's license is needed, the doctor's and admin's phones show "Activate the clinic's license", where they scan the license code or type the key. A wrong, ended or older key says exactly what is wrong with it. The desk's phone shows "Waiting for the doctor" and opens the app by itself once it is activated. A phone too old for the clinic's server is asked to update before anything else. None of this shows while licensing is off, or on a clinic kept on one phone.
+
+- In the 30 days before the license ends, the Day screen shows how many days are left, with Extend on the doctor's and admin's phones. Once it has ended the app is view-only: booking, check-in, payment and edit buttons are greyed and say why when tapped, while opening records, search and export keep working. Settings → License shows the end date, the clinic ID to quote when asking for a code, and the history, and takes a new code by scan or key.
+
 ## [1.12.0] - 2026-11-30
 
 - Every patient now belongs to a branch. Existing patients were given the branch of their latest visit, or of their latest booking if they never came in; patients with no appointments at all show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record. A clinic with only one branch never sees any of this: new patients go on that branch by themselves.

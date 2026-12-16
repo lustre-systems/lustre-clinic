@@ -5,9 +5,11 @@ import {
     Banner,
     Button,
     EmptyState,
+    noteBlockedWrite,
     type PullToRefresh,
     RefreshView,
     usePendingAction,
+    writesPausedNow,
 } from '../../../components/ui';
 import { useLocale, useT } from '../../../i18n';
 import { forgetAlarmDismissal, useRearmReminderNudges, useRemindersOffToday } from '../../../notifications';
@@ -51,6 +53,10 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
     }
 
     async function settle(reminder: PendingReminder, how: 'sent' | 'skipped') {
+        if (writesPausedNow()) {
+            noteBlockedWrite('edit');
+            return;
+        }
         setSettled((current) => new Set(current).add(reminder.id));
         setFailed(null);
 
@@ -68,6 +74,10 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
     }
 
     async function markLabBack(reminder: PendingReminder) {
+        if (writesPausedNow()) {
+            noteBlockedWrite('edit');
+            return;
+        }
         setLabBack((current) => new Set(current).add(reminder.id));
         setFailed(null);
 
@@ -84,6 +94,11 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
     }
 
     async function open(reminder: PendingReminder) {
+        // A reminder sent while view-only could never be marked sent, so it would come back.
+        if (writesPausedNow()) {
+            noteBlockedWrite('edit');
+            return;
+        }
         await openWhatsApp(reminder.whatsAppUrl, reminder.whatsappApp).then(
             () => settle(reminder, 'sent'),
             () => setFailed({ name: reminder.patient.name, what: 'reminder' }),
@@ -295,6 +310,7 @@ function ReminderRow({
                     {labPending ? null : (
                         <Button
                             label="WhatsApp"
+                            writes="edit"
                             variant="whatsapp"
                             size="md"
                             icon={whatsapp}
@@ -308,6 +324,7 @@ function ReminderRow({
                 <View style={styles.labActions}>
                     <Button
                         label="Send anyway"
+                        writes="edit"
                         variant="secondary"
                         size="md"
                         icon={whatsapp}
@@ -316,6 +333,7 @@ function ReminderRow({
                     />
                     <Button
                         label="Lab's back"
+                        writes="edit"
                         size="md"
                         icon={<LabIcon size={15} stroke={color.inverse} />}
                         style={styles.labAction}

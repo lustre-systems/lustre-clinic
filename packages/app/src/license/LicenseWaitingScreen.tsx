@@ -8,7 +8,7 @@ import { color, space, Text } from '../theme';
 import { GateLayout, gateStyles } from './GateLayout';
 import { useLicenseStatus, WAITING_CHECK_MS } from './useLicense';
 
-export function secondsToNextCheck(checkedAt: number, now: number): number {
+function secondsToNextCheck(checkedAt: number, now: number): number {
     return Math.max(0, Math.ceil((checkedAt + WAITING_CHECK_MS - now) / 1000));
 }
 
