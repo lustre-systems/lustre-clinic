@@ -153,6 +153,29 @@ clinic server and prints the QR in the local terminal. `bun grant doctor` and
 (the default is prod). It uses the same SSH host as `bun ship`; pass
 `--host=user@address` if the inventory does not name exactly one clinic.
 
+### License
+
+The server holds a signed license: `{ clinicId, until, issuedAt }`, Ed25519.
+The public key is in `packages/server/src/modules/license/license.key.ts`; the
+private key lives only on the issuer's machine, by default at
+`~/.config/lustre/license-signing.pem` (`--key=<path>` or `LUSTRE_LICENSE_KEY`
+to use another; a path inside the repo is refused). `bun license keygen` makes
+one and prints the public key to paste in; it never overwrites a key.
+
+```sh
+bun license issue --clinic=LC-4F9A --until=2027-12-31   # prints the key, writes a QR PNG
+bun license set LUST-XXXX-XXXX-…                        # applies it on the clinic server over SSH
+```
+
+The clinic ID is on Settings › License. The doctor can also scan the QR or type
+the key there. A later `until` replaces the current one; an earlier one is
+refused. The license covers the whole `until` day in clinic time.
+
+Licensing is off until the stack sets `license_enforced: true` in the inventory
+(`LICENSE_ENFORCED` in its env). Rollout order, or old phones see raw refusals:
+ship the app with the license screens, set `min_app_version` to that version,
+wait until every phone of the clinic runs it, then turn licensing on.
+
 ### Moving a phone-only clinic onto the server
 
 `import-local` reads a `.db.gz` snapshot of a phone-only clinic, but the app no
