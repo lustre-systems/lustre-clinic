@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../i18n';
 import { color, radius, size, space, Text } from '../theme';
 
@@ -23,8 +24,13 @@ export function GateLayout({
     testID?: string;
 }) {
     const t = useT();
+    const insets = useSafeAreaInsets();
     return (
-        <ScrollView style={styles.root} contentContainerStyle={styles.content} testID={testID}>
+        <ScrollView
+            style={styles.root}
+            contentContainerStyle={[styles.content, { paddingBottom: space[7] + insets.bottom }]}
+            testID={testID}
+        >
             <View style={styles.top}>
                 <Text variant="body" weight="semibold" numberOfLines={1}>
                     {clinicName}
@@ -55,7 +61,6 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         paddingTop: space[5],
         paddingHorizontal: space[6],
-        paddingBottom: space[7],
     },
     top: { minHeight: size.row, justifyContent: 'center' },
     middle: { flex: 1, justifyContent: 'center', gap: space[5], paddingVertical: space[6] },

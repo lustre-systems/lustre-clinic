@@ -1,6 +1,7 @@
 import { groupLicenseCode, type LicenseStatus } from '@lustre/shared';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GLYPH } from '../components/domain';
 import { Button } from '../components/ui';
 import { useT } from '../i18n';
@@ -24,6 +25,7 @@ export function LicenseKeyScreen({
 }) {
     const t = useT();
     const apply = useApplyLicense();
+    const insets = useSafeAreaInsets();
     const [key, setKey] = useState('');
     const [problem, setProblem] = useState<string | null>(null);
 
@@ -43,7 +45,7 @@ export function LicenseKeyScreen({
             onBack={onBack}
             testID="license-key-pane"
             footer={
-                <View style={styles.footer}>
+                <View style={[styles.footer, { paddingBottom: space[7] + insets.bottom }]}>
                     <View style={styles.quote}>
                         <Text variant="subhead" tone="muted">
                             {t('Clinic ID to quote')}
@@ -84,6 +86,8 @@ export function LicenseKeyScreen({
                     autoComplete="off"
                     spellCheck={false}
                     returnKeyType="go"
+                    multiline
+                    submitBehavior="blurAndSubmit"
                     style={[styles.input, problem ? styles.inputError : null]}
                     testID="license-key-input"
                 />
@@ -110,7 +114,8 @@ const styles = StyleSheet.create({
     field: { gap: space[2] },
     label: { paddingHorizontal: space[1] },
     input: {
-        height: 56,
+        minHeight: 56,
+        paddingVertical: space[3],
         borderRadius: radius.lg,
         borderWidth: border.thick,
         borderColor: color.outline,
@@ -124,6 +129,6 @@ const styles = StyleSheet.create({
     inputError: { borderColor: color.danger },
     problem: { flexDirection: 'row', gap: space[2], paddingHorizontal: space[1], paddingTop: space[0.5] },
     problemText: { flex: 1, color: color.dangerText },
-    footer: { gap: space[2.5], paddingHorizontal: space[5], paddingBottom: space[7] },
+    footer: { gap: space[2.5], paddingHorizontal: space[5] },
     quote: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space[1] },
 });

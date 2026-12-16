@@ -1,8 +1,8 @@
 import type { LicenseStatus } from '@lustre/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-// biome-ignore lint/style/noRestrictedImports: listens for license refusals from the API layer and mirrors the paused state into the ui write gate
-import { useEffect } from 'react';
+// biome-ignore lint/style/noRestrictedImports: listens for license refusals from the API layer, mirrors the paused state into the ui write gate, and refetches the query cache when the lock lifts
+import { useEffect, useRef } from 'react';
 import { onLicenseRefusal, useDeviceBackend, useTRPC } from '../api';
 import { setWritesPaused } from '../components/ui';
 import { useRole } from '../shell/useRole';
@@ -80,6 +80,14 @@ export function useLicenseShell(onPaused: (reason: string) => void): LicenseView
     const paused = writesPaused(view.status);
 
     useEffect(() => setWritesPaused(paused, onPaused), [paused, onPaused]);
+
+    // Reads refused while locked sit in an error state; refetch them all once the lock lifts.
+    const locked = view.gate !== 'none';
+    const wasLocked = useRef(locked);
+    useEffect(() => {
+        if (wasLocked.current && !locked) void client.invalidateQueries();
+        wasLocked.current = locked;
+    }, [locked, client]);
 
     useEffect(
         () =>
