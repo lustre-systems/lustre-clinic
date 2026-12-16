@@ -56,6 +56,7 @@ export function DoctorVisitSheet({
                                 block
                                 loading={recording}
                                 onPress={() => onRecord(appointment)}
+                                writes="edit"
                                 testID="doctor-record"
                             />
                         ) : null}
@@ -64,6 +65,7 @@ export function DoctorVisitSheet({
                                 label="Edit booking"
                                 block
                                 onPress={() => onEditBooking(appointment)}
+                                writes="booking"
                                 testID="doctor-edit-booking"
                             />
                         ) : null}

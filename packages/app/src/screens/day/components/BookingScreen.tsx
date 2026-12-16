@@ -446,6 +446,7 @@ export function BookingScreen({
                             cancel.reset();
                             setConfirmingCancel(true);
                         }}
+                        writes="booking"
                         testID="booking-cancel"
                     />
                 ) : null}
@@ -802,6 +803,7 @@ export function BookingScreen({
                             reset();
                             setIndex(index + 1);
                         }}
+                        writes="booking"
                         testID="booking-next"
                     />
                 </View>

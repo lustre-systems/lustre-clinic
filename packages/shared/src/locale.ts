@@ -1597,6 +1597,43 @@ export const COPY_AR = {
     'Check-ins are paused until the license is extended.': 'تسجيل الحضور متوقف حتى يتم تمديد الترخيص.',
     'Payments are paused until the license is extended.': 'تسجيل الدفعات متوقف حتى يتم تمديد الترخيص.',
     'Changes are paused until the license is extended.': 'التعديلات متوقفة حتى يتم تمديد الترخيص.',
+
+    // License: 30-day banner, view-only mode and Settings › License.
+    'License ends today': 'ينتهي الترخيص اليوم',
+    'License ends tomorrow': 'ينتهي الترخيص غدًا',
+    'License ends in {days} days': 'ينتهي الترخيص بعد {days} يوم',
+    'On {date}. After that the app is view-only.': 'في {date}. بعدها يصبح التطبيق للعرض فقط.',
+    'On {date}. Tell the doctor, or the app goes view-only after that.':
+        'في {date}. أبلغ الطبيب، وإلا يصبح التطبيق للعرض فقط بعدها.',
+    Extend: 'تمديد',
+    'Extend license': 'تمديد الترخيص',
+    'View-only: the license ended {date}': 'للعرض فقط: انتهى الترخيص في {date}',
+    "You can open, search and export records. Booking, check-ins and payments are paused until it's extended.":
+        'يمكنك فتح السجلات والبحث فيها وتصديرها. الحجز وتسجيل الحضور والدفعات متوقفة حتى يتم تمديده.',
+    'You can open, search and export records. Booking, check-ins and payments are paused until the doctor extends it.':
+        'يمكنك فتح السجلات والبحث فيها وتصديرها. الحجز وتسجيل الحضور والدفعات متوقفة حتى يمدده الطبيب.',
+    License: 'الترخيص',
+    'Not activated yet': 'لم يُفعَّل بعد',
+    'Active until {date}': 'ساري حتى {date}',
+    'Ended {date}': 'انتهى في {date}',
+    'ENDS SOON': 'ينتهي قريبًا',
+    ENDED: 'منتهٍ',
+    'NOT ACTIVE': 'غير مفعّل',
+    'Active until': 'ساري حتى',
+    'Ended on': 'انتهى في',
+    'View-only until it is extended': 'للعرض فقط حتى يتم تمديده',
+    'Last day today': 'اليوم آخر يوم',
+    '{days} days left': 'متبقٍ {days} يوم',
+    'Clinic ID': 'رقم العيادة',
+    'Scan new license code': 'امسح كود ترخيص جديد',
+    'Only the doctor’s or the admin’s phone can extend the license.':
+        'هاتف الطبيب أو المسؤول فقط يمكنه تمديد الترخيص.',
+    HISTORY: 'السجل',
+    'Extended to {date}': 'مُدّد حتى {date}',
+    'Activated until {date}': 'فُعّل حتى {date}',
+    'License extended': 'تم تمديد الترخيص',
+    'Active until {date}. Every phone in the clinic picks it up by itself.':
+        'ساري حتى {date}. تحصل عليه كل هواتف العيادة تلقائيًا.',
 } as const;
 
 export type CopyKey = keyof typeof COPY_AR;
@@ -1681,6 +1718,20 @@ const PLURAL_AR: Partial<Record<CopyKey, ArabicForms>> = {
         few: 'التحقق مرة أخرى بعد {seconds} ثوانٍ',
         many: 'التحقق مرة أخرى بعد {seconds} ثانية',
         other: 'التحقق مرة أخرى بعد {seconds} ثانية',
+    },
+    'License ends in {days} days': {
+        one: 'ينتهي الترخيص بعد يوم واحد',
+        two: 'ينتهي الترخيص بعد يومين',
+        few: 'ينتهي الترخيص بعد {days} أيام',
+        many: 'ينتهي الترخيص بعد {days} يومًا',
+        other: 'ينتهي الترخيص بعد {days} يوم',
+    },
+    '{days} days left': {
+        one: 'متبقٍ يوم واحد',
+        two: 'متبقٍ يومان',
+        few: 'متبقٍ {days} أيام',
+        many: 'متبقٍ {days} يومًا',
+        other: 'متبقٍ {days} يوم',
     },
 };
 

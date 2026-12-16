@@ -65,6 +65,7 @@ export function ChairStrip({
 
                 <Button
                     label="Finish"
+                    writes="edit"
                     size="md"
                     loading={finishing}
                     icon={<CheckIcon size={13} stroke={color.inverse} />}
@@ -176,6 +177,7 @@ export function ChairCard({
 
                     <Button
                         label="Finish visit"
+                        writes="edit"
                         variant="inverse"
                         size="md"
                         block

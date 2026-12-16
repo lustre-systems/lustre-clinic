@@ -340,6 +340,7 @@ function Openers({
         <View style={styles.openers}>
             <Button
                 label="Book appointment"
+                writes="booking"
                 size="md"
                 icon={<BookIcon size={16} stroke={color.inverse} />}
                 onPress={() => onBook(patient)}
@@ -347,6 +348,7 @@ function Openers({
             />
             <Button
                 label="Old visit"
+                writes="edit"
                 variant="secondary"
                 size="md"
                 icon={<OldVisitIcon size={16} stroke={color.ink} />}

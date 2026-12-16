@@ -52,6 +52,7 @@ export function PatientPicker({ value, onChange, active, onRegisterNew }: Patien
                     variant="text"
                     size="md"
                     onPress={onRegisterNew}
+                    writes="edit"
                     testID="book-register-new"
                 />
             </View>

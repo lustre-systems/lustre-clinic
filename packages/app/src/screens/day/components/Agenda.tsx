@@ -198,6 +198,7 @@ function CheckInControl({ appointment, loading, inChair, onCheckIn }: CheckInCon
         return (
             <Button
                 label="Check in"
+                writes="checkIn"
                 variant="secondary"
                 size="md"
                 loading={loading}

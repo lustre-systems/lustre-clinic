@@ -518,6 +518,7 @@ function SaveBar({
                 disabled={disabled}
                 block
                 style={styles.save}
+                writes="edit"
                 testID="patient-save"
             />
         </View>

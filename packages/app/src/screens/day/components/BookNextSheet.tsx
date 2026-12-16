@@ -19,7 +19,13 @@ export function BookNextSheet({ visible, patientName, onBookNow, onLater, onClos
             testID="book-next-sheet"
             footer={
                 <>
-                    <Button label="Book next now" block onPress={onBookNow} testID="book-next-now" />
+                    <Button
+                        label="Book next now"
+                        writes="booking"
+                        block
+                        onPress={onBookNow}
+                        testID="book-next-now"
+                    />
                     <Button
                         label="Book later"
                         variant="text"

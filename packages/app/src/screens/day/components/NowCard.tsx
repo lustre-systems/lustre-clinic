@@ -105,6 +105,7 @@ export function NowCard({
 
                 <Button
                     label={inChair ? 'Finish visit' : 'Take payment'}
+                    writes="edit"
                     variant="inverse"
                     size="md"
                     block
@@ -149,6 +150,7 @@ export function NowCard({
 
                 <Button
                     label="Check in"
+                    writes="checkIn"
                     variant="inverse"
                     size="md"
                     block

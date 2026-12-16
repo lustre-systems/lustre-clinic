@@ -20,6 +20,7 @@ const ROW_ICON = {
     hours: icon(GLYPH.time, ROW),
     backups: icon(GLYPH.backups, ROW),
     roles: icon(GLYPH.roles, ROW),
+    license: icon(GLYPH.lock, ROW),
 } as const;
 
 export type SettingsGlyph = keyof typeof ROW_ICON;

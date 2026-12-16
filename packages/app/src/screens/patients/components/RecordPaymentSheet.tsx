@@ -95,6 +95,7 @@ export function RecordPaymentSheet({
                     loading={isPending}
                     disabled={!canSubmit}
                     block
+                    writes="payment"
                     testID="record-payment-submit"
                 />
             }

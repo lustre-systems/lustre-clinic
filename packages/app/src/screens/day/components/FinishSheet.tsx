@@ -35,6 +35,7 @@ export function FinishSheet({
                         block
                         loading={loading}
                         onPress={onEdit}
+                        writes="edit"
                         testID="finish-edit"
                     />
                     <Button
@@ -43,6 +44,7 @@ export function FinishSheet({
                         block
                         disabled={loading}
                         onPress={onFinish}
+                        writes="edit"
                         testID="finish-skip"
                     />
                 </>

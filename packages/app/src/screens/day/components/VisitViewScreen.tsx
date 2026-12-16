@@ -388,7 +388,13 @@ export function VisitViewScreen({
 
             {priced ? (
                 <View style={styles.bar}>
-                    <Button label="Edit visit" block onPress={() => onEdit(visit)} testID="visit-view-edit" />
+                    <Button
+                        label="Edit visit"
+                        writes="edit"
+                        block
+                        onPress={() => onEdit(visit)}
+                        testID="visit-view-edit"
+                    />
                 </View>
             ) : null}
 

@@ -27,6 +27,7 @@ import {
     usePendingAction,
 } from '../../components/ui';
 import { setLocale, useLocale, useT } from '../../i18n';
+import { LicenseScreen, licenseLine, useLicenseStatus } from '../../license';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { CRASH_REPORTS_ON, reportProblem } from '../../reporting';
 import { BackupsNudge } from '../../shell/BackupsNudge';
@@ -82,16 +83,19 @@ type Route =
     | 'procedures'
     | 'patientFields'
     | 'scan'
-    | 'roles';
+    | 'roles'
+    | 'license';
 
 const ROLE_INITIAL: Record<Role, string> = { admin: 'A', doctor: 'D', secretary: 'S' };
 
 type SettingsScreenProps = {
     goHome?: number;
+    openLicense?: number;
 };
 
-function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
+function SettingsScreenView({ goHome = 0, openLicense = 0 }: SettingsScreenProps) {
     const [seenHome, setSeenHome] = useState(goHome);
+    const [seenLicense, setSeenLicense] = useState(openLicense);
 
     const routes = useRouteStack<Route>();
     const back = routes.pop;
@@ -99,6 +103,11 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
     if (goHome !== seenHome) {
         setSeenHome(goHome);
         routes.popToRoot();
+    }
+
+    if (openLicense !== seenLicense) {
+        setSeenLicense(openLicense);
+        routes.resetTo('license');
     }
 
     const demo = useDemoMode();
@@ -110,6 +119,7 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
     const t = useT();
 
     const summary = useSummary();
+    const license = useLicenseStatus().data ?? null;
     const connection = useConnectionView();
     const apkUpdate = useApkUpdate();
     const backups = useBackups();
@@ -280,6 +290,18 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
                                         testID="settings-app-row"
                                     />
                                     <CardDivider />
+                                    {license ? (
+                                        <>
+                                            <SettingsRow
+                                                icon={<SettingsIcon glyph="license" />}
+                                                label="License"
+                                                sub={licenseLine(license, t)}
+                                                onPress={() => routes.push('license')}
+                                                testID="settings-license-row"
+                                            />
+                                            <CardDivider />
+                                        </>
+                                    ) : null}
                                 </>
                             )}
                             <SettingsRow
@@ -522,6 +544,7 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
                         />
                     ) : null}
                     {pane === 'roles' ? <RolesScreen onBack={back} /> : null}
+                    {pane === 'license' ? <LicenseScreen onBack={back} /> : null}
                 </PushView>
             ))}
 
