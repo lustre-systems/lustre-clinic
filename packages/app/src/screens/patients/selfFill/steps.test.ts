@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'bun:test';
+import { latinDigits } from '../../../components/domain/patientDraft';
+import { fromDraft } from '../components/customFields';
 import type { CustomQuestion, Patient, QuestionnaireGap } from '../data/types';
-import { emptyForm, formOf } from '../patientForm';
+import { ageDigits, emptyForm, formOf } from '../patientForm';
 import {
+    activeIndexOf,
     answerAt,
+    choiceKey,
+    chosenFor,
+    lookupOf,
     matchOf,
     ontoRecord,
     progressOf,
+    reviewActionOf,
     skippedQuestions,
     stepKey,
     stepsFor,
@@ -96,6 +103,8 @@ describe('self-fill steps', () => {
         expect(merged.age).toBe('34');
         expect(merged.gender).toBe('female');
         expect(merged.notes).toBe('Keep this');
+        expect(merged.email).toBe('');
+        expect(ontoRecord({ ...draft, email: 'mona@example.com' }, onFile).email).toBe('mona@example.com');
         expect(merged.answers).toEqual({ allergic: 'false', taking: 'Aspirin' });
     });
 
@@ -112,5 +121,57 @@ describe('self-fill steps', () => {
         expect(timeLeftCopy(3, 4)).toBe('Last question');
         expect(timeLeftCopy(0, 4)).toBe('About a minute left');
         expect(timeLeftCopy(0, 12)).toBe('A few minutes left');
+    });
+
+    it('keeps the active question when the gaps shrink', () => {
+        const steps = stepsFor([allergic, taking, visitDate]);
+        const onTaking = { key: 'q:taking', index: 5 };
+        const shrunk = steps.filter((step) => stepKey(step) !== 'q:allergic');
+        const keys = steps.map(stepKey);
+        const shrunkKeys = shrunk.map(stepKey);
+        expect(keys[activeIndexOf(steps, onTaking)]).toBe('q:taking');
+        expect(shrunkKeys[activeIndexOf(shrunk, onTaking)]).toBe('q:taking');
+
+        const gone = shrunk.filter((step) => stepKey(step) !== 'q:taking');
+        expect(activeIndexOf(gone, onTaking)).toBe(gone.length - 1);
+        expect(activeIndexOf([], onTaking)).toBe(-1);
+    });
+
+    it('binds an on-file choice to the patient it was made for', () => {
+        const a = choiceKey(patient(), '0100');
+        const b = choiceKey(patient({ id: 'p2' }), '0100');
+        expect(chosenFor({ kind: 'update', key: a }, a)).toBe('update');
+        expect(chosenFor({ kind: 'update', key: a }, b)).toBeNull();
+        expect(choiceKey(null, ' 0100 ')).toBe('phone:0100');
+    });
+
+    it('waits for the phone lookup before saving, and asks after a failure', () => {
+        expect(lookupOf(false, { data: undefined, error: undefined })).toBe('none');
+        expect(lookupOf(true, { data: undefined, error: undefined })).toBe('pending');
+        expect(lookupOf(true, { data: undefined, error: new Error('x') })).toBe('failed');
+        expect(lookupOf(true, { data: [], error: new Error('x') })).toBe('done');
+
+        const gate = { matched: false, chosen: null, updateReady: true, saveReady: true } as const;
+        expect(reviewActionOf({ ...gate, lookup: 'pending' })).toBeNull();
+        expect(reviewActionOf({ ...gate, lookup: 'done' })).toBe('save');
+        expect(reviewActionOf({ ...gate, lookup: 'none' })).toBe('save');
+        expect(reviewActionOf({ ...gate, lookup: 'failed' })).toBeNull();
+        expect(reviewActionOf({ ...gate, lookup: 'failed', chosen: 'new' })).toBe('save');
+        expect(reviewActionOf({ ...gate, lookup: 'failed', chosen: 'update' })).toBeNull();
+        expect(reviewActionOf({ ...gate, lookup: 'done', matched: true })).toBeNull();
+        expect(reviewActionOf({ ...gate, lookup: 'done', matched: true, chosen: 'update' })).toBe(
+            'updateMatch',
+        );
+        expect(
+            reviewActionOf({ ...gate, lookup: 'done', matched: true, chosen: 'new', saveReady: false }),
+        ).toBeNull();
+    });
+
+    it('reads Arabic-Indic digits in ages and number answers', () => {
+        expect(latinDigits('٠١٠٠ ۵۶')).toBe('0100 56');
+        expect(ageDigits('٣٥')).toBe('35');
+        expect(ageDigits('35')).toBe('35');
+        expect(fromDraft(question({ kind: 'number' }), '٣٫٥')).toBe(3.5);
+        expect(fromDraft(question({ kind: 'number' }), '12')).toBe(12);
     });
 });

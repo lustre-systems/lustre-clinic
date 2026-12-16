@@ -72,6 +72,7 @@ export function ontoRecord(draft: PatientForm, onFile: PatientForm): PatientForm
         ...onFile,
         name: keep(draft.name, onFile.name),
         phone: keep(draft.phone, onFile.phone),
+        email: keep(draft.email, onFile.email),
         age: keep(draft.age, onFile.age),
         gender: keep(draft.gender, onFile.gender),
         answers,
@@ -81,4 +82,48 @@ export function ontoRecord(draft: PatientForm, onFile: PatientForm): PatientForm
 export function matchOf(matches: readonly Patient[] | undefined, creating: boolean): Patient | null {
     if (!creating || !matches || matches.length === 0) return null;
     return matches[0] ?? null;
+}
+
+export type OnFileChoice = 'update' | 'new';
+
+export type Choice = { kind: OnFileChoice; key: string };
+
+type Lookup = 'none' | 'pending' | 'failed' | 'done';
+
+export function lookupOf(enabled: boolean, query: { data: unknown; error: unknown }): Lookup {
+    if (!enabled) return 'none';
+    if (query.data !== undefined) return 'done';
+    return query.error ? 'failed' : 'pending';
+}
+
+export function choiceKey(match: Patient | null, phone: string): string {
+    return match ? `patient:${match.id}` : `phone:${phone.trim()}`;
+}
+
+export function chosenFor(choice: Choice | null, key: string): OnFileChoice | null {
+    return choice !== null && choice.key === key ? choice.kind : null;
+}
+
+type ReviewAction = 'save' | 'updateMatch';
+
+export function reviewActionOf(gate: {
+    lookup: Lookup;
+    matched: boolean;
+    chosen: OnFileChoice | null;
+    updateReady: boolean;
+    saveReady: boolean;
+}): ReviewAction | null {
+    if (gate.lookup === 'pending') return null;
+    if (!gate.matched && gate.lookup !== 'failed') return gate.saveReady ? 'save' : null;
+    if (gate.chosen === 'update') return gate.matched && gate.updateReady ? 'updateMatch' : null;
+    if (gate.chosen === 'new') return gate.saveReady ? 'save' : null;
+    return null;
+}
+
+export type ActiveStep = { key: string; index: number };
+
+export function activeIndexOf(steps: readonly Step[], active: ActiveStep): number {
+    const found = steps.findIndex((step) => stepKey(step) === active.key);
+    if (found >= 0) return found;
+    return Math.min(active.index, steps.length - 1);
 }

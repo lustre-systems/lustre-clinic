@@ -49,8 +49,18 @@ import {
 } from './patientForm';
 import { HandOverSheet, SelfFillRow } from './selfFill/HandOver';
 import { PatientMode } from './selfFill/PatientMode';
-import { type OnFileChoice, SelfFillReview } from './selfFill/SelfFillReview';
-import { matchOf, ontoRecord, skippedQuestions, stepsFor } from './selfFill/steps';
+import { SelfFillReview } from './selfFill/SelfFillReview';
+import {
+    type Choice,
+    choiceKey,
+    chosenFor,
+    lookupOf,
+    matchOf,
+    ontoRecord,
+    reviewActionOf,
+    skippedQuestions,
+    stepsFor,
+} from './selfFill/steps';
 
 export type PatientEditScreenProps = {
     patientId?: string;
@@ -238,21 +248,37 @@ export function PatientEditScreen({
     );
     const [handOver, setHandOver] = useState(selfFill);
     const [fill, setFill] = useState<{ stage: 'patient' | 'review'; start: PatientForm } | null>(null);
-    const [choice, setChoice] = useState<OnFileChoice | null>(null);
+    const [choice, setChoice] = useState<Choice | null>(null);
 
     const reviewing = fill?.stage === 'review';
     const phone = form?.phone.trim() ?? '';
+    const lookupEnabled = reviewing && creating && phone.replace(/\D/g, '').length >= 8;
     const matches = useQuery(['byPhone', phone], () => patientsApi.byPhone(phone), {
-        enabled: reviewing && creating && phone.replace(/\D/g, '').length >= 8,
+        enabled: lookupEnabled,
     });
-    const match = reviewing ? matchOf(matches.data, creating) : null;
-    const updatingMatch = match !== null && choice === 'update';
+    const lookup = lookupOf(lookupEnabled, matches);
+    const match = reviewing && lookup === 'done' ? matchOf(matches.data, creating) : null;
+    const key = choiceKey(match, phone);
+    const chosen = chosenFor(choice, key);
+    const updatingMatch = match !== null && chosen === 'update';
 
-    const matchPatch = useMemo(() => {
-        if (!updatingMatch || !match || !form || !requires) return null;
+    const merged = useMemo(() => {
+        if (!updatingMatch || !match || !form) return null;
         const onFile = formOf(match, editable);
-        return updateInputOf(match.id, ontoRecord(form, onFile), onFile, editable, requires);
-    }, [updatingMatch, match, form, requires, editable]);
+        return { onFile, form: ontoRecord(form, onFile) };
+    }, [updatingMatch, match, form, editable]);
+    const matchPatch =
+        merged && match && requires
+            ? updateInputOf(match.id, merged.form, merged.onFile, editable, requires)
+            : null;
+
+    const reviewAction = reviewActionOf({
+        lookup,
+        matched: match !== null,
+        chosen,
+        updateReady: matchPatch !== null,
+        saveReady: owed === 0 && unaskable.length === 0,
+    });
 
     const startPatient = () => {
         if (!form) return;
@@ -279,15 +305,21 @@ export function PatientEditScreen({
     };
 
     const saveMatch = async () => {
-        if (!match || matchPatch === null) return;
+        if (!match || !merged || matchPatch === null) return;
+        const basics = { name: merged.form.name.trim(), phone: merged.form.phone.trim() };
         if (isUnchanged(matchPatch)) {
-            onSaved(match.id);
+            onSaved(match.id, basics);
             return;
         }
         onSavingChange?.(true);
         const saved = await update.mutate(matchPatch);
         onSavingChange?.(false);
-        if (saved) onSaved(match.id);
+        if (saved) onSaved(match.id, basics);
+    };
+
+    const saveReview = () => {
+        if (reviewAction === 'updateMatch') void saveMatch();
+        else if (reviewAction === 'save') void onSave();
     };
 
     const handOverSheet = (
@@ -297,11 +329,6 @@ export function PatientEditScreen({
     if (fill && form) {
         const reviewSaving = save.pending || editRef.pending || update.pending;
         const reviewError = update.error ?? saveError;
-        const canSave = match
-            ? choice === 'update'
-                ? matchPatch !== null
-                : choice === 'new' && owed === 0 && unaskable.length === 0
-            : owed === 0 && unaskable.length === 0;
 
         return (
             <View style={styles.screen}>
@@ -327,8 +354,10 @@ export function PatientEditScreen({
                         errors={malformed}
                         missing={updatingMatch ? [] : creating ? missing : cleared}
                         match={match}
-                        choice={choice}
-                        onChoose={setChoice}
+                        lookupFailed={lookup === 'failed'}
+                        onRetryLookup={matches.refetch}
+                        choice={chosen}
+                        onChoose={(kind) => setChoice({ kind, key })}
                         saveError={
                             reviewError
                                 ? {
@@ -338,17 +367,19 @@ export function PatientEditScreen({
                                 : undefined
                         }
                         saveLabel={
-                            match && choice === null
-                                ? 'Update or save as new?'
-                                : updatingMatch
-                                  ? 'Update record'
-                                  : !updatingMatch && owed > 0
-                                    ? t('{count} required left', { count: owed })
-                                    : 'Save patient'
+                            lookup === 'pending'
+                                ? 'Checking the phone…'
+                                : match && chosen === null
+                                  ? 'Update or save as new?'
+                                  : updatingMatch
+                                    ? 'Update record'
+                                    : owed > 0
+                                      ? t('{count} required left', { count: owed })
+                                      : 'Save patient'
                         }
-                        canSave={canSave}
+                        canSave={reviewAction !== null}
                         saving={reviewSaving}
-                        onSave={() => void (updatingMatch ? saveMatch() : onSave())}
+                        onSave={saveReview}
                         onDiscard={discard}
                     />
                 ) : null}

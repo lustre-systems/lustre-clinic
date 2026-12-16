@@ -1157,6 +1157,9 @@ export const COPY_AR = {
     'Keep checking': 'متابعة المراجعة',
     'Update or save as new?': 'تحديث أم حفظ كجديد؟',
     'Update record': 'تحديث الملف',
+    'Checking the phone…': 'جارٍ التحقق من الهاتف…',
+    'Could not check whether this phone is already on file.':
+        'تعذّر التحقق مما إذا كان هذا الهاتف مسجلًا بالفعل.',
     'Tap a category to choose a variant. Anything done to a tooth will ask which one.':
         'اضغط على تصنيف لاختيار نوعه. أي إجراء على سن سيسألك عن السن.',
     'Tap a category to choose a variant — most are picked directly.':
