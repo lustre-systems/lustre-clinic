@@ -1551,6 +1551,52 @@ export const COPY_AR = {
     'Is the clinic’s data backed up?': 'هل بيانات العيادة محفوظة احتياطيًا؟',
     'Yes. Backups in settings on the admin phone shows when the last one ran. If backups stop, a warning shows at the top of settings. Open Backups and sign in to Google Drive again.':
         'نعم. النسخ الاحتياطية في إعدادات هاتف المسؤول تعرض وقت آخر نسخة. إذا توقف النسخ، يظهر تنبيه أعلى الإعدادات. افتح النسخ الاحتياطية وسجّل الدخول إلى جوجل درايف مرة أخرى.',
+    // License: lock, waiting and update-required screens.
+    "Activate the clinic's license": 'فعّل ترخيص العيادة',
+    "Scan the license code we sent you to keep using the app. Your records are safe on the clinic's server. Nothing was deleted.":
+        'امسح كود الترخيص الذي أرسلناه لك لتواصل استخدام التطبيق. سجلاتك محفوظة على خادم العيادة، ولم يُحذف أي شيء.',
+    'Scan license code': 'امسح كود الترخيص',
+    'Type the key instead': 'اكتب المفتاح بدلًا من ذلك',
+    'No license code?': 'ليس لديك كود ترخيص؟',
+    'Message Lustre on WhatsApp · {number}': 'راسل Lustre على واتساب · {number}',
+    'Type the license key': 'اكتب مفتاح الترخيص',
+    'License key': 'مفتاح الترخيص',
+    'Clinic ID to quote': 'رقم العيادة لذكره',
+    Activate: 'تفعيل',
+    "It's in the message we sent you, under the QR code. Capital letters and dashes don't matter.":
+        'تجده في الرسالة التي أرسلناها لك، تحت كود QR. لا تهم الحروف الكبيرة أو الشرطات.',
+    'Hold the QR code from the message we sent you inside the frame.':
+        'ضع كود QR الموجود في الرسالة التي أرسلناها لك داخل الإطار.',
+    'That is not a Lustre license code.': 'هذا ليس كود ترخيص Lustre.',
+    'This key belongs to another clinic. Check you opened the message meant for {clinic}.':
+        'هذا المفتاح لعيادة أخرى. تأكد أنك فتحت الرسالة المرسلة إلى {clinic}.',
+    'This key has already ended. Ask Lustre for a new one.':
+        'انتهت مدة هذا المفتاح بالفعل. اطلب مفتاحًا جديدًا من Lustre.',
+    'That is not a whole license key. Check it against the message.':
+        'هذا ليس مفتاح ترخيص كاملًا. راجعه مع الرسالة.',
+    'This key ends before the license you already have. Use the newest one we sent.':
+        'هذا المفتاح ينتهي قبل الترخيص الحالي. استخدم أحدث مفتاح أرسلناه.',
+    'Only the doctor’s or the admin’s phone can activate the license.':
+        'هاتف الطبيب أو المسؤول فقط يمكنه تفعيل الترخيص.',
+    'Waiting for the doctor': 'في انتظار الطبيب',
+    "The clinic's license needs activating on the doctor's phone. This screen opens the app by itself as soon as it's done.":
+        'يجب تفعيل ترخيص العيادة من هاتف الطبيب. ستفتح هذه الشاشة التطبيق تلقائيًا فور الانتهاء.',
+    "Your records are safe on the clinic's server.": 'سجلاتك محفوظة على خادم العيادة.',
+    'Checking now…': 'جارٍ التحقق الآن…',
+    'Checking again in {seconds} seconds': 'التحقق مرة أخرى بعد {seconds} ثانية',
+    'Check now': 'تحقق الآن',
+    'Update the app to keep going': 'حدّث التطبيق لتواصل',
+    "The clinic's server was updated and needs a newer version of the app on this phone. Your records are safe.":
+        'تم تحديث خادم العيادة ويحتاج إلى إصدار أحدث من التطبيق على هذا الهاتف. سجلاتك محفوظة.',
+    "Opens Google Play, or installs the update from the clinic's server.":
+        'يفتح Google Play، أو يثبّت التحديث من خادم العيادة.',
+    '{version} or newer': '{version} أو أحدث',
+    'Update now': 'حدّث الآن',
+    'The license has ended': 'انتهى الترخيص',
+    'Booking is paused until the license is extended.': 'الحجز متوقف حتى يتم تمديد الترخيص.',
+    'Check-ins are paused until the license is extended.': 'تسجيل الحضور متوقف حتى يتم تمديد الترخيص.',
+    'Payments are paused until the license is extended.': 'تسجيل الدفعات متوقف حتى يتم تمديد الترخيص.',
+    'Changes are paused until the license is extended.': 'التعديلات متوقفة حتى يتم تمديد الترخيص.',
 } as const;
 
 export type CopyKey = keyof typeof COPY_AR;
@@ -1628,6 +1674,13 @@ const PLURAL_AR: Partial<Record<CopyKey, ArabicForms>> = {
         few: 'تأخّرت {count} مواعيد',
         many: 'تأخّر {count} موعدًا',
         other: 'تأخّر {count} موعد',
+    },
+    'Checking again in {seconds} seconds': {
+        one: 'التحقق مرة أخرى بعد ثانية',
+        two: 'التحقق مرة أخرى بعد ثانيتين',
+        few: 'التحقق مرة أخرى بعد {seconds} ثوانٍ',
+        many: 'التحقق مرة أخرى بعد {seconds} ثانية',
+        other: 'التحقق مرة أخرى بعد {seconds} ثانية',
     },
 };
 

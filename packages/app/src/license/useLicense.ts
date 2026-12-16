@@ -6,7 +6,14 @@ import { useEffect } from 'react';
 import { onLicenseRefusal, useDeviceBackend, useTRPC } from '../api';
 import { setWritesPaused } from '../components/ui';
 import { useRole } from '../shell/useRole';
-import { extendsLicense, type LicenseGate, type LicenseNotice, licenseGate, licenseNotice, writesPaused } from './license';
+import {
+    extendsLicense,
+    type LicenseGate,
+    type LicenseNotice,
+    licenseGate,
+    licenseNotice,
+    writesPaused,
+} from './license';
 
 export const WAITING_CHECK_MS = 10_000;
 const QUIET_CHECK_MS = 15 * 60_000;
@@ -44,6 +51,8 @@ export function useExtendsLicense(): boolean {
 
 export interface LicenseView {
     status: LicenseStatus | null;
+    app: string | null;
+    minApp: string | null;
     gate: LicenseGate;
     notice: LicenseNotice | null;
     extends: boolean;
@@ -55,6 +64,8 @@ export function useLicense(): LicenseView {
     const canExtend = useExtendsLicense();
     return {
         status,
+        app: APP_VERSION,
+        minApp,
         gate: licenseGate({ status, app: APP_VERSION, minApp, extendsLicense: canExtend }),
         notice: licenseNotice(status),
         extends: canExtend,

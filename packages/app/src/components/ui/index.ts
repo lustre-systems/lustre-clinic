@@ -101,4 +101,10 @@ export { usePendingAction } from './usePendingAction';
 export { usePressLock } from './usePressLock';
 export { useReducedMotion } from './useReducedMotion';
 export type { PausedWrite } from './writeGate';
-export { noteBlockedWrite, PAUSED_REASON, setWritesPaused, useWritesPaused, writesPausedNow } from './writeGate';
+export {
+    noteBlockedWrite,
+    PAUSED_REASON,
+    setWritesPaused,
+    useWritesPaused,
+    writesPausedNow,
+} from './writeGate';

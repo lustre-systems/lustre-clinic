@@ -4,6 +4,7 @@ import { InteractionManager, StyleSheet, View } from 'react-native';
 import { useConnection, useCredential, useDeviceBackend } from '../api';
 import { BottomTabBar, GLYPH, showsStats, type TabKey } from '../components/domain';
 import { ErrorBoundary, Toast, useHardwareBack } from '../components/ui';
+import { LicenseGateScreen, useLicenseShell } from '../license';
 import {
     useAlarmOpen,
     useArrivalNotices,
@@ -69,8 +70,11 @@ export function AppShell() {
     const wanted = nextRoute(route, status);
     if (wanted !== route) setRoute(wanted);
     const disconnected = route === 'offline';
-    const refused = !disconnected && refusal !== 'none';
-    const away = disconnected || refused;
+    const license = useLicenseShell(setToast);
+    const outdated = !disconnected && license.gate === 'update';
+    const refused = !disconnected && !outdated && refusal !== 'none';
+    const locked = !disconnected && !refused && (license.gate === 'lock' || license.gate === 'waiting');
+    const away = disconnected || outdated || refused || locked;
 
     useSavedScheduleWriter(roleReady && refusal === 'none');
 
@@ -227,6 +231,7 @@ export function AppShell() {
 
                 {disconnected ? <OfflineScreen /> : null}
                 {refused ? <ProvisionScreen refusal={refusal} /> : null}
+                {outdated || locked ? <LicenseGateScreen license={license} /> : null}
                 {disconnected ? null : <JoinSheet onDone={setToast} />}
             </View>
 

@@ -52,7 +52,10 @@ function englishError(error: RequestError, context: ErrorContext): ErrorMessage 
             };
 
         case ERROR_CODE.LICENSE_EXPIRED:
-            return { title: 'The license has ended', body: 'Changes are paused until the license is extended.' };
+            return {
+                title: 'The license has ended',
+                body: 'Changes are paused until the license is extended.',
+            };
 
         case ERROR_CODE.VISIT_ALREADY_EXISTS:
             return { title: 'This patient is already checked in' };

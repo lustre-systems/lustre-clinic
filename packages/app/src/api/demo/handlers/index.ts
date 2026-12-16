@@ -6,6 +6,7 @@ import { branchHandlers } from './branch';
 import { customQuestionHandlers } from './customQuestion';
 import { type DemoCaller, deviceHandlers } from './device';
 import { healthHandlers } from './health';
+import { licenseHandlers } from './license';
 import { migrationHandlers } from './migration';
 import { patientHandlers } from './patient';
 import { procedureHandlers } from './procedure';
@@ -26,6 +27,9 @@ const handlers = {
     'health.clock': healthHandlers.clock,
 
     'release.latestApk': releaseHandlers.latestApk,
+
+    'license.status': licenseHandlers.status,
+    'license.applyCode': licenseHandlers.applyCode,
 
     'settings.get': settingsHandlers.get,
     'settings.update': settingsHandlers.update,

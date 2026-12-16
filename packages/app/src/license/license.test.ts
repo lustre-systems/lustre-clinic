@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 import type { LicenseStatus } from '@lustre/shared';
-import { extendsLicense, licenseGate, licenseNotice, needsAppUpdate, termUsed, writesPaused } from './license';
+import {
+    extendsLicense,
+    licenseGate,
+    licenseNotice,
+    needsAppUpdate,
+    termUsed,
+    writesPaused,
+} from './license';
 
 function status(over: Partial<LicenseStatus> = {}): LicenseStatus {
     return {
         state: 'active',
         until: '2026-12-28',
         clinicId: 'LC-4F9A',
+        clinicName: 'Smile Clinic',
         daysLeft: 12,
         enforced: true,
         history: [],
@@ -33,9 +41,9 @@ describe('licenseGate', () => {
     const base = { app: '2.0.0', minApp: '2.0.0', extendsLicense: true };
 
     it('locks the doctor and makes the desk wait when there is no license', () => {
-        expect(licenseGate({ ...base, status: status({ state: 'missing', until: null, daysLeft: null }) })).toBe(
-            'lock',
-        );
+        expect(
+            licenseGate({ ...base, status: status({ state: 'missing', until: null, daysLeft: null }) }),
+        ).toBe('lock');
         expect(
             licenseGate({
                 ...base,
