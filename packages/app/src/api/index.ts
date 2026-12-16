@@ -41,6 +41,7 @@ export {
     useDeviceBackend,
 } from './demo';
 export { classifyError, errorCodeOf, isOffline, isSlotOverlap } from './errors';
+export { type LicenseRefusal, licenseRefusalIn, onLicenseRefusal } from './license';
 export { onServerChange, onServerEvent } from './live';
 export {
     clockSample,

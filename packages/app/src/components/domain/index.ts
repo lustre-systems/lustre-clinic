@@ -20,6 +20,8 @@ export { formatMoney, MoneyValue } from './MoneyValue';
 export type { PatientRowProps, PatientSummary } from './PatientRow';
 export { PatientRow } from './PatientRow';
 export { phoneText } from './phone';
+export type { QrScannerProps } from './QrScanner';
+export { QrScanner } from './QrScanner';
 export type { StatusBadgeProps } from './StatusBadge';
 export { StatusBadge } from './StatusBadge';
 export type { StatusPillProps, StatusTone } from './StatusPill';

@@ -15,6 +15,7 @@ const TEXT: Partial<Record<ErrorCode, string>> = {
         'A patient already has that number, or a higher one. Numbering has to carry on above it.',
     [ERROR_CODE.DB_UNAVAILABLE]: "Couldn't reach the clinic computer.",
     [ERROR_CODE.ROLE_FORBIDDEN]: 'This phone’s role cannot do that.',
+    [ERROR_CODE.LICENSE_EXPIRED]: 'Changes are paused until the license is extended.',
 };
 
 export function errorText(error: unknown, overrides: Partial<Record<ErrorCode, string>> = {}): string {

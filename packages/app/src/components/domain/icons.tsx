@@ -18,6 +18,7 @@ import {
     CircleQuestionMark,
     Clock,
     CloudAlert,
+    Download,
     CloudOff,
     CreditCard,
     DatabaseBackup,
@@ -31,6 +32,7 @@ import {
     Hourglass,
     Info,
     Landmark,
+    Lock,
     ListPlus,
     LogIn,
     LogOut,
@@ -106,6 +108,7 @@ export const GLYPH = {
     info: Info,
     lab: FlaskConical,
     lastDone: History,
+    lock: Lock,
     leaveDemo: LogOut,
     backups: DatabaseBackup,
     money: CreditCard,
@@ -135,6 +138,7 @@ export const GLYPH = {
     search: Search,
     stats: ChartNoAxesColumn,
     time: Clock,
+    update: Download,
     waiting: Hourglass,
 } satisfies Record<string, Glyph>;
 
