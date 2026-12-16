@@ -47,10 +47,15 @@ import {
     unaskableRequired,
     updateInputOf,
 } from './patientForm';
+import { HandOverSheet, SelfFillRow } from './selfFill/HandOver';
+import { PatientMode } from './selfFill/PatientMode';
+import { type OnFileChoice, SelfFillReview } from './selfFill/SelfFillReview';
+import { matchOf, ontoRecord, skippedQuestions, stepsFor } from './selfFill/steps';
 
 export type PatientEditScreenProps = {
     patientId?: string;
     prefill?: PatientPrefill;
+    selfFill?: boolean;
     onCancel: () => void;
     onSavingChange?: (saving: boolean) => void;
     onSaved: (patientId: string, basics?: { name: string; phone: string }) => void;
@@ -59,6 +64,7 @@ export type PatientEditScreenProps = {
 export function PatientEditScreen({
     patientId,
     prefill,
+    selfFill = false,
     onCancel,
     onSavingChange,
     onSaved,
@@ -224,8 +230,137 @@ export function PatientEditScreen({
         onSaved(patientId);
     };
 
+    const clinicName = useQuery(['clinicName'], () => patientsApi.clinicName());
+    const gaps = record.data?.questionnaireGaps;
+    const steps = useMemo(
+        () => (questions.data ? stepsFor(questions.data, creating ? undefined : (gaps ?? [])) : []),
+        [questions.data, creating, gaps],
+    );
+    const [handOver, setHandOver] = useState(selfFill);
+    const [fill, setFill] = useState<{ stage: 'patient' | 'review'; start: PatientForm } | null>(null);
+    const [choice, setChoice] = useState<OnFileChoice | null>(null);
+
+    const reviewing = fill?.stage === 'review';
+    const phone = form?.phone.trim() ?? '';
+    const matches = useQuery(['byPhone', phone], () => patientsApi.byPhone(phone), {
+        enabled: reviewing && creating && phone.replace(/\D/g, '').length >= 8,
+    });
+    const match = reviewing ? matchOf(matches.data, creating) : null;
+    const updatingMatch = match !== null && choice === 'update';
+
+    const matchPatch = useMemo(() => {
+        if (!updatingMatch || !match || !form || !requires) return null;
+        const onFile = formOf(match, editable);
+        return updateInputOf(match.id, ontoRecord(form, onFile), onFile, editable, requires);
+    }, [updatingMatch, match, form, requires, editable]);
+
+    const startPatient = () => {
+        if (!form) return;
+        setHandOver(false);
+        update.reset();
+        create.reset();
+        setChoice(null);
+        setFill({ stage: 'patient', start: form });
+    };
+
+    const notNow = () => {
+        setHandOver(false);
+        if (selfFill && fill === null) onCancel();
+    };
+
+    const discard = () => {
+        setFill(null);
+        setChoice(null);
+        if (selfFill) {
+            onCancel();
+            return;
+        }
+        if (initial) setForm(initial);
+    };
+
+    const saveMatch = async () => {
+        if (!match || matchPatch === null) return;
+        if (isUnchanged(matchPatch)) {
+            onSaved(match.id);
+            return;
+        }
+        onSavingChange?.(true);
+        const saved = await update.mutate(matchPatch);
+        onSavingChange?.(false);
+        if (saved) onSaved(match.id);
+    };
+
+    const handOverSheet = (
+        <HandOverSheet visible={handOver && form !== null} onHandOver={startPatient} onClose={notNow} />
+    );
+
+    if (fill && form) {
+        const reviewSaving = save.pending || editRef.pending || update.pending;
+        const reviewError = update.error ?? saveError;
+        const canSave = match
+            ? choice === 'update'
+                ? matchPatch !== null
+                : choice === 'new' && owed === 0 && unaskable.length === 0
+            : owed === 0 && unaskable.length === 0;
+
+        return (
+            <View style={styles.screen}>
+                {handOverSheet}
+                {reviewing ? null : (
+                    <PatientMode
+                        steps={steps}
+                        start={fill.start}
+                        clinicName={clinicName.data}
+                        onReview={(typed) => {
+                            setForm(typed);
+                            setFill({ stage: 'review', start: fill.start });
+                        }}
+                    />
+                )}
+                {reviewing ? (
+                    <SelfFillReview
+                        form={form}
+                        onChange={change}
+                        questions={steps.flatMap((step) => (step.kind === 'question' ? [step.question] : []))}
+                        skipped={skippedQuestions(steps, form, fill.start, !creating)}
+                        blank={updatingMatch ? [] : blank}
+                        errors={malformed}
+                        missing={updatingMatch ? [] : creating ? missing : cleared}
+                        match={match}
+                        choice={choice}
+                        onChoose={setChoice}
+                        saveError={
+                            reviewError
+                                ? {
+                                      title: saveFailureTitle(editRef.error !== undefined, savedRef !== null),
+                                      body: errorText(reviewError),
+                                  }
+                                : undefined
+                        }
+                        saveLabel={
+                            match && choice === null
+                                ? 'Update or save as new?'
+                                : updatingMatch
+                                  ? 'Update record'
+                                  : !updatingMatch && owed > 0
+                                    ? t('{count} required left', { count: owed })
+                                    : 'Save patient'
+                        }
+                        canSave={canSave}
+                        saving={reviewSaving}
+                        onSave={() => void (updatingMatch ? saveMatch() : onSave())}
+                        onDiscard={discard}
+                    />
+                ) : null}
+            </View>
+        );
+    }
+
+    const gapSteps = creating ? 0 : steps.length;
+
     return (
         <View style={styles.screen}>
+            {handOverSheet}
             <EditBar
                 title={creating ? 'New patient' : 'Edit patient'}
                 onCancel={saving ? undefined : onCancel}
@@ -268,6 +403,24 @@ export function PatientEditScreen({
                                 </Callout>
                             </View>
                         )}
+
+                        {(creating || gapSteps > 0) && steps.length > 0 && unaskable.length === 0 ? (
+                            <View style={styles.selfFill}>
+                                <SelfFillRow
+                                    onPress={() => setHandOver(true)}
+                                    sub="They type it on this phone. You check it after."
+                                />
+                                {creating ? (
+                                    <View style={styles.or}>
+                                        <View style={styles.orLine} />
+                                        <Text variant="footnote" tone="muted">
+                                            {t('or type it yourself')}
+                                        </Text>
+                                        <View style={styles.orLine} />
+                                    </View>
+                                ) : null}
+                            </View>
+                        ) : null}
 
                         {unaskable.length > 0 && (
                             <View style={styles.callout}>
@@ -550,6 +703,9 @@ const styles = StyleSheet.create({
     pressed: { opacity: 0.6 },
 
     callout: { paddingBottom: space[3] },
+    selfFill: { gap: space[4], paddingBottom: space[4] },
+    or: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[1] },
+    orLine: { flex: 1, height: border.hair, backgroundColor: color.line },
     sticky: { backgroundColor: color.canvas, paddingTop: space[1] },
     eyebrow: { paddingBottom: space[1.5] },
 

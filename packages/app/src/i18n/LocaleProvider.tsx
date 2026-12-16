@@ -50,7 +50,6 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 export function LocaleProvider({ children }: { children: ReactNode }) {
     const locale = useSyncExternalStore(subscribe, getSnapshot);
     const isRTL = locale === 'ar';
-    const t = useCallback((copy: string, vars?: CopyVars) => localizeCopy(locale, copy, vars), [locale]);
 
     useEffect(() => {
         I18nManager.allowRTL(true);
@@ -58,10 +57,24 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
         if (I18nManager.isRTL !== isRTL) I18nManager.forceRTL(isRTL);
     }, [isRTL]);
 
+    return <LocaleScope locale={locale}>{children}</LocaleScope>;
+}
+
+export function LocaleScope({
+    locale,
+    fill = true,
+    children,
+}: {
+    locale: Locale;
+    fill?: boolean;
+    children: ReactNode;
+}) {
+    const isRTL = locale === 'ar';
+    const t = useCallback((copy: string, vars?: CopyVars) => localizeCopy(locale, copy, vars), [locale]);
     const value = useMemo(() => ({ locale, isRTL, t }), [locale, isRTL, t]);
     return (
         <LocaleContext.Provider value={value}>
-            <View style={[styles.root, { direction: isRTL ? 'rtl' : 'ltr' }]}>{children}</View>
+            <View style={[fill && styles.root, { direction: isRTL ? 'rtl' : 'ltr' }]}>{children}</View>
         </LocaleContext.Provider>
     );
 }

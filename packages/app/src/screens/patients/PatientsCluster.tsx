@@ -12,7 +12,7 @@ import type { PatientPrefill } from './patientForm';
 
 type Route =
     | { name: 'record'; patientId: string; backLabel?: string }
-    | { name: 'edit'; patientId?: string; prefill?: PatientPrefill }
+    | { name: 'edit'; patientId?: string; prefill?: PatientPrefill; selfFill?: boolean }
     | { name: 'visit'; appointmentId: string; visitId: string }
     | { name: 'reschedule'; appointmentId: string }
     | { name: 'oldVisit'; patientId: string };
@@ -89,6 +89,9 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
                             backLabel={route.backLabel}
                             onBack={routes.pop}
                             onEdit={() => routes.push({ name: 'edit', patientId: route.patientId })}
+                            onSelfFill={() =>
+                                routes.push({ name: 'edit', patientId: route.patientId, selfFill: true })
+                            }
                             onBook={onBook}
                             onOldVisit={() => routes.push({ name: 'oldVisit', patientId: route.patientId })}
                             notice={notice}
@@ -112,6 +115,7 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
                             key={`edit:${route.patientId ?? 'new'}`}
                             patientId={route.patientId}
                             prefill={route.prefill}
+                            selfFill={route.selfFill}
                             onCancel={routes.pop}
                             onSavingChange={setSaving}
                             onSaved={(saved) => afterSave(id, saved)}
