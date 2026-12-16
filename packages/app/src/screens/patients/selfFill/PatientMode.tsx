@@ -12,15 +12,30 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GLYPH, icon } from '../../../components/domain';
+import { latinDigits } from '../../../components/domain/patientDraft';
 import { Button, ProgressBar, useKeyboardHeight } from '../../../components/ui';
 import { LocaleScope, useLocale, useT } from '../../../i18n';
 import { border, color, font, radius, size, space, Text, type } from '../../../theme';
 import { NO, YES } from '../components/customFields';
 import { ageDigits, FEMALE, MALE, type PatientForm } from '../patientForm';
 import { HoldToReview } from './HoldToReview';
-import { answerAt, progressOf, type Step, stepKey, timeLeftCopy, withValue } from './steps';
+import {
+    type ActiveStep,
+    activeIndexOf,
+    answerAt,
+    progressOf,
+    type Step,
+    stepKey,
+    timeLeftCopy,
+    withValue,
+} from './steps';
 
 const CheckIcon = icon(GLYPH.check, { width: 2.2 });
+
+function activeAt(steps: readonly Step[], index: number): ActiveStep {
+    const step = steps[index];
+    return { key: step ? stepKey(step) : '', index };
+}
 
 type PatientModeProps = {
     steps: readonly Step[];
@@ -34,25 +49,26 @@ export function PatientMode({ steps, start, clinicName, onReview }: PatientModeP
     const insets = useSafeAreaInsets();
     const [locale, setLocale] = useState<Locale>('ar');
     const [form, setForm] = useState(start);
-    const [index, setIndex] = useState(0);
+    const [active, setActive] = useState<ActiveStep>(() => activeAt(steps, 0));
     const [done, setDone] = useState(steps.length === 0);
 
+    const index = activeIndexOf(steps, active);
     const step = steps[index];
     const last = index >= steps.length - 1;
 
     function next() {
         Keyboard.dismiss();
         if (last) setDone(true);
-        else setIndex(index + 1);
+        else setActive(activeAt(steps, index + 1));
     }
 
     function back() {
         Keyboard.dismiss();
-        if (index > 0) setIndex(index - 1);
+        if (index > 0) setActive(activeAt(steps, index - 1));
     }
 
     function changeAnswer() {
-        setIndex(Math.max(0, steps.length - 1));
+        setActive(activeAt(steps, steps.length - 1));
         setDone(false);
     }
 
@@ -192,7 +208,7 @@ function Question({ step, index, total, value, onChange, onNext, onBack, last }:
                     ) : null}
                 </View>
 
-                <Answer step={step} value={value} onChange={onChange} onSubmit={onNext} />
+                <Answer step={step} label={title} value={value} onChange={onChange} onSubmit={onNext} />
             </ScrollView>
 
             <View style={[styles.footer, { paddingBottom: Math.max(space[7], keyboard + space[3]) }]}>
@@ -276,11 +292,13 @@ function choicesOf(step: Step): Choice[] | null {
 
 function Answer({
     step,
+    label,
     value,
     onChange,
     onSubmit,
 }: {
     step: Step;
+    label: string;
     value: string;
     onChange: (value: string) => void;
     onSubmit: () => void;
@@ -326,7 +344,7 @@ function Answer({
         );
     }
 
-    return <Typed step={step} value={value} onChange={onChange} onSubmit={onSubmit} />;
+    return <Typed step={step} label={label} value={value} onChange={onChange} onSubmit={onSubmit} />;
 }
 
 type TypedKind = 'name' | 'phone' | 'age' | 'text' | 'number';
@@ -344,13 +362,20 @@ function typedKindOf(step: Step): TypedKind {
     return step.field === 'gender' ? 'text' : step.field;
 }
 
+function typedValue(kind: TypedKind, text: string): string {
+    if (kind === 'age') return ageDigits(text);
+    return kind === 'phone' || kind === 'number' ? latinDigits(text) : text;
+}
+
 function Typed({
     step,
+    label,
     value,
     onChange,
     onSubmit,
 }: {
     step: Step;
+    label: string;
     value: string;
     onChange: (value: string) => void;
     onSubmit: () => void;
@@ -358,7 +383,6 @@ function Typed({
     const locale = useLocale();
     const kind = typedKindOf(step);
     const multiline = kind === 'text';
-    const label = step.kind === 'question' ? resolveLabel(step.question, locale) : undefined;
     const digits = kind === 'phone' || kind === 'age' || kind === 'number';
 
     return (
@@ -366,7 +390,7 @@ function Typed({
             {...TYPED[kind]}
             accessibilityLabel={label}
             value={value}
-            onChangeText={(text) => onChange(kind === 'age' ? ageDigits(text) : text)}
+            onChangeText={(text) => onChange(typedValue(kind, text))}
             autoFocus
             multiline={multiline}
             returnKeyType={multiline ? 'default' : 'next'}

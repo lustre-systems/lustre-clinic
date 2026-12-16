@@ -11,11 +11,9 @@ import { BasicsCard } from '../components/BasicsCard';
 import { displayAnswer, fromDraft } from '../components/customFields';
 import type { Patient } from '../data/types';
 import type { BasicsField, PatientForm } from '../patientForm';
-import type { EditableQuestion } from './steps';
+import type { EditableQuestion, OnFileChoice } from './steps';
 
 const PhoneIcon = icon(GLYPH.handOver, { width: 1.8 });
-
-export type OnFileChoice = 'update' | 'new';
 
 type SelfFillReviewProps = {
     form: PatientForm;
@@ -26,6 +24,8 @@ type SelfFillReviewProps = {
     errors: Partial<Record<BasicsField, string>>;
     missing: readonly string[];
     match: Patient | null;
+    lookupFailed: boolean;
+    onRetryLookup: () => void;
     choice: OnFileChoice | null;
     onChoose: (choice: OnFileChoice) => void;
     saveError?: { title: string; body: string };
@@ -83,6 +83,14 @@ export function SelfFillReview(props: SelfFillReviewProps) {
                 </View>
 
                 {match ? <OnFile match={match} choice={choice} onChoose={onChoose} /> : null}
+
+                {!match && props.lookupFailed ? (
+                    <LookupFailed
+                        chosen={choice === 'new'}
+                        onRetry={props.onRetryLookup}
+                        onSaveNew={() => onChoose('new')}
+                    />
+                ) : null}
 
                 {saveError ? (
                     <Callout tone="warning" title={saveError.title}>
@@ -186,6 +194,39 @@ function OnFile({
                     label="Save as new"
                     on={choice === 'new'}
                     onPress={() => onChoose('new')}
+                    testID="self-fill-save-new"
+                />
+            </View>
+        </View>
+    );
+}
+
+function LookupFailed({
+    chosen,
+    onRetry,
+    onSaveNew,
+}: {
+    chosen: boolean;
+    onRetry: () => void;
+    onSaveNew: () => void;
+}) {
+    const t = useT();
+    return (
+        <View style={styles.onFile} testID="self-fill-lookup-failed">
+            <Text variant="callout" tone="dueText">
+                {t('Could not check whether this phone is already on file.')}
+            </Text>
+            <View style={styles.onFileActions}>
+                <OnFileOption
+                    label="Try again"
+                    on={false}
+                    onPress={onRetry}
+                    testID="self-fill-lookup-retry"
+                />
+                <OnFileOption
+                    label="Save as new"
+                    on={chosen}
+                    onPress={onSaveNew}
                     testID="self-fill-save-new"
                 />
             </View>
