@@ -33,6 +33,12 @@ const envSchema = z.object({
     BACKUP_STALE_AFTER_HOURS: z.coerce.number().positive().default(48),
     PG_BIN_DIR: z.string().optional(),
 
+    LICENSE_ENFORCED: z.stringbool().default(false),
+    MIN_APP_VERSION: z
+        .string()
+        .regex(/^\d+\.\d+\.\d+$/)
+        .default('0.0.0'),
+
     RELEASES_DIR: z.string().default('./releases'),
     UPDATES_CHANNEL: z.enum(['production', 'development']).default('production'),
     SERVER_ENVIRONMENT: z.enum(['production', 'development']).optional(),
