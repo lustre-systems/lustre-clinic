@@ -103,7 +103,9 @@ function procedureAt(caller: Caller, path: string): (input?: unknown) => Promise
     ) => Promise<unknown>;
 }
 
-const OPEN = /^(health|release|device|license)\.|^version$/;
+const OPEN = /^(health|release|device|license|backup)\.|^version$/;
+
+const SILENCING = ['reminder.dismissToday', 'reminder.resumeToday'];
 
 function procedures(type: 'query' | 'mutation'): string[] {
     return Object.entries(appRouter._def.procedures)
@@ -163,6 +165,10 @@ describe('locked: no license', () => {
         await api.client.branch.create.mutate({ name: 'Main' });
         expect(await api.client.license.status.query()).toMatchObject({ state: 'missing', enforced: false });
     });
+
+    test('backups stay reachable while locked', async () => {
+        expect(await api.client.backup.status.query()).toBeDefined();
+    });
 });
 
 describe('license.applyCode', () => {
@@ -183,6 +189,7 @@ describe('license.applyCode', () => {
         expect(again.history).toHaveLength(1);
         expect(again).toMatchObject({ state: 'ending', daysLeft: 11 });
 
+        setSystemTime(new Date(NOON + 60_000));
         const extended = await api.client.license.applyCode.mutate({ code: await code('2028-12-31') });
         expect(extended).toMatchObject({ state: 'active', until: '2028-12-31' });
         expect(extended.history.map((entry) => entry.kind)).toEqual(['extended', 'activated']);
@@ -246,13 +253,13 @@ describe('view-only after until', () => {
         );
 
         const caller = appRouter.createCaller({ db, token: null }) as unknown as Caller;
-        for (const path of procedures('mutation')) {
+        for (const path of procedures('mutation').filter((path) => !SILENCING.includes(path))) {
             expect({ path, code: await appCodeOf(() => procedureAt(caller, path)()) }).toEqual({
                 path,
                 code: ERROR_CODE.LICENSE_EXPIRED,
             });
         }
-        for (const path of procedures('query')) {
+        for (const path of [...procedures('query'), ...SILENCING]) {
             expect({ path, code: await appCodeOf(() => procedureAt(caller, path)()) }).not.toEqual({
                 path,
                 code: ERROR_CODE.LICENSE_EXPIRED,

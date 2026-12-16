@@ -109,6 +109,20 @@ export const clinicProcedure = deviceProcedure.use(async ({ type, next }) => {
     return next();
 });
 
+// Backups protect the records, so linking Drive and reading backup state stay open whatever the license says.
+export const backupProcedure = deviceProcedure;
+
+export const backupSetupProcedure = deviceProcedure.use(({ ctx, next }) => {
+    deviceService.assertManagesClinic(ctx.caller);
+    return next();
+});
+
+// Writes that only silence reminder alerts across phones, so they still go through while view-only.
+export const viewOnlyProcedure = deviceProcedure.use(async ({ next }) => {
+    await licenseService.assertAllows('query');
+    return next();
+});
+
 export const paymentProcedure = clinicProcedure.use(({ ctx, next }) => {
     deviceService.assertSeesPayments(ctx.caller);
     return next();

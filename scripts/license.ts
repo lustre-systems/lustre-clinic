@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { chmod, mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { rawPublicKey, signLicense } from '../packages/server/src/modules/license/license.code';
 import { qrModules } from '../packages/shared/src/grant';
@@ -12,6 +12,7 @@ const USAGE = [
     'usage:',
     '  bun license issue --clinic <id> --until <YYYY-MM-DD> [--key <path>] [--out <file.png>]',
     '  bun license set <code> [--stack=prod|dev] [--host=user@address]',
+    '  bun license status [--stack=prod|dev] [--host=user@address]',
     '  bun license keygen [--key <path>]',
 ].join('\n');
 
@@ -25,8 +26,9 @@ function flag(name: string): string | undefined {
 
 function keyPath(): string {
     const path = resolve(flag('key') ?? process.env.LUSTRE_LICENSE_KEY ?? DEFAULT_KEY);
-    if (!relative(ROOT, path).startsWith('..'))
-        fail(SCRIPT, 'the signing key must live outside the repository');
+    const fromRoot = relative(ROOT, path);
+    const outside = fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot);
+    if (!outside) fail(SCRIPT, 'the signing key must live outside the repository');
     return path;
 }
 
@@ -90,18 +92,26 @@ async function issue(): Promise<void> {
     process.stdout.write(`\nLicense for ${clinicId} until ${until}:\n\n${code}\n\nQR: ${out}\n\n`);
 }
 
-async function set(): Promise<void> {
-    const code = process.argv.slice(3).find((arg) => !arg.startsWith('--'));
-    if (!code) fail(SCRIPT, USAGE);
+async function onServer(words: string): Promise<void> {
     const stack = option('stack') ?? 'prod';
     if (stack !== 'prod' && stack !== 'dev') fail(SCRIPT, '--stack takes prod or dev');
     const host = await sshHost(SCRIPT);
-    const command = `cd ${stackDir(stack)} && docker compose run --rm -T server license-set ${shellQuote(code)}`;
+    const command = `cd ${stackDir(stack)} && docker compose run --rm -T server license ${words}`;
     try {
         process.stdout.write(await remote(host, command));
     } catch (error) {
         fail(SCRIPT, error instanceof Error ? error.message : String(error));
     }
+}
+
+async function set(): Promise<void> {
+    const code = process.argv.slice(3).find((arg) => !arg.startsWith('--'));
+    if (!code) fail(SCRIPT, USAGE);
+    await onServer(`set ${shellQuote(code)}`);
+}
+
+async function status(): Promise<void> {
+    await onServer('status');
 }
 
 async function keygen(): Promise<void> {
@@ -110,15 +120,15 @@ async function keygen(): Promise<void> {
     const { privateKey } = generateKeyPairSync('ed25519');
     const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    await Bun.write(path, pem);
-    await chmod(path, 0o600);
+    await writeFile(path, pem, { mode: 0o600, flag: 'wx' });
     process.stdout.write(
         `Signing key written to ${path}. Keep it off the repo and back it up.\n` +
-            `Public key for packages/server/src/modules/license/license.key.ts:\n${rawPublicKey(pem)}\n`,
+            `Public key for packages/server/src/modules/license/license.key.ts:\n${rawPublicKey(pem)}\n` +
+            'Codes it signs only work on servers built and deployed with that public key.\n',
     );
 }
 
-const COMMANDS: Record<string, () => Promise<void>> = { issue, set, keygen };
+const COMMANDS: Record<string, () => Promise<void>> = { issue, set, status, keygen };
 const run = COMMANDS[process.argv[2] ?? ''];
 if (!run) fail(SCRIPT, USAGE);
 await run();
