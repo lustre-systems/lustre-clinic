@@ -33,8 +33,11 @@ function newClinicId(): string {
     return `LC-${Array.from(bytes, (byte) => REF_ALPHABET[byte % REF_ALPHABET.length]).join('')}`;
 }
 
-async function licenseRow(tx: Executor = db, lock = false) {
+async function ensureLicenseRow(tx: Executor = db): Promise<void> {
     await tx.insert(license).values({ id: 1, clinicId: newClinicId() }).onConflictDoNothing();
+}
+
+async function licenseRow(tx: Executor = db, lock = false) {
     const query = tx.select().from(license).where(eq(license.id, 1));
     const [row] = lock ? await query.for('update') : await query;
     if (!row) throw AppError.internal('license row missing');
@@ -61,11 +64,19 @@ function refused(code: ErrorCode, message: string, httpStatus = 422): AppError {
 
 export const licenseService = {
     async status(now: Date = new Date()): Promise<LicenseStatus> {
-        const [row, history, settings] = await Promise.all([
-            licenseRow(),
-            db.select().from(licenseHistory).orderBy(desc(licenseHistory.at)),
-            settingsService.get(),
-        ]);
+        await ensureLicenseRow();
+        const [row, history] = await db.transaction(
+            (tx) =>
+                Promise.all([
+                    licenseRow(tx),
+                    tx
+                        .select()
+                        .from(licenseHistory)
+                        .orderBy(desc(licenseHistory.at), desc(licenseHistory.id)),
+                ]),
+            { isolationLevel: 'repeatable read', accessMode: 'read only' },
+        );
+        const settings = await settingsService.get();
         return {
             ...licenseStateOn(row.until, todayKey(now.getTime())),
             until: row.until,
@@ -85,6 +96,7 @@ export const licenseService = {
         if (!claims) throw refused(ERROR_CODE.LICENSE_MALFORMED, 'License code is malformed', 400);
 
         const outcome = await db.transaction(async (tx) => {
+            await ensureLicenseRow(tx);
             const current = await licenseRow(tx, true);
 
             if (claims.clinicId !== current.clinicId) {
