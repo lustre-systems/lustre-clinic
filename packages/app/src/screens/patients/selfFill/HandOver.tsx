@@ -6,13 +6,23 @@ import { color, radius, space, Text } from '../../../theme';
 
 const PhoneIcon = icon(GLYPH.handOver, { width: 1.8 });
 
-export function SelfFillRow({ onPress, sub }: { onPress: () => void; sub?: string }) {
+export function SelfFillRow({
+    onPress,
+    sub,
+    disabled = false,
+}: {
+    onPress: () => void;
+    sub?: string;
+    disabled?: boolean;
+}) {
     const t = useT();
     return (
         <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled }}
             onPress={onPress}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            disabled={disabled}
+            style={({ pressed }) => [styles.row, disabled && styles.disabled, pressed && styles.pressed]}
             testID="self-fill-start"
         >
             <PhoneIcon size={22} stroke={color.accentText} />
@@ -76,5 +86,6 @@ const styles = StyleSheet.create({
     },
     rowText: { flex: 1, gap: space[0.5] },
     pressed: { opacity: 0.6 },
+    disabled: { opacity: 0.55 },
     actions: { gap: space[1.5] },
 });

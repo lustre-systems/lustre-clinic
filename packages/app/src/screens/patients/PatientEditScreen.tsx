@@ -51,11 +51,14 @@ import { HandOverSheet, SelfFillRow } from './selfFill/HandOver';
 import { PatientMode } from './selfFill/PatientMode';
 import { SelfFillReview } from './selfFill/SelfFillReview';
 import {
+    bothNotesFit,
     type Choice,
     choiceKey,
     chosenFor,
     lookupOf,
     matchOf,
+    type NotesPick,
+    notesClash,
     ontoRecord,
     reviewActionOf,
     skippedQuestions,
@@ -143,6 +146,13 @@ export function PatientEditScreen({
         setSeededRef(initial.ref);
     }
 
+    const [fill, setFill] = useState<{
+        stage: 'patient' | 'review';
+        start: PatientForm;
+        base: PatientForm | null;
+    } | null>(null);
+    const baseline = fill?.base ?? initial;
+
     const [savedRef, setSavedRef] = useState<string | null>(null);
     const refBaseline = refBaselineOf(initial, seededRef, savedRef);
 
@@ -170,7 +180,7 @@ export function PatientEditScreen({
             ? (refEditError(form, refBaseline) ?? undefined)
             : undefined;
 
-    const cleared = form && initial ? clearedRequired(form, initial, editable) : [];
+    const cleared = form && baseline ? clearedRequired(form, baseline, editable) : [];
 
     const owed =
         blank.length +
@@ -179,6 +189,13 @@ export function PatientEditScreen({
         Object.keys(oldMalformed).length +
         (refMessage === undefined ? 0 : 1) +
         (creating ? missing.length : cleared.length);
+
+    const deskBlock =
+        oldBlank.length + Object.keys(oldMalformed).length > 0
+            ? 'Finish the old patient details first.'
+            : refMessage !== undefined
+              ? 'Fix the patient number first.'
+              : null;
 
     const locale = useLocale();
     const unaskable = creating ? unaskableRequired(questions.data ?? []) : [];
@@ -192,7 +209,7 @@ export function PatientEditScreen({
         );
 
     const onSave = async () => {
-        if (!form || !initial || !requires || owed > 0 || unaskable.length > 0) return;
+        if (!form || !baseline || !requires || owed > 0 || unaskable.length > 0) return;
 
         if (creating) {
             const input = createInputOf(form, editable, requires);
@@ -205,7 +222,7 @@ export function PatientEditScreen({
             return;
         }
 
-        const patch = updateInputOf(patientId, form, initial, editable, requires);
+        const patch = updateInputOf(patientId, form, baseline, editable, requires);
         if (patch === null) return;
 
         const ref = refMode === 'editable' && refBaseline ? refEditOf(form, refBaseline) : null;
@@ -247,8 +264,8 @@ export function PatientEditScreen({
         [questions.data, creating, gaps],
     );
     const [handOver, setHandOver] = useState(selfFill);
-    const [fill, setFill] = useState<{ stage: 'patient' | 'review'; start: PatientForm } | null>(null);
     const [choice, setChoice] = useState<Choice | null>(null);
+    const [notesPick, setNotesPick] = useState<{ kind: NotesPick; key: string } | null>(null);
 
     const reviewing = fill?.stage === 'review';
     const phone = form?.phone.trim() ?? '';
@@ -261,12 +278,19 @@ export function PatientEditScreen({
     const key = choiceKey(match, phone);
     const chosen = chosenFor(choice, key);
     const updatingMatch = match !== null && chosen === 'update';
+    const notes = chosenFor(notesPick, key);
 
     const merged = useMemo(() => {
         if (!updatingMatch || !match || !form) return null;
         const onFile = formOf(match, editable);
-        return { onFile, form: ontoRecord(form, onFile) };
-    }, [updatingMatch, match, form, editable]);
+        return {
+            onFile,
+            form: ontoRecord(form, onFile, notes),
+            clash: notesClash(form, onFile),
+            bothFit: bothNotesFit(form, onFile),
+        };
+    }, [updatingMatch, match, form, editable, notes]);
+    const notesOwed = merged?.clash === true && notes === null;
     const matchPatch =
         merged && match && requires
             ? updateInputOf(match.id, merged.form, merged.onFile, editable, requires)
@@ -276,17 +300,18 @@ export function PatientEditScreen({
         lookup,
         matched: match !== null,
         chosen,
-        updateReady: matchPatch !== null,
+        updateReady: matchPatch !== null && !notesOwed,
         saveReady: owed === 0 && unaskable.length === 0,
     });
 
     const startPatient = () => {
-        if (!form) return;
+        if (!form || deskBlock !== null) return;
         setHandOver(false);
         update.reset();
         create.reset();
         setChoice(null);
-        setFill({ stage: 'patient', start: form });
+        setNotesPick(null);
+        setFill({ stage: 'patient', start: form, base: initial });
     };
 
     const notNow = () => {
@@ -340,7 +365,7 @@ export function PatientEditScreen({
                         clinicName={clinicName.data}
                         onReview={(typed) => {
                             setForm(typed);
-                            setFill({ stage: 'review', start: fill.start });
+                            setFill({ ...fill, stage: 'review' });
                         }}
                     />
                 )}
@@ -358,6 +383,15 @@ export function PatientEditScreen({
                         onRetryLookup={matches.refetch}
                         choice={chosen}
                         onChoose={(kind) => setChoice({ kind, key })}
+                        notes={
+                            merged?.clash
+                                ? {
+                                      pick: notes,
+                                      bothFit: merged.bothFit,
+                                      onPick: (kind) => setNotesPick({ kind, key }),
+                                  }
+                                : undefined
+                        }
                         saveError={
                             reviewError
                                 ? {
@@ -371,11 +405,13 @@ export function PatientEditScreen({
                                 ? 'Checking the phone…'
                                 : match && chosen === null
                                   ? 'Update or save as new?'
-                                  : updatingMatch
-                                    ? 'Update record'
-                                    : owed > 0
-                                      ? t('{count} required left', { count: owed })
-                                      : 'Save patient'
+                                  : notesOwed
+                                    ? 'Choose the notes'
+                                    : updatingMatch
+                                      ? 'Update record'
+                                      : owed > 0
+                                        ? t('{count} required left', { count: owed })
+                                        : 'Save patient'
                         }
                         canSave={reviewAction !== null}
                         saving={reviewSaving}
@@ -439,7 +475,8 @@ export function PatientEditScreen({
                             <View style={styles.selfFill}>
                                 <SelfFillRow
                                     onPress={() => setHandOver(true)}
-                                    sub="They type it on this phone. You check it after."
+                                    sub={deskBlock ?? 'They type it on this phone. You check it after.'}
+                                    disabled={deskBlock !== null}
                                 />
                                 {creating ? (
                                     <View style={styles.or}>

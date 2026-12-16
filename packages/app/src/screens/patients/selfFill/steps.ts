@@ -1,6 +1,6 @@
 import { type EditableKind, isAnswered, isEditable } from '../components/customFields';
 import type { CustomQuestion, Patient, QuestionnaireGap } from '../data/types';
-import type { PatientForm } from '../patientForm';
+import { MAX_NOTES_LENGTH, type PatientForm } from '../patientForm';
 
 export type BasicField = 'name' | 'phone' | 'age' | 'gender';
 
@@ -63,7 +63,31 @@ export function timeLeftCopy(index: number, total: number): string {
     return 'A few minutes left';
 }
 
-export function ontoRecord(draft: PatientForm, onFile: PatientForm): PatientForm {
+export type NotesPick = 'both' | 'record' | 'typed';
+
+export function notesClash(draft: PatientForm, onFile: PatientForm): boolean {
+    const typed = draft.notes.trim();
+    const kept = onFile.notes.trim();
+    return typed !== '' && kept !== '' && typed !== kept;
+}
+
+function notesOf(draft: PatientForm, onFile: PatientForm, pick: NotesPick | null): string {
+    if (draft.notes.trim() === '') return onFile.notes;
+    if (!notesClash(draft, onFile)) return draft.notes;
+    if (pick === 'typed') return draft.notes;
+    if (pick === 'both') return `${onFile.notes.trim()}\n\n${draft.notes.trim()}`;
+    return onFile.notes;
+}
+
+export function bothNotesFit(draft: PatientForm, onFile: PatientForm): boolean {
+    return notesOf(draft, onFile, 'both').length <= MAX_NOTES_LENGTH;
+}
+
+export function ontoRecord(
+    draft: PatientForm,
+    onFile: PatientForm,
+    notes: NotesPick | null = null,
+): PatientForm {
     const keep = (typed: string, kept: string) => (isAnswered(typed) ? typed : kept);
     const answers = { ...onFile.answers };
     for (const [key, value] of Object.entries(draft.answers)) answers[key] = keep(value, answers[key] ?? '');
@@ -75,6 +99,7 @@ export function ontoRecord(draft: PatientForm, onFile: PatientForm): PatientForm
         email: keep(draft.email, onFile.email),
         age: keep(draft.age, onFile.age),
         gender: keep(draft.gender, onFile.gender),
+        notes: notesOf(draft, onFile, notes),
         answers,
     };
 }
@@ -100,7 +125,7 @@ export function choiceKey(match: Patient | null, phone: string): string {
     return match ? `patient:${match.id}` : `phone:${phone.trim()}`;
 }
 
-export function chosenFor(choice: Choice | null, key: string): OnFileChoice | null {
+export function chosenFor<K>(choice: { kind: K; key: string } | null, key: string): K | null {
     return choice !== null && choice.key === key ? choice.kind : null;
 }
 
