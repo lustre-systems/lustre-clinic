@@ -10,15 +10,21 @@ import { fail, option, ROOT, remote, shellQuote, sshHost, stackDir } from './cli
 const SCRIPT = 'license';
 const USAGE = [
     'usage:',
-    '  bun license issue --clinic=<id> --until=<YYYY-MM-DD> [--key=<path>] [--out=<file.png>]',
+    '  bun license issue --clinic <id> --until <YYYY-MM-DD> [--key <path>] [--out <file.png>]',
     '  bun license set <code> [--stack=prod|dev] [--host=user@address]',
-    '  bun license keygen [--key=<path>]',
+    '  bun license keygen [--key <path>]',
 ].join('\n');
 
 const DEFAULT_KEY = resolve(homedir(), '.config/lustre/license-signing.pem');
 
+function flag(name: string): string | undefined {
+    const at = process.argv.indexOf(`--${name}`);
+    const next = at === -1 ? undefined : process.argv[at + 1];
+    return option(name) ?? (next?.startsWith('--') ? undefined : next);
+}
+
 function keyPath(): string {
-    const path = resolve(option('key') ?? process.env.LUSTRE_LICENSE_KEY ?? DEFAULT_KEY);
+    const path = resolve(flag('key') ?? process.env.LUSTRE_LICENSE_KEY ?? DEFAULT_KEY);
     if (!relative(ROOT, path).startsWith('..'))
         fail(SCRIPT, 'the signing key must live outside the repository');
     return path;
@@ -66,8 +72,8 @@ function qrPng(text: string): Uint8Array {
 }
 
 async function issue(): Promise<void> {
-    const clinicId = option('clinic')?.trim().toUpperCase();
-    const until = option('until')?.trim();
+    const clinicId = flag('clinic')?.trim().toUpperCase();
+    const until = flag('until')?.trim();
     if (!clinicId || !until) fail(SCRIPT, USAGE);
     const path = keyPath();
     const key = Bun.file(path);
@@ -79,7 +85,7 @@ async function issue(): Promise<void> {
     } catch (error) {
         fail(SCRIPT, error instanceof Error ? error.message : String(error));
     }
-    const out = resolve(option('out') ?? `license-${clinicId}-${until}.png`);
+    const out = resolve(flag('out') ?? `license-${clinicId}-${until}.png`);
     await Bun.write(out, qrPng(code));
     process.stdout.write(`\nLicense for ${clinicId} until ${until}:\n\n${code}\n\nQR: ${out}\n\n`);
 }

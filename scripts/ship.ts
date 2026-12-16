@@ -202,7 +202,10 @@ async function deploy(): Promise<void> {
         if (!(await timed(name, () => run(command, env)))) deployFailed(tag);
     };
     say(`Deploying the server and ${tag} to ${stack}.`);
-    await step('server build', ['bun', 'run', 'build:server']);
+    await step('server build', ['bun', 'run', 'build:server'], {
+        ...process.env,
+        LUSTRE_VERSION: tag.slice(tagPrefix.length),
+    });
     await step('binary', ['bun', 'scripts/pushBinary.ts', `--stack=${stack}`]);
 
     say(`Restarting the ${stack} server. The sudo password is for the clinic server.`);
