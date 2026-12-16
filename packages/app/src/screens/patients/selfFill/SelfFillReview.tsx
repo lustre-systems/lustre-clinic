@@ -11,9 +11,11 @@ import { BasicsCard } from '../components/BasicsCard';
 import { displayAnswer, fromDraft } from '../components/customFields';
 import type { Patient } from '../data/types';
 import type { BasicsField, PatientForm } from '../patientForm';
-import type { EditableQuestion, OnFileChoice } from './steps';
+import type { EditableQuestion, NotesPick, OnFileChoice } from './steps';
 
 const PhoneIcon = icon(GLYPH.handOver, { width: 1.8 });
+
+type NotesChoice = { pick: NotesPick | null; bothFit: boolean; onPick: (pick: NotesPick) => void };
 
 type SelfFillReviewProps = {
     form: PatientForm;
@@ -28,6 +30,7 @@ type SelfFillReviewProps = {
     onRetryLookup: () => void;
     choice: OnFileChoice | null;
     onChoose: (choice: OnFileChoice) => void;
+    notes?: NotesChoice;
     saveError?: { title: string; body: string };
     saveLabel: string;
     canSave: boolean;
@@ -82,7 +85,9 @@ export function SelfFillReview(props: SelfFillReviewProps) {
                     </Text>
                 </View>
 
-                {match ? <OnFile match={match} choice={choice} onChoose={onChoose} /> : null}
+                {match ? (
+                    <OnFile match={match} choice={choice} onChoose={onChoose} notes={props.notes} />
+                ) : null}
 
                 {!match && props.lookupFailed ? (
                     <LookupFailed
@@ -172,10 +177,12 @@ function OnFile({
     match,
     choice,
     onChoose,
+    notes,
 }: {
     match: Patient;
     choice: OnFileChoice | null;
     onChoose: (choice: OnFileChoice) => void;
+    notes?: NotesChoice;
 }) {
     const t = useT();
     return (
@@ -197,6 +204,35 @@ function OnFile({
                     testID="self-fill-save-new"
                 />
             </View>
+            {choice === 'update' && notes ? (
+                <>
+                    <Text variant="callout" tone="dueText">
+                        {t('That record already has notes.')}
+                    </Text>
+                    <View style={styles.onFileActions}>
+                        {notes.bothFit ? (
+                            <OnFileOption
+                                label="Keep both"
+                                on={notes.pick === 'both'}
+                                onPress={() => notes.onPick('both')}
+                                testID="self-fill-notes-both"
+                            />
+                        ) : null}
+                        <OnFileOption
+                            label="Keep the record's"
+                            on={notes.pick === 'record'}
+                            onPress={() => notes.onPick('record')}
+                            testID="self-fill-notes-record"
+                        />
+                        <OnFileOption
+                            label="Use the new notes"
+                            on={notes.pick === 'typed'}
+                            onPress={() => notes.onPick('typed')}
+                            testID="self-fill-notes-typed"
+                        />
+                    </View>
+                </>
+            ) : null}
         </View>
     );
 }

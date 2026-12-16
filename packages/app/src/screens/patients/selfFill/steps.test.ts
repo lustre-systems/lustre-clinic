@@ -2,14 +2,16 @@ import { describe, expect, it } from 'bun:test';
 import { latinDigits } from '../../../components/domain/patientDraft';
 import { fromDraft } from '../components/customFields';
 import type { CustomQuestion, Patient, QuestionnaireGap } from '../data/types';
-import { ageDigits, emptyForm, formOf } from '../patientForm';
+import { ageDigits, emptyForm, formOf, MAX_NOTES_LENGTH, updateInputOf } from '../patientForm';
 import {
     activeIndexOf,
     answerAt,
+    bothNotesFit,
     choiceKey,
     chosenFor,
     lookupOf,
     matchOf,
+    notesClash,
     ontoRecord,
     progressOf,
     reviewActionOf,
@@ -106,6 +108,36 @@ describe('self-fill steps', () => {
         expect(merged.email).toBe('');
         expect(ontoRecord({ ...draft, email: 'mona@example.com' }, onFile).email).toBe('mona@example.com');
         expect(merged.answers).toEqual({ allergic: 'false', taking: 'Aspirin' });
+    });
+
+    it('keeps desk notes on a matched update, and asks when the record has its own', () => {
+        const onFile = formOf(patient(), [allergic, taking]);
+        const draft = { ...emptyForm([allergic, taking]), notes: 'Prefers mornings' };
+
+        const bare = formOf(patient({ notes: null }), [allergic, taking]);
+        expect(notesClash(draft, bare)).toBe(false);
+        expect(ontoRecord(draft, bare).notes).toBe('Prefers mornings');
+        expect(notesClash({ ...draft, notes: ' Keep this ' }, onFile)).toBe(false);
+
+        expect(notesClash(draft, onFile)).toBe(true);
+        expect(ontoRecord(draft, onFile).notes).toBe('Keep this');
+        expect(ontoRecord(draft, onFile, 'record').notes).toBe('Keep this');
+        expect(ontoRecord(draft, onFile, 'typed').notes).toBe('Prefers mornings');
+        expect(ontoRecord(draft, onFile, 'both').notes).toBe('Keep this\n\nPrefers mornings');
+        expect(bothNotesFit(draft, onFile)).toBe(true);
+        expect(bothNotesFit({ ...draft, notes: 'x'.repeat(MAX_NOTES_LENGTH) }, onFile)).toBe(false);
+    });
+
+    it('leaves an answer given elsewhere during the session alone', () => {
+        const base = formOf(patient({ custom: {} }), [allergic, taking]);
+        const live = formOf(patient({ custom: { allergic: true } }), [allergic, taking]);
+        const typed = { ...base, answers: { ...base.answers, taking: 'Aspirin' } };
+        const requires = { requireAge: false, requireGender: false };
+
+        const stale = updateInputOf('p1', typed, live, [allergic, taking], requires);
+        expect(stale?.custom).toEqual({ allergic: '', taking: 'Aspirin' });
+        const stable = updateInputOf('p1', typed, base, [allergic, taking], requires);
+        expect(stable?.custom).toEqual({ taking: 'Aspirin' });
     });
 
     it('only warns about a phone on file while creating', () => {

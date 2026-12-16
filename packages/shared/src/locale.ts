@@ -1160,6 +1160,13 @@ export const COPY_AR = {
     'Checking the phone…': 'جارٍ التحقق من الهاتف…',
     'Could not check whether this phone is already on file.':
         'تعذّر التحقق مما إذا كان هذا الهاتف مسجلًا بالفعل.',
+    'That record already has notes.': 'هذا الملف به ملاحظات بالفعل.',
+    'Keep both': 'الاحتفاظ بالاثنين',
+    "Keep the record's": 'الإبقاء على ملاحظات الملف',
+    'Use the new notes': 'استخدام الملاحظات الجديدة',
+    'Choose the notes': 'اختر الملاحظات',
+    'Finish the old patient details first.': 'أكمل بيانات المريض القديم أولًا.',
+    'Fix the patient number first.': 'صحّح رقم المريض أولًا.',
     'Tap a category to choose a variant. Anything done to a tooth will ask which one.':
         'اضغط على تصنيف لاختيار نوعه. أي إجراء على سن سيسألك عن السن.',
     'Tap a category to choose a variant — most are picked directly.':
