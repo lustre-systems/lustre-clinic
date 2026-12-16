@@ -12,6 +12,8 @@ listed.
 
 - Settings has a new FAQ under Help: short answers to everyday questions, like booking a walk-in, partial payments, lab work and reminders. It opens on the questions for this phone's role (doctor or secretary), can show everyone's, and has a search that works in English and Arabic.
 
+- After an update, the app opens once with a short "What's new" walkthrough of what changed for this phone's role, with a link to the matching FAQ answer. It can be opened again from Settings › Help › What's new. A new install doesn't show it.
+
 ## [1.12.0] - 2026-11-30
 
 - Every patient now belongs to a branch. Existing patients were given the branch of their latest visit, or of their latest booking if they never came in; patients with no appointments at all show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record. A clinic with only one branch never sees any of this: new patients go on that branch by themselves.

@@ -59,13 +59,16 @@ import { type BackupView, backupView, driveSignInError, localBackupLine } from '
 import { useConnectionView } from './data/connection';
 import { useDriveSignIn } from './data/driveSignIn';
 import { errorText } from './data/errors';
+import { phoneFilter } from './data/faq';
 import { minutesFromTime } from './data/reminders';
+import { latestRelease, shortVersion, slidesFor } from './data/whatsNew';
 import { FaqScreen } from './FaqScreen';
 import { PatientFieldsScreen } from './PatientFieldsScreen';
 import { ProceduresScreen } from './ProceduresScreen';
 import { RemindersScreen } from './RemindersScreen';
 import { RolesScreen } from './RolesScreen';
 import { ROLE_NAME, ScanCodeScreen } from './ScanCodeScreen';
+import { WhatsNew } from './WhatsNew';
 import { WorkingHoursScreen } from './WorkingHoursScreen';
 
 type Route =
@@ -139,6 +142,11 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
     const setsUp = granted ? managesClinic(granted) : isDoctor;
 
     const [toast, setToast] = useState<string | null>(null);
+    const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+    const latest = latestRelease(INSTALLED.version ?? '0.0.0');
+    const whatsNew = latest
+        ? slidesFor([latest.version], phoneFilter(role, local || granted === 'admin'))
+        : [];
     const reports = CRASH_REPORTS_ON && !demo.enabled;
 
     function report() {
@@ -185,6 +193,23 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
                 onPress={() => routes.push('faq')}
                 testID="settings-faq"
             />
+            {latest && whatsNew.length > 0 ? (
+                <>
+                    <CardDivider />
+                    <SettingsRow
+                        icon={<SettingsIcon glyph="whatsNew" />}
+                        label="What's new"
+                        sub={t(
+                            whatsNew.length === 1
+                                ? 'Lustre {version} · {count} change'
+                                : 'Lustre {version} · {count} changes',
+                            { version: shortVersion(latest.version), count: whatsNew.length },
+                        )}
+                        onPress={() => setWhatsNewOpen(true)}
+                        testID="settings-whats-new"
+                    />
+                </>
+            ) : null}
             <CardDivider />
             <SettingsRow
                 icon={<ReportProblemIcon />}
@@ -524,6 +549,8 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
                     {pane === 'roles' ? <RolesScreen onBack={back} /> : null}
                 </PushView>
             ))}
+
+            <WhatsNew slides={whatsNew} visible={whatsNewOpen} onDone={() => setWhatsNewOpen(false)} />
 
             <Toast
                 visible={toast !== null}

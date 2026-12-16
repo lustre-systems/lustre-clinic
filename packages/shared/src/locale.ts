@@ -1480,6 +1480,32 @@ export const COPY_AR = {
     Finished: 'انتهى',
     Edited: 'عُدّل',
 
+    "What's new": 'الجديد',
+    'New in Lustre {version}': 'الجديد في لستر {version}',
+    'Lustre {version} · {count} change': 'لستر {version} · تغيير واحد',
+    'Lustre {version} · {count} changes': 'لستر {version} · {count} تغييرات',
+    'FOR THE DOCTOR': 'للطبيب',
+    'FOR THE DESK': 'للاستقبال',
+    'FOR EVERYONE': 'للجميع',
+    NEW: 'جديد',
+    'Read more in the FAQ': 'اقرأ المزيد في الأسئلة الشائعة',
+    'Open the FAQ': 'افتح الأسئلة الشائعة',
+    'Got it': 'فهمت',
+    'Slide {index} of {count}': 'الشريحة {index} من {count}',
+    'Settings › Help': 'الإعدادات › المساعدة',
+    'Let the patient fill this in': 'دع المريض يملأ البيانات',
+    'Patients can fill in their own details': 'يمكن للمرضى ملء بياناتهم بأنفسهم',
+    'On New patient, tap Let the patient fill this in.': 'في مريض جديد، اضغط دع المريض يملأ البيانات.',
+    'Hand them the phone. They answer one question at a time.': 'أعطه الهاتف. يجيب عن سؤال واحد في كل مرة.',
+    'Press and hold to take it back, check the answers, then Save.':
+        'اضغط مطولًا لاسترجاعه، وراجع الإجابات، ثم اضغط حفظ.',
+    'Answers to everyday questions': 'إجابات عن الأسئلة اليومية',
+    'Settings › Help › FAQ has short answers about booking, payments, lab work and reminders. Search works in English and Arabic.':
+        'في الإعدادات › المساعدة › الأسئلة الشائعة إجابات قصيرة عن الحجز والدفع وشغل المعمل والتذكيرات. البحث يعمل بالعربية والإنجليزية.',
+    'Can a patient fill in their own details?': 'هل يمكن للمريض ملء بياناته بنفسه؟',
+    'Yes. On New patient, tap Let the patient fill this in and hand them the phone. It opens in Arabic, with English at the top. They answer one question at a time and can skip any. When they give it back, press and hold the button at the bottom, check what they typed, and tap Save patient. Nothing is saved before that. If their phone is already on file, the app offers to update that record instead.':
+        'نعم. في مريض جديد، اضغط دع المريض يملأ البيانات وأعطه الهاتف. يفتح بالعربية، والإنجليزية متاحة في الأعلى. يجيب عن سؤال واحد في كل مرة ويمكنه تخطي أي سؤال. عندما يعيد الهاتف، اضغط مطولًا على الزر في الأسفل، وراجع ما كتبه، ثم اضغط حفظ المريض. لا يُحفظ شيء قبل ذلك. إذا كان رقم هاتفه مسجلًا من قبل، يعرض التطبيق تحديث ذلك الملف بدلًا من ذلك.',
+
     FAQ: 'الأسئلة الشائعة',
     'Answers for the doctor and the desk': 'إجابات للطبيب والاستقبال',
     'Quick answers for the doctor and the desk': 'إجابات سريعة للطبيب والاستقبال',
@@ -1621,6 +1647,13 @@ const PLURAL_AR: Partial<Record<CopyKey, ArabicForms>> = {
         few: 'النسخة الخارجية متوقفة منذ {days} أيام.',
         many: 'النسخة الخارجية متوقفة منذ {days} يومًا.',
         other: 'النسخة الخارجية متوقفة منذ {days} يوم.',
+    },
+    'Lustre {version} · {count} changes': {
+        one: 'لستر {version} · تغيير واحد',
+        two: 'لستر {version} · تغييران',
+        few: 'لستر {version} · {count} تغييرات',
+        many: 'لستر {version} · {count} تغييرًا',
+        other: 'لستر {version} · {count} تغيير',
     },
     '{count} appointments moved back': {
         one: 'تأخّر موعد واحد',
