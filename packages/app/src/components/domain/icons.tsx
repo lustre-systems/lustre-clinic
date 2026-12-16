@@ -50,6 +50,7 @@ import {
     Search,
     ShieldCheck,
     Smartphone,
+    Sparkles,
     Stethoscope,
     Tags,
     Timer,
@@ -140,6 +141,7 @@ export const GLYPH = {
     stats: ChartNoAxesColumn,
     time: Clock,
     waiting: Hourglass,
+    whatsNew: Sparkles,
 } satisfies Record<string, Glyph>;
 
 export const METHOD_GLYPH: Record<PaymentMethod, Glyph> = {

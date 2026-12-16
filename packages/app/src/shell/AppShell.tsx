@@ -14,7 +14,7 @@ import {
 import { noteScreen, renderErrorReporter, useCrashReportRole } from '../reporting';
 import { DayScreen, DoctorDayScreen, type OpenBookingRequest, useSavedScheduleWriter } from '../screens/day';
 import { type OpenRecordRequest, PatientsCluster, useInvalidatePatients } from '../screens/patients';
-import { SettingsScreen } from '../screens/settings';
+import { phoneFilter, SettingsScreen, slidesFor, WhatsNew } from '../screens/settings';
 import { StatsScreen } from '../screens/stats';
 import { color } from '../theme';
 import { ApkUpdateBanner } from './ApkUpdateBanner';
@@ -40,6 +40,7 @@ import { BackStackContext } from './useBackHandler';
 import { useClinicClock } from './useClinicClock';
 import { useDailyDriveBackup } from './useDailyDriveBackup';
 import { useRole } from './useRole';
+import { dismissLaunchWhatsNew, useLaunchWhatsNew } from './whatsNewStore';
 
 export function AppShell() {
     useClinicClock();
@@ -73,6 +74,9 @@ export function AppShell() {
     const away = disconnected || refused;
 
     useSavedScheduleWriter(roleReady && refusal === 'none');
+
+    const launch = useLaunchWhatsNew();
+    const launchSlides = slidesFor(launch.versions, phoneFilter(role, local || granted === 'admin'));
 
     useEffect(() => {
         const warm = InteractionManager.runAfterInteractions(() => setVisited([...ALL_TABS]));
@@ -239,6 +243,12 @@ export function AppShell() {
                     onChange={open}
                 />
             )}
+
+            <WhatsNew
+                slides={launchSlides}
+                visible={!away && launch.open && launchSlides.length > 0}
+                onDone={dismissLaunchWhatsNew}
+            />
         </View>
     );
 }
