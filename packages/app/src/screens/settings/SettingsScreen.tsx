@@ -30,6 +30,7 @@ import { setLocale, useLocale, useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { CRASH_REPORTS_ON, reportProblem } from '../../reporting';
 import { BackupsNudge } from '../../shell/BackupsNudge';
+import { usePaneVisible } from '../../shell/paneVisible';
 import { setAdminView } from '../../shell/roleStore';
 import { useRole } from '../../shell/useRole';
 import { color, size, space, Text } from '../../theme';
@@ -143,6 +144,7 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
 
     const [toast, setToast] = useState<string | null>(null);
     const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+    const onScreen = usePaneVisible();
     const latest = latestRelease(INSTALLED.version ?? '0.0.0');
     const whatsNew = latest
         ? slidesFor([latest.version], phoneFilter(role, local || granted === 'admin'))
@@ -550,7 +552,11 @@ function SettingsScreenView({ goHome = 0 }: SettingsScreenProps) {
                 </PushView>
             ))}
 
-            <WhatsNew slides={whatsNew} visible={whatsNewOpen} onDone={() => setWhatsNewOpen(false)} />
+            <WhatsNew
+                slides={whatsNew}
+                visible={onScreen && whatsNewOpen}
+                onDone={() => setWhatsNewOpen(false)}
+            />
 
             <Toast
                 visible={toast !== null}

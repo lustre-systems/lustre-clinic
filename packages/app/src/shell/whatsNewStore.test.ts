@@ -30,17 +30,29 @@ describe('whatsNewStore', () => {
         expect(stored.get('lustre.lastSeenWhatsNew')).toBe('1.13.0');
     });
 
-    it('opens on a phone that was already in use, and marks it seen', async () => {
+    it('opens on a phone that was already in use, and marks it seen only once shown', async () => {
         stored.set('lustre.device', '{}');
         const store = createWhatsNewStore('1.13.0');
         await store.loaded;
         expect(store.getSnapshot()).toEqual({ hydrated: true, versions: ['1.13.0'], open: true });
+        expect(stored.has('lustre.lastSeenWhatsNew')).toBe(false);
+        await store.markSeen();
         expect(stored.get('lustre.lastSeenWhatsNew')).toBe('1.13.0');
+    });
+
+    it('opens again next launch if it was never shown', async () => {
+        stored.set('lustre.device', '{}');
+        await createWhatsNewStore('1.13.0').loaded;
+        const again = createWhatsNewStore('1.13.0');
+        await again.loaded;
+        expect(again.getSnapshot().open).toBe(true);
     });
 
     it('opens once: the next launch shows nothing', async () => {
         stored.set('lustre.role', 'doctor');
-        await createWhatsNewStore('1.13.0').loaded;
+        const first = createWhatsNewStore('1.13.0');
+        await first.loaded;
+        await first.markSeen();
         const again = createWhatsNewStore('1.13.0');
         await again.loaded;
         expect(again.getSnapshot().open).toBe(false);
