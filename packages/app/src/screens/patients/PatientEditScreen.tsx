@@ -59,6 +59,7 @@ import {
     matchOf,
     type NotesPick,
     notesClash,
+    notesUnresolved,
     ontoRecord,
     reviewActionOf,
     skippedQuestions,
@@ -290,7 +291,7 @@ export function PatientEditScreen({
             bothFit: bothNotesFit(form, onFile),
         };
     }, [updatingMatch, match, form, editable, notes]);
-    const notesOwed = merged?.clash === true && notes === null;
+    const notesOwed = merged !== null && notesUnresolved(merged.clash, notes, merged.bothFit);
     const matchPatch =
         merged && match && requires
             ? updateInputOf(match.id, merged.form, merged.onFile, editable, requires)
@@ -388,6 +389,8 @@ export function PatientEditScreen({
                                 ? {
                                       pick: notes,
                                       bothFit: merged.bothFit,
+                                      record: merged.onFile.notes.trim(),
+                                      typed: form?.notes.trim() ?? '',
                                       onPick: (kind) => setNotesPick({ kind, key }),
                                   }
                                 : undefined

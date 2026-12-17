@@ -12,6 +12,7 @@ import {
     lookupOf,
     matchOf,
     notesClash,
+    notesUnresolved,
     ontoRecord,
     progressOf,
     reviewActionOf,
@@ -205,5 +206,19 @@ describe('self-fill steps', () => {
         expect(ageDigits('35')).toBe('35');
         expect(fromDraft(question({ kind: 'number' }), '٣٫٥')).toBe(3.5);
         expect(fromDraft(question({ kind: 'number' }), '12')).toBe(12);
+    });
+});
+
+describe('notes choice', () => {
+    it('needs a pick when the notes clash', () => {
+        expect(notesUnresolved(true, null, true)).toBe(true);
+        expect(notesUnresolved(false, null, true)).toBe(false);
+    });
+
+    it('treats a stale "keep both" as unresolved once both no longer fit', () => {
+        expect(notesUnresolved(true, 'both', true)).toBe(false);
+        expect(notesUnresolved(true, 'both', false)).toBe(true);
+        expect(notesUnresolved(true, 'record', false)).toBe(false);
+        expect(notesUnresolved(true, 'typed', false)).toBe(false);
     });
 });

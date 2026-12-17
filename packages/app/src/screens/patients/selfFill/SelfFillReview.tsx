@@ -15,7 +15,13 @@ import type { EditableQuestion, NotesPick, OnFileChoice } from './steps';
 
 const PhoneIcon = icon(GLYPH.handOver, { width: 1.8 });
 
-type NotesChoice = { pick: NotesPick | null; bothFit: boolean; onPick: (pick: NotesPick) => void };
+type NotesChoice = {
+    pick: NotesPick | null;
+    bothFit: boolean;
+    record: string;
+    typed: string;
+    onPick: (pick: NotesPick) => void;
+};
 
 type SelfFillReviewProps = {
     form: PatientForm;
@@ -209,6 +215,8 @@ function OnFile({
                     <Text variant="callout" tone="dueText">
                         {t('That record already has notes.')}
                     </Text>
+                    <NotesQuote label={t('Notes on the record')} text={notes.record} />
+                    <NotesQuote label={t('New notes')} text={notes.typed} />
                     <View style={styles.onFileActions}>
                         {notes.bothFit ? (
                             <OnFileOption
@@ -233,6 +241,19 @@ function OnFile({
                     </View>
                 </>
             ) : null}
+        </View>
+    );
+}
+
+function NotesQuote({ label, text }: { label: string; text: string }) {
+    return (
+        <View style={styles.notesQuote}>
+            <Text variant="footnote" tone="muted" weight="semibold">
+                {label}
+            </Text>
+            <Text variant="subhead" numberOfLines={6}>
+                {text}
+            </Text>
         </View>
     );
 }
@@ -401,6 +422,12 @@ const styles = StyleSheet.create({
         paddingHorizontal: space[3.5],
     },
     onFileActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+    notesQuote: {
+        gap: space[1],
+        padding: space[3],
+        borderRadius: radius.md,
+        backgroundColor: color.surface2,
+    },
     option: {
         minHeight: 36,
         justifyContent: 'center',
