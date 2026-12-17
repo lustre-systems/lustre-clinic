@@ -194,7 +194,9 @@ const {
 } = await import('./localDrive');
 const { disableLocalMode, isLocalMode } = await import('./flag');
 const { setDb } = await import('./db');
-const { freshLocalDb, LocalStoreError, parseLocal, serializeLocal } = await import('./localFormat');
+const { freshLocalDb, hasRecords, LocalStoreError, parseLocal, serializeLocal } = await import(
+    './localFormat'
+);
 const { seedDemoDb } = await import('./seed');
 const { LOCAL_CLINIC_TABLES_SQL, LOCAL_CLINIC_VERSION, localClinicFileSchema } = await import(
     '@lustre/shared'
@@ -278,6 +280,22 @@ describe('the clinic file', () => {
 
         expect(read.expenses).toEqual([]);
         expect(read.expenseCategories).toEqual([]);
+    });
+
+    it('counts a clinic with only expenses as one that has records', () => {
+        const db = freshLocalDb();
+        expect(hasRecords(db)).toBe(false);
+        db.expenses.push({
+            id: 'e',
+            categoryId: 'c',
+            month: '2026-11',
+            amount: 1_000,
+            branchId: null,
+            note: null,
+            active: true,
+            createdAt: new Date(),
+        });
+        expect(hasRecords(db)).toBe(true);
     });
 
     it('reads back the expenses it wrote, dates and all', () => {

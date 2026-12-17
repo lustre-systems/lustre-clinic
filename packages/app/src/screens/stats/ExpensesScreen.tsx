@@ -229,7 +229,9 @@ export function ExpenseEditor({
 
     const branches = useQuery(trpc.branch.list.queryOptions({ includeInactive: true }));
 
-    const [categoryId, setCategoryId] = useState(expense?.categoryId ?? LAB_EXPENSE_CATEGORY_ID);
+    const categories = useQuery(trpc.expense.categories.queryOptions());
+    const [picked, setCategoryId] = useState<string | null>(expense?.categoryId ?? null);
+    const categoryId = picked ?? defaultCategory(categories.data ?? []);
     const [month, setMonth] = useState(expense?.month ?? initialMonth);
     const shownAmount = expense ? String(Math.round(expense.amount / PIASTRES_PER_POUND)) : '';
     const [amount, setAmount] = useState(shownAmount);
@@ -272,7 +274,7 @@ export function ExpenseEditor({
 
     function onSave() {
         setSubmitted(true);
-        if (piastres <= 0 || tooLarge) return;
+        if (piastres <= 0 || tooLarge || !categoryId) return;
         const details = {
             categoryId,
             month,
@@ -411,7 +413,13 @@ export function ExpenseEditor({
     );
 }
 
-function CategoryPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+// A clinic file can carry its own Lab under another ID, so fall back to the first active category.
+function defaultCategory(rows: readonly { id: string; active: boolean }[]): string | null {
+    const active = rows.filter((row) => row.active);
+    return (active.find((row) => row.id === LAB_EXPENSE_CATEGORY_ID) ?? active[0])?.id ?? null;
+}
+
+function CategoryPicker({ value, onChange }: { value: string | null; onChange: (id: string) => void }) {
     const t = useT();
     const trpc = useTRPC();
     const written = useExpenseWritten();

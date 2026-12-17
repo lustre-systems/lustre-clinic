@@ -250,7 +250,7 @@ export function storeSnapshot(exportedAt: Date): Uint8Array {
 export function storeHasRecords(): boolean {
     return (
         store().getFirstSync<{ found: number }>(
-            "SELECT count(*) AS found FROM clinic_rows WHERE tbl IN ('patients', 'appointments')",
+            "SELECT count(*) AS found FROM clinic_rows WHERE tbl IN ('patients', 'appointments', 'expenses')",
             [],
         )?.found !== 0
     );

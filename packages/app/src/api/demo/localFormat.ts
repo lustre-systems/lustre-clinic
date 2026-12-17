@@ -87,7 +87,7 @@ export function readLocalFile(file: unknown, checkRows: boolean): { db: DemoDb; 
 }
 
 export function hasRecords(db: DemoDb): boolean {
-    return db.patients.length > 0 || db.appointments.length > 0;
+    return db.patients.length > 0 || db.appointments.length > 0 || db.expenses.length > 0;
 }
 
 export function reviveLocal(db: DemoDb): DemoDb {
