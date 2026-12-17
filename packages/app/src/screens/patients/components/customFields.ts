@@ -1,3 +1,4 @@
+import { latinDigits } from '../../../components/domain/patientDraft';
 import type { CustomQuestion, QuestionKind } from '../data/types';
 
 const EDITABLE_KINDS = ['text', 'number', 'boolean', 'select'] as const;
@@ -31,8 +32,9 @@ export function fromDraft(question: CustomQuestion, draft: DraftValue): unknown 
 
     if (question.kind === 'boolean') return trimmed === YES;
     if (question.kind === 'number') {
-        const n = Number(trimmed);
-        return Number.isFinite(n) ? n : trimmed;
+        const latin = latinDigits(trimmed);
+        const n = Number(latin);
+        return Number.isFinite(n) ? n : latin;
     }
     return trimmed;
 }

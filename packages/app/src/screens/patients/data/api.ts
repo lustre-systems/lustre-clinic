@@ -79,6 +79,15 @@ export const patientsApi = {
         return { requireAge: settings.requireAge, requireGender: settings.requireGender };
     },
 
+    async clinicName(): Promise<string> {
+        const settings = await wrap<{ clinicName: string }>(() => trpcClient.settings.get.query());
+        return settings.clinicName;
+    },
+
+    byPhone(phone: string): Promise<Patient[]> {
+        return wrap(() => trpcClient.patient.byPhone.query({ phone: phone.trim() }));
+    },
+
     async listQuestions(): Promise<CustomQuestion[]> {
         const rows = await wrap<Array<Omit<CustomQuestion, 'options'> & { options: unknown }>>(() =>
             trpcClient.customQuestion.list.query({ includeInactive: false }),

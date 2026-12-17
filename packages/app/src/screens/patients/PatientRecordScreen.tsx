@@ -45,12 +45,15 @@ import type {
     QuestionnaireGap,
     SettleInput,
 } from './data/types';
+import { SelfFillRow } from './selfFill/HandOver';
+import { stepsFor } from './selfFill/steps';
 
 export type PatientRecordScreenProps = {
     patientId: string;
     onBack: () => void;
     backLabel?: string;
     onEdit?: () => void;
+    onSelfFill?: () => void;
     onBook: (patient: Patient) => void;
     onOpenVisit?: (entry: PatientHistoryEntry) => void;
     onOldVisit?: () => void;
@@ -64,6 +67,7 @@ export function PatientRecordScreen({
     onBack,
     backLabel = 'Patients',
     onEdit,
+    onSelfFill,
     onBook,
     onOpenVisit,
     onOldVisit,
@@ -211,6 +215,7 @@ export function PatientRecordScreen({
                             gaps={record.data.questionnaireGaps}
                             questions={questions}
                             onEdit={edit}
+                            onSelfFill={onSelfFill}
                         />
                     )}
                 </ScrollView>
@@ -500,11 +505,13 @@ type DetailsProps = {
     gaps: QuestionnaireGap[];
     questions: { data: CustomQuestion[] | undefined; loading: boolean; error: Error | undefined };
     onEdit: () => void;
+    onSelfFill?: () => void;
 };
 
-function Details({ notes, answers, gaps, questions, onEdit }: DetailsProps) {
+function Details({ notes, answers, gaps, questions, onEdit, onSelfFill }: DetailsProps) {
     const t = useT();
     const gapByKey = useMemo(() => new Map(gaps.map((gap) => [gap.key, gap])), [gaps]);
+    const askable = questions.data ? stepsFor(questions.data, gaps).length : 0;
 
     const hidden = useMemo(() => {
         if (!questions.data) return 0;
@@ -555,6 +562,11 @@ function Details({ notes, answers, gaps, questions, onEdit }: DetailsProps) {
                             .filter(Boolean)
                             .join(' · ')}
                     </Callout>
+                    {onSelfFill && askable > 0 ? (
+                        <View style={styles.selfFill}>
+                            <SelfFillRow onPress={onSelfFill} />
+                        </View>
+                    ) : null}
                 </View>
             )}
 
@@ -696,6 +708,7 @@ const styles = StyleSheet.create({
         borderBottomColor: color.line,
     },
     gap: { paddingHorizontal: size.gutter, paddingVertical: space[1] },
+    selfFill: { paddingTop: space[2.5] },
     answer: {
         paddingHorizontal: size.gutter,
         borderBottomWidth: border.hair,

@@ -81,8 +81,18 @@ export function malformedDraft(form: {
     return found;
 }
 
+const ARABIC_INDIC_ZERO = 0x0660;
+const EXTENDED_ARABIC_INDIC_ZERO = 0x06f0;
+
+export function latinDigits(text: string): string {
+    return text
+        .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - ARABIC_INDIC_ZERO))
+        .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - EXTENDED_ARABIC_INDIC_ZERO))
+        .replace(/\u066b/g, '.');
+}
+
 export function ageDigits(text: string): string {
-    return text.replace(/\D/g, '').slice(0, 3);
+    return latinDigits(text).replace(/\D/g, '').slice(0, 3);
 }
 
 export function birthDateOf(age: string, today: string = todayKey()): string | null {
