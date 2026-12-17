@@ -111,7 +111,6 @@ export const GLYPH = {
     info: Info,
     lab: FlaskConical,
     lastDone: History,
-    lock: Lock,
     leaveDemo: LogOut,
     lock: Lock,
     backups: DatabaseBackup,
