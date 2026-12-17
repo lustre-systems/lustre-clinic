@@ -79,6 +79,10 @@ function notesOf(draft: PatientForm, onFile: PatientForm, pick: NotesPick | null
     return onFile.notes;
 }
 
+export function notesUnresolved(clash: boolean, pick: NotesPick | null, bothFit: boolean): boolean {
+    return clash && (pick === null || (pick === 'both' && !bothFit));
+}
+
 export function bothNotesFit(draft: PatientForm, onFile: PatientForm): boolean {
     return notesOf(draft, onFile, 'both').length <= MAX_NOTES_LENGTH;
 }

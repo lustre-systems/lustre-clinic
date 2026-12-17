@@ -1161,6 +1161,8 @@ export const COPY_AR = {
     'Could not check whether this phone is already on file.':
         'تعذّر التحقق مما إذا كان هذا الهاتف مسجلًا بالفعل.',
     'That record already has notes.': 'هذا الملف به ملاحظات بالفعل.',
+    'Notes on the record': 'الملاحظات في الملف',
+    'New notes': 'الملاحظات الجديدة',
     'Keep both': 'الاحتفاظ بالاثنين',
     "Keep the record's": 'الإبقاء على ملاحظات الملف',
     'Use the new notes': 'استخدام الملاحظات الجديدة',
