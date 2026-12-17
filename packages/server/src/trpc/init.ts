@@ -5,6 +5,7 @@ import { db } from '../db/index.ts';
 import { AppError, isAppError } from '../errors/AppError.ts';
 import { logger } from '../logger.ts';
 import { deviceService, tokenFrom } from '../modules/device/device.service.ts';
+import { licenseService } from '../modules/license/license.service.ts';
 import { alert } from '../monitoring/index.ts';
 
 export function createContext({ req }: { req: Request }) {
@@ -93,9 +94,34 @@ export const router = t.router;
 
 export const publicProcedure = t.procedure.use(errorMapper);
 
-export const clinicProcedure = publicProcedure.use(async ({ ctx, next }) =>
+export const deviceProcedure = publicProcedure.use(async ({ ctx, next }) =>
     next({ ctx: { caller: await deviceService.authorize(ctx.token) } }),
 );
+
+// Role management stays outside the license, so a lost phone can still be revoked.
+export const adminProcedure = deviceProcedure.use(({ ctx, next }) => {
+    deviceService.assertAdmin(ctx.caller);
+    return next();
+});
+
+export const clinicProcedure = deviceProcedure.use(async ({ type, next }) => {
+    await licenseService.assertAllows(type);
+    return next();
+});
+
+// Backups protect the records, so linking Drive and reading backup state stay open whatever the license says.
+export const backupProcedure = deviceProcedure;
+
+export const backupSetupProcedure = deviceProcedure.use(({ ctx, next }) => {
+    deviceService.assertManagesClinic(ctx.caller);
+    return next();
+});
+
+// Writes that only silence reminder alerts across phones, so they still go through while view-only.
+export const viewOnlyProcedure = deviceProcedure.use(async ({ next }) => {
+    await licenseService.assertAllows('query');
+    return next();
+});
 
 export const paymentProcedure = clinicProcedure.use(({ ctx, next }) => {
     deviceService.assertSeesPayments(ctx.caller);
@@ -109,10 +135,5 @@ export const statsProcedure = clinicProcedure.use(({ ctx, next }) => {
 
 export const setupProcedure = clinicProcedure.use(({ ctx, next }) => {
     deviceService.assertManagesClinic(ctx.caller);
-    return next();
-});
-
-export const adminProcedure = clinicProcedure.use(({ ctx, next }) => {
-    deviceService.assertAdmin(ctx.caller);
     return next();
 });

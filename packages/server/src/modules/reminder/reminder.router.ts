@@ -1,4 +1,4 @@
-import { clinicProcedure, router } from '../../trpc/init.ts';
+import { clinicProcedure, router, viewOnlyProcedure } from '../../trpc/init.ts';
 import { dismissTodayInput, pendingRemindersInput, reminderIdInput } from './reminder.schema.ts';
 import { reminderService } from './reminder.service.ts';
 
@@ -15,11 +15,11 @@ export const reminderRouter = router({
         .input(reminderIdInput)
         .mutation(({ input }) => reminderService.markSkipped(input.id)),
 
-    dismissToday: clinicProcedure
+    dismissToday: viewOnlyProcedure
         .input(dismissTodayInput)
         .mutation(({ input }) => reminderService.dismissToday(input)),
 
-    resumeToday: clinicProcedure
+    resumeToday: viewOnlyProcedure
         .input(dismissTodayInput)
         .mutation(({ input }) => reminderService.resumeToday(input)),
 });

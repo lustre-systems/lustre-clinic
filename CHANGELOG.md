@@ -14,6 +14,7 @@ listed.
 
 - Settings has a new FAQ under Help: short answers to everyday questions, like booking a walk-in, partial payments, lab work and reminders. It opens on the questions for this phone's role (doctor or secretary), can show everyone's, and has a search that works in English and Arabic.
 
+- The clinic server can now hold a license. Once licensing is switched on for a clinic, a server without a license refuses the app until one is applied, and after it ends the clinic becomes view-only: records, search and export keep working, but booking, check-in, payments and edits are refused until it is extended. Nothing is ever deleted or hidden. Licensing stays off for every clinic until it is turned on.
 - After an update, the app opens once with a short "What's new" walkthrough of what changed for this phone's role, with a link to the matching FAQ answer. It can be opened again from Settings › Help › What's new. A new install doesn't show it.
 
 ## [1.12.0] - 2026-11-30

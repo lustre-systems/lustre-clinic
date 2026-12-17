@@ -172,6 +172,10 @@ export const deviceService = {
         if (caller.role !== 'admin') throw forbidden('manage roles');
     },
 
+    assertAppliesLicense(caller: Caller): void {
+        if (caller.role === 'secretary') throw forbidden('apply a license');
+    },
+
     assertManagesClinic(caller: Caller): void {
         if (!managesClinic(caller.role)) throw forbidden('change how the clinic is set up');
     },

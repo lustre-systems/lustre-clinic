@@ -10,6 +10,7 @@ import {
     DEFAULT_REQUIRE_AGE,
     DEFAULT_REQUIRE_GENDER,
     LAB_STATUSES,
+    LICENSE_HISTORY_KINDS,
     PAYMENT_METHODS,
     QUESTION_KINDS,
     REMINDER_STATUSES,
@@ -333,6 +334,34 @@ export const devices = pgTable('devices', {
     revokedAt: timestamptz('revoked_at'),
 });
 
+export const license = pgTable(
+    'license',
+    {
+        id: integer('id').primaryKey().default(1),
+        clinicId: text('clinic_id').notNull(),
+        code: text('code'),
+        until: date('until'),
+        issuedAt: timestamptz('issued_at'),
+        updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+    },
+    (t) => [check('license_single_row', sql`${t.id} = 1`)],
+);
+
+export const licenseHistory = pgTable(
+    'license_history',
+    {
+        id: uuid('id').primaryKey(),
+        at: timestamptz('at').notNull().defaultNow(),
+        until: date('until').notNull(),
+        kind: text('kind', { enum: LICENSE_HISTORY_KINDS }).notNull(),
+        issuedAt: timestamptz('issued_at').notNull(),
+    },
+    (t) => [
+        check('license_history_kind_valid', sql`${t.kind} IN ('activated', 'extended')`),
+        index('license_history_at_idx').on(t.at),
+    ],
+);
+
 export const schema = {
     branches,
     clinicDays,
@@ -349,4 +378,6 @@ export const schema = {
     roleGrants,
     devices,
     settings,
+    license,
+    licenseHistory,
 };

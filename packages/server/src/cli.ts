@@ -8,6 +8,7 @@ const COMMANDS = {
     restore: () => import('../scripts/restore.ts'),
     seed: () => import('../scripts/seed.ts'),
     grant: () => import('../scripts/grant.ts'),
+    license: () => import('../scripts/license.ts'),
     'import-local': () => import('../scripts/import-local.ts'),
 };
 

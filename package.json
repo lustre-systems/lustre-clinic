@@ -10,7 +10,7 @@
         "start": "bash scripts/dev.sh",
         "server": "bun packages/server/src/index.ts",
         "cli": "bun packages/server/src/cli.ts",
-        "build:server": "bun build --compile --minify --sourcemap --target=bun-linux-x64-musl-baseline packages/server/src/cli.ts --outfile dist/lustre && rm -rf dist/migrations && cp -r packages/server/src/db/migrations dist/migrations",
+        "build:server": "bun build --compile --minify --sourcemap --env='LUSTRE_VERSION*' --target=bun-linux-x64-musl-baseline packages/server/src/cli.ts --outfile dist/lustre && rm -rf dist/migrations && cp -r packages/server/src/db/migrations dist/migrations",
         "typecheck": "bun run --filter '*' typecheck",
         "lint": "biome check .",
         "lint:fix": "biome check --write .",
@@ -43,6 +43,7 @@
         "db:seed": "bun packages/server/scripts/seed.ts",
         "db:repair-refs": "bun packages/server/scripts/repair-patient-refs.ts",
         "grant": "bun scripts/grant.ts",
+        "license": "bun scripts/license.ts",
         "backup": "bun packages/server/scripts/backup.ts",
         "drive:authorize": "bun packages/server/scripts/drive-authorize.ts",
         "restore": "bun packages/server/scripts/restore.ts"
