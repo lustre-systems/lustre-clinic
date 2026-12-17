@@ -203,6 +203,8 @@ export const COPY_AR = {
     'Search patients': 'ابحث عن مريض',
     'Search, e.g. UL6': 'ابحث، مثل UL6',
     'Something went wrong. Try again.': 'حدث خطأ. حاول مرة أخرى.',
+    "Couldn't confirm the license with the clinic computer. Check Settings → License, or try again.":
+        'تعذر تأكيد الترخيص مع كمبيوتر العيادة. راجع الإعدادات ← الترخيص، أو حاول مرة أخرى.',
     "Couldn't reach the clinic computer. Nothing was saved.":
         'تعذر الوصول إلى كمبيوتر العيادة. لم يتم حفظ شيء.',
     "Couldn't reach the clinic computer.": 'تعذر الوصول إلى كمبيوتر العيادة.',

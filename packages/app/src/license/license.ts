@@ -1,4 +1,11 @@
-import { type ClientRole, ERROR_CODE, type ErrorCode, type LicenseStatus, type Role } from '@lustre/shared';
+import {
+    type ClientRole,
+    dateKey,
+    ERROR_CODE,
+    type ErrorCode,
+    type LicenseStatus,
+    type Role,
+} from '@lustre/shared';
 
 export type LicenseGate = 'none' | 'update' | 'lock' | 'waiting';
 
@@ -6,7 +13,8 @@ export type LicenseNotice =
     | { kind: 'ending'; daysLeft: number; until: string }
     | { kind: 'expired'; until: string };
 
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+// Lenient on leading zeros: the server passes MIN_APP_VERSION through as written.
+const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 
 function semver(text: string | null | undefined): [number, number, number] | null {
     const match = text?.trim().match(SEMVER);
@@ -56,7 +64,8 @@ export function writesPaused(status: LicenseStatus | null | undefined): boolean 
 
 // Share of the current term used up, from when it was last applied to `until`.
 export function termUsed(status: LicenseStatus, todayKey: string): number {
-    const from = status.history[0]?.at.slice(0, 10);
+    const at = status.history[0]?.at;
+    const from = at ? dateKey(at) : null;
     if (!from || !status.until) return 0;
     const span = dayNumber(status.until) - dayNumber(from) + 1;
     const used = dayNumber(todayKey) - dayNumber(from);

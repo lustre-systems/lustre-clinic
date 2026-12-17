@@ -437,6 +437,7 @@ export function VisitViewScreen({
                 onCancel={() => setDeletingVisit(false)}
                 destructive
                 loading={deleteVisit.pending}
+                writes="edit"
                 testID="visit-view-delete-confirm"
             />
 
@@ -456,6 +457,7 @@ export function VisitViewScreen({
                 onCancel={() => setDeletingPayment(null)}
                 destructive
                 loading={deletePayment.pending}
+                writes="edit"
                 testID="visit-view-payment-delete-confirm"
             />
 

@@ -6,6 +6,7 @@ import { GLYPH } from '../components/domain';
 import { Button, Card, CardDivider, PushView, SectionLabel, Sheet } from '../components/ui';
 import { useT } from '../i18n';
 import { Pane } from '../screens/settings/components/Pane';
+import { useBackHandler } from '../shell/useBackHandler';
 import { color, radius, space, Text, type TextTone } from '../theme';
 import { daysAfterToday, longDate, stampDate } from './format';
 import { LicenseKeyScreen } from './LicenseKeyScreen';
@@ -28,6 +29,12 @@ export function LicenseScreen({ onBack }: { onBack: () => void }) {
     const canExtend = useExtendsLicense();
     const [step, setStep] = useState<Step>('card');
     const [extendedTo, setExtendedTo] = useState<string | null>(null);
+
+    useBackHandler(() => {
+        if (step === 'card') return false;
+        setStep('card');
+        return true;
+    });
 
     function applied(next: LicenseStatus) {
         setStep('card');

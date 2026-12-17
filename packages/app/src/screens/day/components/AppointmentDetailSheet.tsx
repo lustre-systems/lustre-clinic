@@ -3,7 +3,15 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MoneyValue, StatusPill } from '../../../components/domain';
-import { Button, Callout, Sheet, Switch, Tag } from '../../../components/ui';
+import {
+    Button,
+    Callout,
+    noteBlockedWrite,
+    Sheet,
+    Switch,
+    Tag,
+    writesPausedNow,
+} from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { color, radius, size, space, Text } from '../../../theme';
 import { bookingActions } from '../actions';
@@ -166,6 +174,10 @@ export function AppointmentDetailSheet({
                 markingReady={labReady.pending}
                 disabled={writing}
                 onSwitch={(needsLab) => {
+                    if (writesPausedNow()) {
+                        noteBlockedWrite('edit');
+                        return;
+                    }
                     labReady.reset();
                     setNeedsLab.mutate({ id: appointment.id, needsLab }, { onSuccess: labWritten });
                 }}

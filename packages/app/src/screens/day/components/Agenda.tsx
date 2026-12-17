@@ -8,7 +8,9 @@ import {
     Chevron,
     easing,
     duration as motionDuration,
+    noteBlockedWrite,
     useReducedMotion,
+    writesPausedNow,
 } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { border, color, radius, size, space, Text } from '../../../theme';
@@ -69,7 +71,9 @@ export function AgendaRow({
                 const commit = Math.abs(gesture.dx) >= SWIPE_THRESHOLD;
                 setArmed(false);
                 Animated.spring(slide, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
-                if (commit) onNoShow?.();
+                if (!commit) return;
+                if (writesPausedNow()) noteBlockedWrite('edit');
+                else onNoShow?.();
             },
             onPanResponderTerminate: () => {
                 setArmed(false);

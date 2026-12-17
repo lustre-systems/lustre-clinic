@@ -277,6 +277,7 @@ export function PatientRecordScreen({
                 onCancel={() => setDeleting(false)}
                 destructive
                 loading={remove.pending}
+                writes="edit"
                 testID="record-delete-confirm"
             />
 

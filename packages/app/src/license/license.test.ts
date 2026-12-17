@@ -57,6 +57,15 @@ describe('licenseGate', () => {
         expect(licenseGate({ ...base, status: status({ state: 'missing', enforced: false }) })).toBe('none');
     });
 
+    it('asks for the update even while licensing is off', () => {
+        expect(licenseGate({ ...base, app: '1.13.0', status: status({ enforced: false }) })).toBe('update');
+    });
+
+    it('reads a minimum version written with leading zeros', () => {
+        expect(licenseGate({ ...base, app: '1.0.0', minApp: '02.0.0', status: status() })).toBe('update');
+        expect(licenseGate({ ...base, app: '2.0.0', minApp: '02.0.0', status: status() })).toBe('none');
+    });
+
     it('puts the update screen before the lock', () => {
         expect(licenseGate({ ...base, app: '1.13.0', status: status({ state: 'missing' }) })).toBe('update');
     });

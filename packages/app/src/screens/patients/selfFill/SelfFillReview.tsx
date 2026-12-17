@@ -157,6 +157,7 @@ export function SelfFillReview(props: SelfFillReviewProps) {
                     loading={saving}
                     disabled={!props.canSave}
                     style={styles.grow}
+                    writes="edit"
                     testID="self-fill-save"
                 />
             </View>

@@ -99,7 +99,8 @@ type SettingsScreenProps = {
 
 function SettingsScreenView({ goHome = 0, openLicense = 0 }: SettingsScreenProps) {
     const [seenHome, setSeenHome] = useState(goHome);
-    const [seenLicense, setSeenLicense] = useState(openLicense);
+    // Starts at 0 so an Extend tap that mounted this screen still opens the license.
+    const [seenLicense, setSeenLicense] = useState(0);
 
     const routes = useRouteStack<Route>();
     const back = routes.pop;

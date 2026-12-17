@@ -1,5 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { StyleSheet, View } from 'react-native';
+// biome-ignore lint/style/noRestrictedImports: re-reads the camera permission when the user comes back from Android settings
+import { useEffect } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import { useT } from '../../i18n';
 import { color, radius, space } from '../../theme';
 import { Button, Callout } from '../ui';
@@ -12,7 +14,14 @@ export type QrScannerProps = {
 
 export function QrScanner({ active, onScanned, testID = 'scan-camera' }: QrScannerProps) {
     const t = useT();
-    const [permission, requestPermission] = useCameraPermissions();
+    const [permission, requestPermission, getPermission] = useCameraPermissions();
+
+    useEffect(() => {
+        const sub = AppState.addEventListener('change', (state) => {
+            if (state === 'active') void getPermission();
+        });
+        return () => sub.remove();
+    }, [getPermission]);
 
     if (!permission) return null;
 
