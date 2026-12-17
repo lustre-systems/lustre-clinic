@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { LAB_EXPENSE_CATEGORY_ID } from '@lustre/shared';
+import { categoryLabel, countsExpenses, monthName, monthTotal, shiftMonth } from './expenses';
 import {
+    branchLines,
     branchOrder,
     chartPoints,
     comparisonRange,
@@ -106,8 +109,8 @@ describe('the same stretch the period before', () => {
 });
 
 describe('years before the clinic’s first', () => {
-    const empty = { revenue: 0, cost: 0, profit: 0, newPatients: 0, branches: [] };
-    const busy = { revenue: 10, cost: 0, profit: 10, newPatients: 1, branches: [{}] };
+    const empty = { revenue: 0, cost: 0, profit: 0, newPatients: 0, expenses: 0, branches: [] };
+    const busy = { revenue: 10, cost: 0, profit: 10, newPatients: 1, expenses: 0, branches: [{}] };
 
     it('are dropped from the front only', () => {
         expect(emptyLead([empty, empty, busy, empty, busy])).toBe(2);
@@ -115,6 +118,11 @@ describe('years before the clinic’s first', () => {
 
     it('never drop the current year', () => {
         expect(emptyLead([empty, empty, empty])).toBe(2);
+    });
+
+    it('keep a year that only has expenses in it', () => {
+        const billed = { ...empty, cost: 5, profit: -5, expenses: 5 };
+        expect(emptyLead([empty, billed, busy])).toBe(1);
     });
 });
 
@@ -224,5 +232,62 @@ describe('what the branch bars say', () => {
         expect(versusAverage(days, 3)).toEqual({ percent: 20, up: true });
         expect(versusAverage(days, 0)).toEqual({ percent: 63, up: false });
         expect(versusAverage([{ profit: 100 }], 0)).toBeNull();
+    });
+});
+
+describe('monthly expenses on the Stats screen', () => {
+    it('count only where whole months add up: month, year and all time', () => {
+        expect(['today', 'week', 'month', 'year', 'all'].filter((p) => countsExpenses(p as never))).toEqual([
+            'month',
+            'year',
+            'all',
+        ]);
+    });
+
+    it('step a month at a time across the year', () => {
+        expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+        expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+        expect(monthName('2026-12', 'en')).toBe('December 2026');
+    });
+
+    it('add up only the active ones', () => {
+        expect(
+            monthTotal([
+                { amount: 100, active: true },
+                { amount: 50, active: false },
+                { amount: 25, active: true },
+            ]),
+        ).toBe(125);
+    });
+
+    it('translate the default Lab category until the clinic renames it', () => {
+        expect(categoryLabel({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab' }, 'ar')).toBe('المعمل');
+        expect(categoryLabel({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Dental lab' }, 'ar')).toBe('Dental lab');
+        expect(categoryLabel({ id: 'other', name: 'Lab' }, 'ar')).toBe('Lab');
+    });
+});
+
+describe('each branch’s own figures', () => {
+    const row = (branchId: string, profit: number, workingDays: number) => ({
+        branchId,
+        name: branchId,
+        revenue: profit + 100,
+        cost: 100,
+        profit,
+        workingDays,
+    });
+
+    it('follow the legend order and lead with the charted metric', () => {
+        const point = { branches: [row('a', 300, 3), row('b', 900, 2)] };
+        const lines = branchLines(point, [{ branchId: 'b' }, { branchId: 'a' }], 'revenue');
+        expect(lines.map((line) => [line.branchId, line.lead, line.perDay])).toEqual([
+            ['b', 'revenue', 450],
+            ['a', 'revenue', 100],
+        ]);
+    });
+
+    it('lead with profit when new patients are charted, and skip a per-day figure with no working days', () => {
+        const [line] = branchLines({ branches: [row('a', -500, 0)] }, [{ branchId: 'a' }], 'newPatients');
+        expect(line).toMatchObject({ lead: 'profit', perDay: null, profit: -500 });
     });
 });

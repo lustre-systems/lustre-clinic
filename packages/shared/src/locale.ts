@@ -1712,6 +1712,49 @@ export const COPY_AR = {
     'License extended': 'تم تمديد الترخيص',
     'Active until {date}. Every phone in the clinic picks it up by itself.':
         'ساري حتى {date}. تحصل عليه كل هواتف العيادة تلقائيًا.',
+    'A category already has that name.': 'هناك فئة بهذا الاسم بالفعل.',
+    'Add category': 'إضافة فئة',
+    'Add expense': 'إضافة مصروف',
+    'Add the lab bill and any other monthly cost, so Stats can take it off the profit.':
+        'أضف فاتورة المعمل وأي تكلفة شهرية أخرى، لتخصمها الإحصائيات من الربح.',
+    '{amount} a day': '{amount} في اليوم',
+    CATEGORY: 'الفئة',
+    'Clinic-wide': 'العيادة كلها',
+    'Clinic-wide costs stay on their own line and are not split between branches.':
+        'تكاليف العيادة كلها تبقى في سطر مستقل ولا تُقسَّم على الفروع.',
+    'Cost · {period}': 'التكلفة · {period}',
+    'Count each lab fee once: here as the monthly bill, or in the procedure’s cost. Not both, or Stats takes it off the profit twice.':
+        'احسب رسوم المعمل مرة واحدة: هنا ضمن الفاتورة الشهرية، أو في تكلفة الإجراء. ليس الاثنين معًا، وإلا خصمتها الإحصائيات من الربح مرتين.',
+    'Deactivate expense': 'إيقاف المصروف',
+    'Deactivate this expense?': 'إيقاف هذا المصروف؟',
+    'Edit expense': 'تعديل المصروف',
+    'Enter the amount.': 'أدخل المبلغ.',
+    Expenses: 'المصروفات',
+    'Expenses are never deleted. A deactivated one stops counting in Stats.':
+        'المصروفات لا تُحذف أبدًا. المصروف الموقوف لا يُحسب في الإحصائيات.',
+    'Expenses count in Stats for This month, This year and All time.':
+        'تُحسب المصروفات في الإحصائيات في هذا الشهر وهذه السنة وكل الوقت.',
+    'Expenses not tagged to a branch. Not split.': 'مصروفات غير مرتبطة بفرع، ولا تُقسَّم.',
+    'Expense added': 'تمت إضافة المصروف',
+    'Expense saved': 'تم حفظ المصروف',
+    'It counts in Stats again.': 'سيُحسب في الإحصائيات مرة أخرى.',
+    'It stops counting in Stats. You can reactivate it from this month’s expenses.':
+        'لن يُحسب في الإحصائيات. يمكنك إعادة تفعيله من مصروفات هذا الشهر.',
+    Lab: 'المعمل',
+    MONTH: 'الشهر',
+    'Monthly expenses, like the lab bill, are counted in This month, This year and All time.':
+        'المصروفات الشهرية، مثل فاتورة المعمل، تُحسب في هذا الشهر وهذه السنة وكل الوقت.',
+    'No expenses this month': 'لا مصروفات هذا الشهر',
+    OFF: 'موقوف',
+    'Procedure costs': 'تكاليف الإجراءات',
+    'Reactivate expense': 'إعادة تفعيل المصروف',
+    'Reactivate this expense?': 'إعادة تفعيل هذا المصروف؟',
+    Rent: 'الإيجار',
+    'Save expense': 'حفظ المصروف',
+    'That category is switched off. Pick another.': 'هذه الفئة موقوفة. اختر غيرها.',
+    'Which lab, what it covered': 'أي معمل، وماذا شمل',
+    '{count} working day': 'يوم عمل واحد',
+    '{count} working days': '{count} أيام عمل',
 } as const;
 
 export type CopyKey = keyof typeof COPY_AR;
@@ -1734,6 +1777,13 @@ function fill(copy: string, vars: CopyVars, isolate: boolean): string {
 type ArabicForms = { one: string; two: string; few: string; many: string; other: string };
 
 const PLURAL_AR: Partial<Record<CopyKey, ArabicForms>> = {
+    '{count} working days': {
+        one: 'يوم عمل واحد',
+        two: 'يوما عمل',
+        few: '{count} أيام عمل',
+        many: '{count} يوم عمل',
+        other: '{count} يوم عمل',
+    },
     '{count} days': {
         one: 'يوم واحد',
         two: 'يومان',

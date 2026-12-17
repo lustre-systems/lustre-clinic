@@ -57,7 +57,7 @@ const MONTHS_SHORT = [
     'Dec',
 ] as const;
 
-const MONTHS_LONG = [
+export const MONTHS_LONG = [
     'January',
     'February',
     'March',
@@ -179,7 +179,7 @@ export function comparisonRange(
     return null;
 }
 
-type Point = Figures & { branches: readonly unknown[] };
+type Point = Figures & { expenses: number; branches: readonly unknown[] };
 
 export function emptyLead(points: readonly Point[]): number {
     let lead = 0;
@@ -187,6 +187,7 @@ export function emptyLead(points: readonly Point[]): number {
         lead < points.length - 1 &&
         points[lead]?.revenue === 0 &&
         points[lead]?.newPatients === 0 &&
+        points[lead]?.expenses === 0 &&
         points[lead]?.branches.length === 0
     ) {
         lead++;
@@ -292,4 +293,31 @@ type Takings = {
 export function shownTakings<T extends Takings>(takings: T): T {
     const byMethod = takings.byMethod.filter((row) => SHOWN_METHODS.includes(row.method));
     return { ...takings, byMethod, total: byMethod.reduce((sum, row) => sum + row.amount, 0) };
+}
+
+export type BranchRowFigures = {
+    branchId: string;
+    name: string;
+    revenue: number;
+    cost: number;
+    profit: number;
+    workingDays: number;
+};
+
+export type BranchLine = BranchRowFigures & { lead: Exclude<Metric, 'newPatients'>; perDay: number | null };
+
+export function branchLines(
+    point: { branches: readonly BranchRowFigures[] },
+    order: readonly { branchId: string }[],
+    metric: Metric,
+): BranchLine[] {
+    const lead = metric === 'newPatients' ? 'profit' : metric;
+    const rank = new Map(order.map((row, index) => [row.branchId, index]));
+    return [...point.branches]
+        .sort((a, b) => (rank.get(a.branchId) ?? order.length) - (rank.get(b.branchId) ?? order.length))
+        .map((row) => ({
+            ...row,
+            lead,
+            perDay: row.workingDays > 0 ? Math.round(row.profit / row.workingDays) : null,
+        }));
 }

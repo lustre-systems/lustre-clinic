@@ -2,8 +2,19 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useLocale, useT } from '../../../i18n';
 import { color, radius, space, Text } from '../../../theme';
 import type { StatsFigures } from '../data';
+import { MoneyValue } from '../MoneyValue';
 import { formatEgp } from '../money';
-import { branchOrder, hasSplit, leadingShare, perDayLead, versusAverage } from '../stats';
+import {
+    type BranchLine,
+    branchLines,
+    branchOrder,
+    hasSplit,
+    leadingShare,
+    METRIC_LABEL,
+    type Metric,
+    perDayLead,
+    versusAverage,
+} from '../stats';
 
 const BAR_HEIGHT = 110;
 const MIN_SEGMENT = 4;
@@ -40,6 +51,7 @@ export type BranchBarsProps = {
     unit: PointUnit;
     back: string | null;
     selected: number;
+    metric: Metric;
     onSelect: (index: number) => void;
 };
 
@@ -52,6 +64,7 @@ export function BranchBars({
     unit,
     back,
     selected,
+    metric,
     onSelect,
 }: BranchBarsProps) {
     const t = useT();
@@ -70,6 +83,8 @@ export function BranchBars({
     const locale = useLocale();
     const shareOf = selected >= 0 ? (names[selected] ?? '') : periodName;
     const insight = focus ? insightOf(focus) : null;
+    const lines = focus ? branchLines(focus, branches, metric) : [];
+    const rank = new Map(branches.map((branch, index) => [branch.branchId, index]));
 
     function insightOf(point: StatsFigures): string | null {
         const lead = perDayLead(point);
@@ -181,6 +196,46 @@ export function BranchBars({
                 })}
             </View>
 
+            {focus ? (
+                <View style={styles.rows} testID="stats-branch-rows">
+                    <Text variant="footnote" tone="muted">
+                        {shareOf}
+                    </Text>
+                    {lines.map((line) => (
+                        <BranchFigures
+                            key={line.branchId}
+                            line={line}
+                            shade={shade(rank.get(line.branchId) ?? branches.length) ?? color.line}
+                        />
+                    ))}
+                    {focus.clinicWideExpenses > 0 ? (
+                        <View style={styles.row} testID="stats-branch-clinic-wide">
+                            <View style={styles.rowHead}>
+                                <View style={[styles.dot, styles.hollow]} />
+                                <Text
+                                    variant="subhead"
+                                    weight="semibold"
+                                    style={styles.rowName}
+                                    numberOfLines={1}
+                                >
+                                    {t('Clinic-wide')}
+                                </Text>
+                                <MoneyValue
+                                    amount={-focus.clinicWideExpenses}
+                                    variant="subhead"
+                                    currencyVariant="caption"
+                                    weight="semibold"
+                                    tone="dueText"
+                                />
+                            </View>
+                            <Text variant="footnote" tone="muted" style={styles.rowDetail}>
+                                {t('Expenses not tagged to a branch. Not split.')}
+                            </Text>
+                        </View>
+                    ) : null}
+                </View>
+            ) : null}
+
             <View style={styles.note}>
                 {insight ? (
                     <Text variant="subhead" tone="ink2">
@@ -197,6 +252,45 @@ export function BranchBars({
                     </Text>
                 ) : null}
             </View>
+        </View>
+    );
+}
+
+function BranchFigures({ line, shade }: { line: BranchLine; shade: string }) {
+    const t = useT();
+    const locale = useLocale();
+    const money = (amount: number) => formatEgp(amount, { locale, compact: true });
+    const parts = (['profit', 'revenue', 'cost'] as const)
+        .filter((metric) => metric !== line.lead)
+        .map((metric) => `${t(METRIC_LABEL[metric])} ${money(line[metric])}`);
+    parts.push(
+        t(line.workingDays === 1 ? '{count} working day' : '{count} working days', {
+            count: line.workingDays,
+        }),
+    );
+    if (line.perDay !== null) parts.push(t('{amount} a day', { amount: money(line.perDay) }));
+
+    return (
+        <View style={styles.row} testID={`stats-branch-row-${line.branchId}`}>
+            <View style={styles.rowHead}>
+                <View style={[styles.dot, { backgroundColor: shade }]} />
+                <Text variant="subhead" weight="semibold" style={styles.rowName} numberOfLines={1}>
+                    {line.name}
+                </Text>
+                <Text variant="caption" tone="muted">
+                    {t(METRIC_LABEL[line.lead])}
+                </Text>
+                <MoneyValue
+                    amount={line[line.lead]}
+                    variant="subhead"
+                    currencyVariant="caption"
+                    weight="bold"
+                    tone={line.lead === 'profit' && line.profit < 0 ? 'dueText' : 'ink'}
+                />
+            </View>
+            <Text variant="footnote" tone="muted" style={styles.rowDetail}>
+                {parts.join(' · ')}
+            </Text>
         </View>
     );
 }
@@ -224,6 +318,12 @@ const styles = StyleSheet.create({
     stack: { alignSelf: 'stretch', alignItems: 'center', gap: 2, paddingHorizontal: 3 },
     segment: { width: '100%', maxWidth: BAR_MAX_WIDTH, borderRadius: 6 },
     label: { alignSelf: 'stretch', textAlign: 'center' },
+    rows: { gap: space[2.5] },
+    row: { gap: space[0.5] },
+    rowHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+    rowName: { flex: 1, minWidth: 0 },
+    rowDetail: { paddingStart: space[4] },
+    hollow: { borderWidth: 1.5, borderColor: color.muted, backgroundColor: color.transparent },
     note: {
         gap: space[1],
         paddingVertical: space[3],

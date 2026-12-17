@@ -21,6 +21,10 @@ listed.
 
 - In the 30 days before the license ends, the Day screen shows how many days are left, with Extend on the doctor's and admin's phones. Once it has ended the app is view-only: booking, check-in, payment and edit buttons are greyed and say why when tapped, while opening records, search and export keep working. Settings → License shows the end date, the clinic ID to quote when asking for a code, and the history, and takes a new code by scan or key.
 
+- Stats has a Cost card that splits procedure costs from monthly expenses, with "Add expense" to enter the lab bill (or rent, salaries, any category the clinic adds) for a month: category, month, amount, an optional branch and a note. Two bills in the same category and month are fine. Expenses are never deleted, only deactivated. They come off the profit in This month, This year and All time; Today and This week leave them out and say so, because a monthly bill can't be split into days. An expense tagged to a branch counts for that branch; one without a branch stays a separate "Clinic-wide" line and is not split. The form warns to put a lab fee either in the monthly bill or in the procedure's cost, not both.
+
+- Stats' Branches card now lists each branch's own figures for the selected point under the bars: profit, revenue, cost, working days and profit per working day, leading with whichever figure is on the chart.
+
 ## [1.12.0] - 2026-11-30
 
 - Every patient now belongs to a branch. Existing patients were given the branch of their latest visit, or of their latest booking if they never came in; patients with no appointments at all show "No branch". A new patient starts on the branch the clinic is working at today, and the branch can be changed on Edit patient. The branch shows under the patient's name on their record. A clinic with only one branch never sees any of this: new patients go on that branch by themselves.
