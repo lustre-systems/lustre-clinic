@@ -1,4 +1,4 @@
-// biome-ignore lint/style/noRestrictedImports: schedules the tab warm-up through `InteractionManager` and cancels it on cleanup — work deliberately deferred past the first paint
+// biome-ignore lint/style/noRestrictedImports: schedules the tab warm-up through `InteractionManager` and cancels it on cleanup — work deliberately deferred past the first paint; also writes the What's new seen marker to storage once the walkthrough is shown
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InteractionManager, StyleSheet, View } from 'react-native';
 import { useConnection, useCredential, useDeviceBackend } from '../api';
@@ -14,7 +14,7 @@ import {
 import { noteScreen, renderErrorReporter, useCrashReportRole } from '../reporting';
 import { DayScreen, DoctorDayScreen, type OpenBookingRequest, useSavedScheduleWriter } from '../screens/day';
 import { type OpenRecordRequest, PatientsCluster, useInvalidatePatients } from '../screens/patients';
-import { SettingsScreen } from '../screens/settings';
+import { phoneFilter, SettingsScreen, slidesFor, WhatsNew } from '../screens/settings';
 import { StatsScreen } from '../screens/stats';
 import { color } from '../theme';
 import { ApkUpdateBanner } from './ApkUpdateBanner';
@@ -40,6 +40,7 @@ import { BackStackContext } from './useBackHandler';
 import { useClinicClock } from './useClinicClock';
 import { useDailyDriveBackup } from './useDailyDriveBackup';
 import { useRole } from './useRole';
+import { dismissLaunchWhatsNew, markLaunchWhatsNewSeen, useLaunchWhatsNew } from './whatsNewStore';
 
 export function AppShell() {
     useClinicClock();
@@ -73,6 +74,15 @@ export function AppShell() {
     const away = disconnected || refused;
 
     useSavedScheduleWriter(roleReady && refusal === 'none');
+
+    const launch = useLaunchWhatsNew();
+    const launchSlides = slidesFor(launch.versions, phoneFilter(role, local || granted === 'admin'));
+    const launchShown = !away && launch.open && launchSlides.length > 0;
+    const launchSettled = launch.hydrated && roleReady && (launchShown || launchSlides.length === 0);
+
+    useEffect(() => {
+        if (launchSettled) markLaunchWhatsNewSeen();
+    }, [launchSettled]);
 
     useEffect(() => {
         const warm = InteractionManager.runAfterInteractions(() => setVisited([...ALL_TABS]));
@@ -239,6 +249,8 @@ export function AppShell() {
                     onChange={open}
                 />
             )}
+
+            <WhatsNew slides={launchSlides} visible={launchShown} onDone={dismissLaunchWhatsNew} />
         </View>
     );
 }

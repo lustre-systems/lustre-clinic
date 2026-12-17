@@ -12,21 +12,41 @@ import {
 } from '../../components/ui';
 import { useT } from '../../i18n';
 import { useRole } from '../../shell/useRole';
-import { space, Text } from '../../theme';
+import { color, shadow, space, Text } from '../../theme';
 import { Pane } from './components/Pane';
-import { FAQ, FAQ_TOPICS, type FaqEntry, type FaqFilter, searchFaq, visibleTo } from './data/faq';
+import { Pill } from './components/Pill';
+import {
+    FAQ,
+    FAQ_TOPICS,
+    type FaqEntry,
+    type FaqFilter,
+    phoneFilter,
+    searchFaq,
+    visibleTo,
+} from './data/faq';
 
 export type FaqScreenProps = {
     onBack: () => void;
+    focus?: string | null;
+    backLabel?: string;
 };
 
-export function FaqScreen({ onBack }: FaqScreenProps) {
+export function FaqScreen({ onBack, focus = null, backLabel }: FaqScreenProps) {
     const t = useT();
     const { role, granted } = useRole();
     const solo = useDeviceBackend().backend === 'local';
+    const focused = FAQ.find((entry) => entry.id === focus) ?? null;
     const [query, setQuery] = useState('');
-    const [filter, setFilter] = useState<FaqFilter>(solo || granted === 'admin' ? 'all' : role);
-    const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+    const [filter, setFilter] = useState<FaqFilter>(() => {
+        const start = phoneFilter(role, solo || granted === 'admin');
+        return focused && !visibleTo(start, focused) ? 'all' : start;
+    });
+    const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(focused ? [focused.id] : []));
+    const topics = focused
+        ? [...FAQ_TOPICS].sort(
+              (a, b) => Number(b.topic === focused.topic) - Number(a.topic === focused.topic),
+          )
+        : FAQ_TOPICS;
 
     const searching = query.trim().length > 0;
     const results = searching ? searchFaq(FAQ, query, t) : [];
@@ -45,6 +65,7 @@ export function FaqScreen({ onBack }: FaqScreenProps) {
             title="FAQ"
             subtitle="Answers for the doctor and the desk"
             onBack={onBack}
+            backLabel={backLabel}
             testID="settings-faq-pane"
         >
             <SearchField
@@ -79,14 +100,28 @@ export function FaqScreen({ onBack }: FaqScreenProps) {
                         testID="faq-filter"
                     />
 
-                    {FAQ_TOPICS.map(({ topic, title }) => {
+                    {topics.map(({ topic, title }) => {
                         const entries = FAQ.filter(
                             (entry) => entry.topic === topic && visibleTo(filter, entry),
                         );
+                        const highlighted = entries.find((entry) => entry === focused);
+                        const rest = entries.filter((entry) => entry !== highlighted);
                         return entries.length > 0 ? (
                             <View key={topic} style={styles.group}>
                                 <SectionLabel inset={false}>{title}</SectionLabel>
-                                <FaqCard entries={entries} isOpen={(id) => open.has(id)} onToggle={toggle} />
+                                {highlighted ? (
+                                    <Card style={styles.highlight}>
+                                        <FaqRow
+                                            entry={highlighted}
+                                            open={open.has(highlighted.id)}
+                                            onToggle={() => toggle(highlighted.id)}
+                                            isNew
+                                        />
+                                    </Card>
+                                ) : null}
+                                {rest.length > 0 ? (
+                                    <FaqCard entries={rest} isOpen={(id) => open.has(id)} onToggle={toggle} />
+                                ) : null}
                             </View>
                         ) : null;
                     })}
@@ -121,7 +156,17 @@ function FaqCard({
     );
 }
 
-function FaqRow({ entry, open, onToggle }: { entry: FaqEntry; open: boolean; onToggle?: () => void }) {
+function FaqRow({
+    entry,
+    open,
+    onToggle,
+    isNew = false,
+}: {
+    entry: FaqEntry;
+    open: boolean;
+    onToggle?: () => void;
+    isNew?: boolean;
+}) {
     const t = useT();
     return (
         <Pressable
@@ -136,6 +181,7 @@ function FaqRow({ entry, open, onToggle }: { entry: FaqEntry; open: boolean; onT
                 <Text variant="body" weight="semibold" style={styles.question}>
                     {t(entry.question)}
                 </Text>
+                {isNew ? <Pill tone="accent">NEW</Pill> : null}
                 {onToggle ? <Chevron direction={open ? 'up' : 'down'} tone="muted" /> : null}
             </View>
             {open ? (
@@ -153,4 +199,5 @@ const styles = StyleSheet.create({
     pressed: { opacity: 0.6 },
     head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
     question: { flex: 1 },
+    highlight: { borderWidth: 2, borderColor: color.accent, boxShadow: shadow.card },
 });

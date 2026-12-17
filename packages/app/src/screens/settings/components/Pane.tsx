@@ -9,6 +9,7 @@ export type PaneProps = {
     title: string;
     subtitle?: string;
     onBack: () => void;
+    backLabel?: string;
     trailing?: ReactNode;
     children: ReactNode;
     footer?: ReactNode;
@@ -20,6 +21,7 @@ export function Pane({
     title,
     subtitle,
     onBack,
+    backLabel,
     trailing,
     children,
     footer,
@@ -33,12 +35,21 @@ export function Pane({
             <View style={styles.header}>
                 <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('Back')}
+                    accessibilityLabel={t(backLabel ?? 'Back')}
                     onPress={onBack}
                     hitSlop={12}
-                    style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+                    style={({ pressed }) => [
+                        styles.back,
+                        backLabel && styles.labelled,
+                        pressed && styles.pressed,
+                    ]}
                 >
                     <BackIcon size={15} />
+                    {backLabel ? (
+                        <Text variant="callout" weight="medium" tone="accentText">
+                            {t(backLabel)}
+                        </Text>
+                    ) : null}
                 </Pressable>
 
                 <View style={styles.titles}>
@@ -94,6 +105,13 @@ const styles = StyleSheet.create({
         borderWidth: border.hair,
         borderColor: color.outline,
         backgroundColor: color.surface,
+    },
+    labelled: {
+        width: 'auto',
+        flexDirection: 'row',
+        gap: space[1],
+        paddingStart: space[2],
+        paddingEnd: space[3],
     },
     pressed: { opacity: 0.6 },
     titles: { flex: 1, minWidth: 0 },

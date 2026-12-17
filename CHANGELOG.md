@@ -8,9 +8,13 @@ listed.
 
 ## [Unreleased]
 
+- New patient has a "Let the patient fill this in" button. The desk hands the phone over, and the patient answers one question per screen, in Arabic or English: name, phone, age, gender and the clinic's questions, skipping any they like. While the patient has the phone, the tab bar is hidden and the back button does nothing. To get the phone back, the desk presses and holds the button at the bottom of the thank-you screen, or the small lock at the top while a question is still open. Then the desk checks every answer, sees which ones were skipped, and is warned if the phone number is already on file (update that record, or save as new). Nothing is saved until Save. A patient's record whose clinic questions have gaps offers the same button, and asks only the missing questions.
+
 - The "Scan your role code" screen now has a "Change server address" button, and the back button goes there too, so a phone that joined the wrong server is no longer stuck. A phone whose role was withdrawn stays refused if it reconnects to the same clinic.
 
 - Settings has a new FAQ under Help: short answers to everyday questions, like booking a walk-in, partial payments, lab work and reminders. It opens on the questions for this phone's role (doctor or secretary), can show everyone's, and has a search that works in English and Arabic.
+
+- After an update, the app opens once with a short "What's new" walkthrough of what changed for this phone's role, with a link to the matching FAQ answer. It can be opened again from Settings › Help › What's new. A new install doesn't show it.
 
 ## [1.12.0] - 2026-11-30
 
