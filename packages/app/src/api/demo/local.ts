@@ -1,5 +1,6 @@
 import {
     assembleLocalClinicFile,
+    LAB_EXPENSE_CATEGORY_ID,
     LOCAL_CLINIC_FORMAT,
     LOCAL_CLINIC_META_SQL,
     LOCAL_CLINIC_ROWS_SQL,
@@ -250,8 +251,10 @@ export function storeSnapshot(exportedAt: Date): Uint8Array {
 export function storeHasRecords(): boolean {
     return (
         store().getFirstSync<{ found: number }>(
-            "SELECT count(*) AS found FROM clinic_rows WHERE tbl IN ('patients', 'appointments', 'expenses')",
-            [],
+            `SELECT count(*) AS found FROM clinic_rows
+             WHERE tbl IN ('patients', 'appointments', 'expenses')
+                OR (tbl = 'expenseCategories' AND id != ?)`,
+            [LAB_EXPENSE_CATEGORY_ID],
         )?.found !== 0
     );
 }

@@ -230,8 +230,9 @@ export function ExpenseEditor({
     const branches = useQuery(trpc.branch.list.queryOptions({ includeInactive: true }));
 
     const categories = useQuery(trpc.expense.categories.queryOptions());
-    const [picked, setCategoryId] = useState<string | null>(expense?.categoryId ?? null);
-    const categoryId = picked ?? defaultCategory(categories.data ?? []);
+    const [categoryId, setCategoryId] = useState<string | null>(expense?.categoryId ?? null);
+    const fallback = categories.data ? defaultCategory(categories.data) : null;
+    if (categoryId === null && fallback !== null) setCategoryId(fallback);
     const [month, setMonth] = useState(expense?.month ?? initialMonth);
     const shownAmount = expense ? String(Math.round(expense.amount / PIASTRES_PER_POUND)) : '';
     const [amount, setAmount] = useState(shownAmount);
@@ -313,10 +314,22 @@ export function ExpenseEditor({
                     primaryLabel={saving ? 'Saving' : expense ? 'Save expense' : 'Add expense'}
                     onPrimary={onSave}
                     primaryLoading={saving}
-                    primaryDisabled={busy}
+                    primaryDisabled={busy || categories.isLoading}
                 />
             }
         >
+            {categories.error ? (
+                <ErrorState
+                    message={errorText(categories.error)}
+                    onRetry={categories.refetch}
+                    retrying={categories.isFetching}
+                />
+            ) : categories.data && categoryId === null ? (
+                <Callout tone="warning">
+                    Every category is switched off. Add one below to save this expense.
+                </Callout>
+            ) : null}
+
             {failure ? (
                 <Callout tone="warning" title="Not saved">
                     {errorText(failure, ERRORS)}

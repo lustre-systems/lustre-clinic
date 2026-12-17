@@ -198,9 +198,8 @@ const { freshLocalDb, hasRecords, LocalStoreError, parseLocal, serializeLocal } 
     './localFormat'
 );
 const { seedDemoDb } = await import('./seed');
-const { LOCAL_CLINIC_TABLES_SQL, LOCAL_CLINIC_VERSION, localClinicFileSchema } = await import(
-    '@lustre/shared'
-);
+const { LAB_EXPENSE_CATEGORY_ID, LOCAL_CLINIC_TABLES_SQL, LOCAL_CLINIC_VERSION, localClinicFileSchema } =
+    await import('@lustre/shared');
 const { credentialToken } = await import('../credential');
 const { clinicGeneration } = await import('../dataReset');
 const { noteDriveLink, noteLastDriveBackupAt } = await import('./exported');
@@ -285,6 +284,11 @@ describe('the clinic file', () => {
     it('counts a clinic with only expenses as one that has records', () => {
         const db = freshLocalDb();
         expect(hasRecords(db)).toBe(false);
+        db.expenseCategories.push({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab', active: true });
+        expect(hasRecords(db)).toBe(false);
+        db.expenseCategories.push({ id: 'rent', name: 'Rent', active: true });
+        expect(hasRecords(db)).toBe(true);
+        db.expenseCategories.length = 0;
         db.expenses.push({
             id: 'e',
             categoryId: 'c',

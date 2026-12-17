@@ -1,6 +1,7 @@
 import {
     DEFAULT_CLINIC_NAME,
     isAcceptableGzip,
+    LAB_EXPENSE_CATEGORY_ID,
     LOCAL_CLINIC_FORMAT,
     LOCAL_CLINIC_READABLE_VERSIONS,
     LOCAL_CLINIC_VERSION,
@@ -87,7 +88,12 @@ export function readLocalFile(file: unknown, checkRows: boolean): { db: DemoDb; 
 }
 
 export function hasRecords(db: DemoDb): boolean {
-    return db.patients.length > 0 || db.appointments.length > 0 || db.expenses.length > 0;
+    return (
+        db.patients.length > 0 ||
+        db.appointments.length > 0 ||
+        db.expenses.length > 0 ||
+        db.expenseCategories.some((row) => row.id !== LAB_EXPENSE_CATEGORY_ID)
+    );
 }
 
 export function reviveLocal(db: DemoDb): DemoDb {

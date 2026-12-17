@@ -1730,6 +1730,8 @@ export const COPY_AR = {
     'Deactivate this expense?': 'إيقاف هذا المصروف؟',
     'Edit expense': 'تعديل المصروف',
     'Enter the amount.': 'أدخل المبلغ.',
+    'Every category is switched off. Add one below to save this expense.':
+        'كل الفئات موقوفة. أضف فئة بالأسفل لحفظ هذا المصروف.',
     Expenses: 'المصروفات',
     'Expenses are never deleted. A deactivated one stops counting in Stats.':
         'المصروفات لا تُحذف أبدًا. المصروف الموقوف لا يُحسب في الإحصائيات.',
