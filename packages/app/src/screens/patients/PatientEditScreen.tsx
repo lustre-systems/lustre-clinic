@@ -47,10 +47,29 @@ import {
     unaskableRequired,
     updateInputOf,
 } from './patientForm';
+import { HandOverSheet, SelfFillRow } from './selfFill/HandOver';
+import { PatientMode } from './selfFill/PatientMode';
+import { SelfFillReview } from './selfFill/SelfFillReview';
+import {
+    bothNotesFit,
+    type Choice,
+    choiceKey,
+    chosenFor,
+    lookupOf,
+    matchOf,
+    type NotesPick,
+    notesClash,
+    notesUnresolved,
+    ontoRecord,
+    reviewActionOf,
+    skippedQuestions,
+    stepsFor,
+} from './selfFill/steps';
 
 export type PatientEditScreenProps = {
     patientId?: string;
     prefill?: PatientPrefill;
+    selfFill?: boolean;
     onCancel: () => void;
     onSavingChange?: (saving: boolean) => void;
     onSaved: (patientId: string, basics?: { name: string; phone: string }) => void;
@@ -59,6 +78,7 @@ export type PatientEditScreenProps = {
 export function PatientEditScreen({
     patientId,
     prefill,
+    selfFill = false,
     onCancel,
     onSavingChange,
     onSaved,
@@ -127,6 +147,13 @@ export function PatientEditScreen({
         setSeededRef(initial.ref);
     }
 
+    const [fill, setFill] = useState<{
+        stage: 'patient' | 'review';
+        start: PatientForm;
+        base: PatientForm | null;
+    } | null>(null);
+    const baseline = fill?.base ?? initial;
+
     const [savedRef, setSavedRef] = useState<string | null>(null);
     const refBaseline = refBaselineOf(initial, seededRef, savedRef);
 
@@ -154,7 +181,7 @@ export function PatientEditScreen({
             ? (refEditError(form, refBaseline) ?? undefined)
             : undefined;
 
-    const cleared = form && initial ? clearedRequired(form, initial, editable) : [];
+    const cleared = form && baseline ? clearedRequired(form, baseline, editable) : [];
 
     const owed =
         blank.length +
@@ -163,6 +190,13 @@ export function PatientEditScreen({
         Object.keys(oldMalformed).length +
         (refMessage === undefined ? 0 : 1) +
         (creating ? missing.length : cleared.length);
+
+    const deskBlock =
+        oldBlank.length + Object.keys(oldMalformed).length > 0
+            ? 'Finish the old patient details first.'
+            : refMessage !== undefined
+              ? 'Fix the patient number first.'
+              : null;
 
     const locale = useLocale();
     const unaskable = creating ? unaskableRequired(questions.data ?? []) : [];
@@ -176,7 +210,7 @@ export function PatientEditScreen({
         );
 
     const onSave = async () => {
-        if (!form || !initial || !requires || owed > 0 || unaskable.length > 0) return;
+        if (!form || !baseline || !requires || owed > 0 || unaskable.length > 0) return;
 
         if (creating) {
             const input = createInputOf(form, editable, requires);
@@ -189,7 +223,7 @@ export function PatientEditScreen({
             return;
         }
 
-        const patch = updateInputOf(patientId, form, initial, editable, requires);
+        const patch = updateInputOf(patientId, form, baseline, editable, requires);
         if (patch === null) return;
 
         const ref = refMode === 'editable' && refBaseline ? refEditOf(form, refBaseline) : null;
@@ -224,8 +258,179 @@ export function PatientEditScreen({
         onSaved(patientId);
     };
 
+    const clinicName = useQuery(['clinicName'], () => patientsApi.clinicName());
+    const gaps = record.data?.questionnaireGaps;
+    const steps = useMemo(
+        () => (questions.data ? stepsFor(questions.data, creating ? undefined : (gaps ?? [])) : []),
+        [questions.data, creating, gaps],
+    );
+    const [handOver, setHandOver] = useState(selfFill);
+    const [choice, setChoice] = useState<Choice | null>(null);
+    const [notesPick, setNotesPick] = useState<{ kind: NotesPick; key: string } | null>(null);
+
+    const reviewing = fill?.stage === 'review';
+    const phone = form?.phone.trim() ?? '';
+    const lookupEnabled = reviewing && creating && phone.replace(/\D/g, '').length >= 8;
+    const matches = useQuery(['byPhone', phone], () => patientsApi.byPhone(phone), {
+        enabled: lookupEnabled,
+    });
+    const lookup = lookupOf(lookupEnabled, matches);
+    const match = reviewing && lookup === 'done' ? matchOf(matches.data, creating) : null;
+    const key = choiceKey(match, phone);
+    const chosen = chosenFor(choice, key);
+    const updatingMatch = match !== null && chosen === 'update';
+    const notes = chosenFor(notesPick, key);
+
+    const merged = useMemo(() => {
+        if (!updatingMatch || !match || !form) return null;
+        const onFile = formOf(match, editable);
+        return {
+            onFile,
+            form: ontoRecord(form, onFile, notes),
+            clash: notesClash(form, onFile),
+            bothFit: bothNotesFit(form, onFile),
+        };
+    }, [updatingMatch, match, form, editable, notes]);
+    const notesOwed = merged !== null && notesUnresolved(merged.clash, notes, merged.bothFit);
+    const matchPatch =
+        merged && match && requires
+            ? updateInputOf(match.id, merged.form, merged.onFile, editable, requires)
+            : null;
+
+    const reviewAction = reviewActionOf({
+        lookup,
+        matched: match !== null,
+        chosen,
+        updateReady: matchPatch !== null && !notesOwed,
+        saveReady: owed === 0 && unaskable.length === 0,
+    });
+
+    const startPatient = () => {
+        if (!form || deskBlock !== null) return;
+        setHandOver(false);
+        update.reset();
+        create.reset();
+        setChoice(null);
+        setNotesPick(null);
+        setFill({ stage: 'patient', start: form, base: initial });
+    };
+
+    const notNow = () => {
+        setHandOver(false);
+        if (selfFill && fill === null) onCancel();
+    };
+
+    const discard = () => {
+        setFill(null);
+        setChoice(null);
+        if (selfFill) {
+            onCancel();
+            return;
+        }
+        if (initial) setForm(initial);
+    };
+
+    const saveMatch = async () => {
+        if (!match || !merged || matchPatch === null) return;
+        const basics = { name: merged.form.name.trim(), phone: merged.form.phone.trim() };
+        if (isUnchanged(matchPatch)) {
+            onSaved(match.id, basics);
+            return;
+        }
+        onSavingChange?.(true);
+        const saved = await update.mutate(matchPatch);
+        onSavingChange?.(false);
+        if (saved) onSaved(match.id, basics);
+    };
+
+    const saveReview = () => {
+        if (reviewAction === 'updateMatch') void saveMatch();
+        else if (reviewAction === 'save') void onSave();
+    };
+
+    const handOverSheet = (
+        <HandOverSheet visible={handOver && form !== null} onHandOver={startPatient} onClose={notNow} />
+    );
+
+    if (fill && form) {
+        const reviewSaving = save.pending || editRef.pending || update.pending;
+        const reviewError = update.error ?? saveError;
+
+        return (
+            <View style={styles.screen}>
+                {handOverSheet}
+                {reviewing ? null : (
+                    <PatientMode
+                        steps={steps}
+                        start={fill.start}
+                        clinicName={clinicName.data}
+                        onReview={(typed) => {
+                            setForm(typed);
+                            setFill({ ...fill, stage: 'review' });
+                        }}
+                    />
+                )}
+                {reviewing ? (
+                    <SelfFillReview
+                        form={form}
+                        onChange={change}
+                        questions={steps.flatMap((step) => (step.kind === 'question' ? [step.question] : []))}
+                        skipped={skippedQuestions(steps, form, fill.start, !creating)}
+                        blank={updatingMatch ? [] : blank}
+                        errors={malformed}
+                        missing={updatingMatch ? [] : creating ? missing : cleared}
+                        match={match}
+                        lookupFailed={lookup === 'failed'}
+                        onRetryLookup={matches.refetch}
+                        choice={chosen}
+                        onChoose={(kind) => setChoice({ kind, key })}
+                        notes={
+                            merged?.clash
+                                ? {
+                                      pick: notes,
+                                      bothFit: merged.bothFit,
+                                      record: merged.onFile.notes.trim(),
+                                      typed: form?.notes.trim() ?? '',
+                                      onPick: (kind) => setNotesPick({ kind, key }),
+                                  }
+                                : undefined
+                        }
+                        saveError={
+                            reviewError
+                                ? {
+                                      title: saveFailureTitle(editRef.error !== undefined, savedRef !== null),
+                                      body: errorText(reviewError),
+                                  }
+                                : undefined
+                        }
+                        saveLabel={
+                            lookup === 'pending'
+                                ? 'Checking the phone…'
+                                : match && chosen === null
+                                  ? 'Update or save as new?'
+                                  : notesOwed
+                                    ? 'Choose the notes'
+                                    : updatingMatch
+                                      ? 'Update record'
+                                      : owed > 0
+                                        ? t('{count} required left', { count: owed })
+                                        : 'Save patient'
+                        }
+                        canSave={reviewAction !== null}
+                        saving={reviewSaving}
+                        onSave={saveReview}
+                        onDiscard={discard}
+                    />
+                ) : null}
+            </View>
+        );
+    }
+
+    const gapSteps = creating ? 0 : steps.length;
+
     return (
         <View style={styles.screen}>
+            {handOverSheet}
             <EditBar
                 title={creating ? 'New patient' : 'Edit patient'}
                 onCancel={saving ? undefined : onCancel}
@@ -268,6 +473,25 @@ export function PatientEditScreen({
                                 </Callout>
                             </View>
                         )}
+
+                        {(creating || gapSteps > 0) && steps.length > 0 && unaskable.length === 0 ? (
+                            <View style={styles.selfFill}>
+                                <SelfFillRow
+                                    onPress={() => setHandOver(true)}
+                                    sub={deskBlock ?? 'They type it on this phone. You check it after.'}
+                                    disabled={deskBlock !== null}
+                                />
+                                {creating ? (
+                                    <View style={styles.or}>
+                                        <View style={styles.orLine} />
+                                        <Text variant="footnote" tone="muted">
+                                            {t('or type it yourself')}
+                                        </Text>
+                                        <View style={styles.orLine} />
+                                    </View>
+                                ) : null}
+                            </View>
+                        ) : null}
 
                         {unaskable.length > 0 && (
                             <View style={styles.callout}>
@@ -550,6 +774,9 @@ const styles = StyleSheet.create({
     pressed: { opacity: 0.6 },
 
     callout: { paddingBottom: space[3] },
+    selfFill: { gap: space[4], paddingBottom: space[4] },
+    or: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[1] },
+    orLine: { flex: 1, height: border.hair, backgroundColor: color.line },
     sticky: { backgroundColor: color.canvas, paddingTop: space[1] },
     eyebrow: { paddingBottom: space[1.5] },
 

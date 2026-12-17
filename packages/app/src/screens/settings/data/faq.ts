@@ -86,6 +86,14 @@ export const FAQ: readonly FaqEntry[] = [
         keywords: ['crown', 'bridge', 'denture', 'معمل', 'تاج'],
     },
     {
+        id: 'self-fill',
+        topic: 'patients',
+        audience: 'secretary',
+        question: 'Can a patient fill in their own details?',
+        answer: 'Yes. On New patient, tap Let the patient fill this in and hand them the phone. It opens in Arabic, with English at the top. They answer one question at a time and can skip any. When they give it back, press and hold the button at the bottom, check what they typed, and tap Save patient. Nothing is saved before that. If their phone is already on file, the app offers to update that record instead.',
+        keywords: ['self fill', 'hand the phone', 'patient form', 'tablet', 'يملأ بنفسه', 'استمارة'],
+    },
+    {
         id: 'find-patient',
         topic: 'patients',
         audience: 'everyone',
@@ -167,8 +175,12 @@ export const FAQ: readonly FaqEntry[] = [
     },
 ];
 
-export function visibleTo(filter: FaqFilter, entry: FaqEntry): boolean {
+export function visibleTo(filter: FaqFilter, entry: { audience: FaqAudience }): boolean {
     return filter === 'all' || entry.audience === 'everyone' || entry.audience === filter;
+}
+
+export function phoneFilter(role: FaqAudience, wide: boolean): FaqFilter {
+    return wide || role === 'everyone' ? 'all' : role;
 }
 
 export function normalize(text: string): string {
