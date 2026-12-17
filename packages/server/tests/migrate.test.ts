@@ -23,6 +23,8 @@ const TRUNCATED_TABLES = [
     'settings',
     'license',
     'license_history',
+    'expenses',
+    'expense_categories',
 ] as const;
 
 async function tablesIn(client: postgres.Sql): Promise<string[]> {

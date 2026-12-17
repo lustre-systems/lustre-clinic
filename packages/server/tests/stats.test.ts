@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
-import { ERROR_CODE, grantCodeOf, type Role } from '@lustre/shared';
+import { ERROR_CODE, grantCodeOf, LAB_EXPENSE_CATEGORY_ID, type Role } from '@lustre/shared';
 import { appointmentService } from '../src/modules/appointment/appointment.service.ts';
 import { branchService } from '../src/modules/branch/branch.service.ts';
 import { deviceService } from '../src/modules/device/device.service.ts';
+import { expenseService } from '../src/modules/expense/expense.service.ts';
 import { patientService } from '../src/modules/patient/patient.service.ts';
 import { procedureService } from '../src/modules/procedure/procedure.service.ts';
 import { statsService } from '../src/modules/stats/stats.service.ts';
@@ -229,6 +230,142 @@ describe('stats.overview', () => {
     });
 });
 
+describe('monthly expenses in the figures', () => {
+    const LAB_BILL = 400_000;
+    const month = (back = 0) => {
+        const at = new Date();
+        at.setUTCDate(1);
+        at.setUTCMonth(at.getUTCMonth() - back);
+        return at.toISOString().slice(0, 7);
+    };
+    const wholeMonth = (key: string, withExpenses = true) => {
+        const end = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0));
+        return { from: `${key}-01`, to: isoDate(end), offsetMinutes: 0, withExpenses };
+    };
+
+    test('a month counts its expenses as cost, on top of what the procedures cost', async () => {
+        const clinic = await fixtures();
+        await procedureService.update({ id: clinic.rootCanal.id, cost: ROOT_CANAL_COST });
+        await rootCanalVisit(clinic.patient.id, clinic.branch.id, clinic.rootCanal.id);
+        await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: month(),
+            amount: LAB_BILL,
+        });
+
+        const figures = await statsService.overview(wholeMonth(month()));
+        expect(figures.procedureCost).toBe(ROOT_CANAL_COST);
+        expect(figures.expenses).toBe(LAB_BILL);
+        expect(figures.cost).toBe(ROOT_CANAL_COST + LAB_BILL);
+        expect(figures.profit).toBe(ROOT_CANAL_PRICE - ROOT_CANAL_COST - LAB_BILL);
+        expect(figures.expenseLines).toEqual([
+            { categoryId: LAB_EXPENSE_CATEGORY_ID, name: 'Lab', amount: LAB_BILL },
+        ]);
+    });
+
+    test('a day or week view leaves them out, whatever days it covers', async () => {
+        const clinic = await fixtures();
+        await rootCanalVisit(clinic.patient.id, clinic.branch.id, clinic.rootCanal.id);
+        await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: month(),
+            amount: LAB_BILL,
+        });
+
+        const figures = await statsService.overview(wholeMonth(month(), false));
+        expect(figures.expenses).toBe(0);
+        expect(figures.cost).toBe(0);
+        expect(figures.withExpenses).toBe(false);
+    });
+
+    test('an expense belongs to its own month only, and a year adds up its months', async () => {
+        await fixtures();
+        await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: '2025-03',
+            amount: 100_000,
+        });
+        await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: '2025-04',
+            amount: 250_000,
+        });
+        await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: '2025-04',
+            amount: 50_000,
+        });
+        await expenseService.create({ categoryId: LAB_EXPENSE_CATEGORY_ID, month: '2026-01', amount: 9_000 });
+
+        const [march, april] = await statsService.trend([wholeMonth('2025-03'), wholeMonth('2025-04')]);
+        expect(march?.expenses).toBe(100_000);
+        expect(april?.expenses).toBe(300_000);
+
+        const year = await statsService.overview({
+            from: '2025-01-01',
+            to: '2025-12-31',
+            offsetMinutes: 0,
+            withExpenses: true,
+        });
+        expect(year.expenses).toBe(400_000);
+        expect(year.profit).toBe(-400_000);
+    });
+
+    test('a deactivated expense stops counting', async () => {
+        await fixtures();
+        const bill = await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: month(),
+            amount: LAB_BILL,
+        });
+        await expenseService.update({ id: bill.id, active: false });
+
+        expect((await statsService.overview(wholeMonth(month()))).expenses).toBe(0);
+    });
+
+    test('a branch carries its own expenses; untagged ones stay clinic-wide and are not split', async () => {
+        const clinic = await fixtures();
+        const second = await branchService.create({ name: 'Zamalek' });
+        const rent = await expenseService.createCategory('Rent');
+        await rootCanalVisit(clinic.patient.id, clinic.branch.id, clinic.rootCanal.id);
+
+        await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: month(),
+            amount: LAB_BILL,
+            branchId: clinic.branch.id,
+        });
+        await expenseService.create({
+            categoryId: rent.id,
+            month: month(),
+            amount: 700_000,
+            branchId: second.id,
+        });
+        await expenseService.create({ categoryId: rent.id, month: month(), amount: 120_000 });
+
+        const figures = await statsService.overview(wholeMonth(month()));
+        const main = figures.branches.find((row) => row.branchId === clinic.branch.id);
+        const zamalek = figures.branches.find((row) => row.branchId === second.id);
+
+        expect(main).toMatchObject({
+            revenue: ROOT_CANAL_PRICE,
+            procedureCost: 0,
+            expenses: LAB_BILL,
+            cost: LAB_BILL,
+            profit: ROOT_CANAL_PRICE - LAB_BILL,
+            workingDays: 1,
+        });
+        expect(zamalek).toMatchObject({ revenue: 0, expenses: 700_000, profit: -700_000, workingDays: 0 });
+        expect(figures.clinicWideExpenses).toBe(120_000);
+        expect(figures.expenses).toBe(LAB_BILL + 700_000 + 120_000);
+        expect(figures.profit).toBe((main?.profit ?? 0) + (zamalek?.profit ?? 0) - 120_000);
+        expect(figures.expenseLines.map((line) => [line.name, line.amount])).toEqual([
+            ['Rent', 820_000],
+            ['Lab', LAB_BILL],
+        ]);
+    });
+});
+
 describe('stats.trend', () => {
     test('answers each period in the order asked', async () => {
         const clinic = await fixtures();
@@ -301,6 +438,14 @@ describe('who may see the stats', () => {
                 () => phone.stats.summary.query(range),
                 () => phone.balance.summary.query(range),
                 () => phone.balance.takings.query(range),
+                () => phone.expense.categories.query(),
+                () => phone.expense.list.query({ month: '2026-01' }),
+                () =>
+                    phone.expense.create.mutate({
+                        categoryId: LAB_EXPENSE_CATEGORY_ID,
+                        month: '2026-01',
+                        amount: 100,
+                    }),
             ];
             for (const call of refused) await expectTrpcError(ERROR_CODE.ROLE_FORBIDDEN, 403, call);
         });

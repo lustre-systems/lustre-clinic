@@ -362,6 +362,33 @@ export const licenseHistory = pgTable(
     ],
 );
 
+export const expenseCategories = pgTable('expense_categories', {
+    id: uuid('id').primaryKey(),
+    name: text('name').notNull(),
+    active: boolean('active').notNull().default(true),
+});
+
+export const expenses = pgTable(
+    'expenses',
+    {
+        id: uuid('id').primaryKey(),
+        categoryId: uuid('category_id')
+            .notNull()
+            .references(() => expenseCategories.id),
+        month: date('month', { mode: 'string' }).notNull(),
+        amount: integer('amount').notNull(),
+        branchId: uuid('branch_id').references(() => branches.id),
+        note: text('note'),
+        active: boolean('active').notNull().default(true),
+        createdAt: timestamptz('created_at').notNull().defaultNow(),
+    },
+    (t) => [
+        check('expenses_month_first_day', sql`EXTRACT(DAY FROM ${t.month}) = 1`),
+        check('expenses_amount_positive', sql`${t.amount} > 0`),
+        index('expenses_month_idx').on(t.month),
+    ],
+);
+
 export const schema = {
     branches,
     clinicDays,
@@ -380,4 +407,6 @@ export const schema = {
     settings,
     license,
     licenseHistory,
+    expenseCategories,
+    expenses,
 };

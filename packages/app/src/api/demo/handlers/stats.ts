@@ -8,6 +8,7 @@ type StatsSummary = Dated<RouterOutput['stats']['summary']>;
 type StatsFigures = Dated<RouterOutput['stats']['overview']>;
 type StatsPeriod = RouterInput['stats']['overview'];
 type BranchFigures = StatsFigures['branches'][number];
+type Tally = BranchFigures & { days: Set<string> };
 
 function figuresFor(period: StatsPeriod): StatsFigures {
     const db = getDb();
@@ -28,43 +29,90 @@ function figuresFor(period: StatsPeriod): StatsFigures {
             .map((row) => [row.id, row]),
     );
 
-    const tally = new Map<string, BranchFigures & { days: Set<string> }>();
+    const tally = new Map<string, Tally>();
     for (const visit of db.visits) {
         const appointment = inPeriod.get(visit.appointmentId);
         if (!appointment) continue;
 
         const name = db.branches.find((row) => row.id === appointment.branchId)?.name ?? '';
-        const entry = tally.get(appointment.branchId) ?? {
-            branchId: appointment.branchId,
-            name,
-            revenue: 0,
-            cost: 0,
-            profit: 0,
-            workingDays: 0,
-            days: new Set<string>(),
-        };
+        const entry = tally.get(appointment.branchId) ?? blank(appointment.branchId, name);
         const cost = db.visitProcedures
             .filter((line) => line.visitId === visit.id)
             .reduce((sum, line) => sum + line.unitCost * line.quantity, 0);
 
         entry.revenue += visit.chargedTotal;
-        entry.cost += cost;
-        entry.profit = entry.revenue - entry.cost;
+        entry.procedureCost += cost;
         entry.days.add(clinicDayOf(appointment.startsAt, offsetMinutes).from.toISOString());
         tally.set(appointment.branchId, entry);
     }
-
-    const branches = [...tally.values()]
-        .map(({ days, ...row }) => ({ ...row, workingDays: days.size }))
-        .sort((a, b) => a.name.localeCompare(b.name));
-    const revenue = branches.reduce((sum, row) => sum + row.revenue, 0);
-    const cost = branches.reduce((sum, row) => sum + row.cost, 0);
 
     const newPatients = db.patients.filter(
         (row) => row.createdAt >= from && row.createdAt < to && row.legacyRef === null,
     ).length;
 
-    return { from, to, revenue, cost, profit: revenue - cost, newPatients, branches };
+    const withExpenses = period.withExpenses ?? false;
+    let clinicWideExpenses = 0;
+    const lines = new Map<string, StatsFigures['expenseLines'][number]>();
+    for (const row of withExpenses ? db.expenses : []) {
+        const first = `${row.month}-01`;
+        if (!row.active || first < period.from || first > period.to) continue;
+
+        const name = db.expenseCategories.find((category) => category.id === row.categoryId)?.name ?? '';
+        const line = lines.get(row.categoryId) ?? { categoryId: row.categoryId, name, amount: 0 };
+        line.amount += row.amount;
+        lines.set(row.categoryId, line);
+
+        const branchName = row.branchId
+            ? db.branches.find((branch) => branch.id === row.branchId)?.name
+            : null;
+        if (!row.branchId || branchName === undefined || branchName === null) {
+            clinicWideExpenses += row.amount;
+            continue;
+        }
+        const entry = tally.get(row.branchId) ?? blank(row.branchId, branchName);
+        entry.expenses += row.amount;
+        tally.set(row.branchId, entry);
+    }
+
+    const branches = [...tally.values()]
+        .map(({ days, ...row }) => {
+            const cost = row.procedureCost + row.expenses;
+            return { ...row, cost, profit: row.revenue - cost, workingDays: days.size };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+    const revenue = branches.reduce((sum, row) => sum + row.revenue, 0);
+    const procedureCost = branches.reduce((sum, row) => sum + row.procedureCost, 0);
+    const expenses = branches.reduce((sum, row) => sum + row.expenses, 0) + clinicWideExpenses;
+    const cost = procedureCost + expenses;
+
+    return {
+        from,
+        to,
+        revenue,
+        procedureCost,
+        expenses,
+        cost,
+        profit: revenue - cost,
+        newPatients,
+        branches,
+        clinicWideExpenses,
+        expenseLines: [...lines.values()].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name)),
+        withExpenses,
+    };
+}
+
+function blank(branchId: string, name: string): Tally {
+    return {
+        branchId,
+        name,
+        revenue: 0,
+        procedureCost: 0,
+        expenses: 0,
+        cost: 0,
+        profit: 0,
+        workingDays: 0,
+        days: new Set<string>(),
+    };
 }
 
 export const statsHandlers = {

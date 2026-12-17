@@ -17,6 +17,8 @@ const period = z.object({
     fromOffsetMinutes: offset.optional(),
     fromMinute: minuteOfDay.optional(),
     toMinute: minuteOfDay.optional(),
+    // Monthly expenses only add up over whole months, so day and week views leave them out.
+    withExpenses: z.boolean().default(false),
 });
 
 export const statsOverviewInput = period;
@@ -24,4 +26,4 @@ export const statsOverviewInput = period;
 export const statsTrendInput = z.object({ periods: z.array(period).min(1).max(24) });
 
 export type StatsSummaryInput = z.infer<typeof statsSummaryInput>;
-export type StatsPeriod = z.infer<typeof period>;
+export type StatsPeriod = Omit<z.infer<typeof period>, 'withExpenses'> & { withExpenses?: boolean };

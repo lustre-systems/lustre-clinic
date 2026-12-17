@@ -10,6 +10,8 @@ import {
     DEFAULT_REQUIRE_GENDER,
     dateKey,
     instantAt,
+    LAB_EXPENSE_CATEGORY_ID,
+    LAB_EXPENSE_CATEGORY_NAME,
     minutesOfDay,
     type PaymentMethod,
     pad2,
@@ -22,6 +24,7 @@ import {
     backfillPatientBranches,
     type CustomQuestionRow,
     type DemoDb,
+    type ExpenseRow,
     type PatientRow,
     type ProcedureTypeRow,
     setDb,
@@ -404,6 +407,8 @@ export function emptyDb(): DemoDb {
         refEdits: [],
         roleGrants: [],
         devices: [],
+        expenseCategories: [],
+        expenses: [],
         settings: {
             clinicName: 'Nile Clinic',
             clinicPhone: '+20221234567',
@@ -690,8 +695,36 @@ export function seedDemoDb(): DemoDb {
         db.clinicDays.push({ weekday, branchId: main.id, opensAt: opens, closesAt });
     }
 
+    db.expenseCategories.push({ id: LAB_EXPENSE_CATEGORY_ID, name: LAB_EXPENSE_CATEGORY_NAME, active: true });
+    db.expenses.push(...buildExpenses(main, second));
+
     backfillPatientBranches(db);
     return db;
+}
+
+const DEMO_MONTHS = 6;
+
+function buildExpenses(main: BranchRow, second: BranchRow): ExpenseRow[] {
+    const thisMonth = dateKey(Date.now()).slice(0, 7);
+    const rows: ExpenseRow[] = [];
+    for (let back = 1; back <= DEMO_MONTHS; back += 1) {
+        const [year, month] = thisMonth.split('-').map(Number) as [number, number];
+        const index = year * 12 + (month - 1) - back;
+        const key = `${Math.floor(index / 12)}-${pad2((index % 12) + 1)}`;
+        const bill = (branch: BranchRow | null, pounds: number, note: string | null = null): ExpenseRow => ({
+            id: uuidv7(),
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: key,
+            amount: money(pounds),
+            branchId: branch?.id ?? null,
+            note,
+            active: true,
+            createdAt: new Date(),
+        });
+        rows.push(bill(main, 6_000 + back * 350), bill(second, 2_500 + back * 200));
+        if (back % 2 === 0) rows.push(bill(null, 1_200, 'Second lab'));
+    }
+    return rows;
 }
 
 function clampToDay(date: Date, fallback: string): string {

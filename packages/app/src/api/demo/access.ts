@@ -20,6 +20,12 @@ const STATS = new Set([
     'stats.summary',
     'stats.overview',
     'stats.trend',
+    'expense.categories',
+    'expense.createCategory',
+    'expense.updateCategory',
+    'expense.list',
+    'expense.create',
+    'expense.update',
 ]);
 
 const SETUP = new Set([

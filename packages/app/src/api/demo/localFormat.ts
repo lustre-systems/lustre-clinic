@@ -2,6 +2,7 @@ import {
     DEFAULT_CLINIC_NAME,
     isAcceptableGzip,
     LOCAL_CLINIC_FORMAT,
+    LOCAL_CLINIC_READABLE_VERSIONS,
     LOCAL_CLINIC_VERSION,
     localClinicFileSchema,
 } from '@lustre/shared';
@@ -68,9 +69,10 @@ export function readLocalFile(file: unknown, checkRows: boolean): { db: DemoDb; 
     if (parsed.format !== LOCAL_CLINIC_FORMAT || !parsed.db || typeof parsed.db !== 'object') {
         throw new LocalStoreError('the clinic file is not a clinic');
     }
-    if (parsed.version !== LOCAL_CLINIC_VERSION) {
+    if (typeof parsed.version !== 'number' || !LOCAL_CLINIC_READABLE_VERSIONS.includes(parsed.version)) {
         throw new LocalStoreError(`the clinic file is version ${String(parsed.version)}`);
     }
+    if (parsed.version === 1) withoutExpenses(parsed.db);
     if (!hasEveryTable(parsed.db)) {
         throw new LocalStoreError('the clinic file is missing part of the clinic');
     }
@@ -95,7 +97,13 @@ export function reviveLocal(db: DemoDb): DemoDb {
 function upgrade(db: DemoDb): DemoDb {
     for (const row of db.procedureTypes) row.cost ??= 0;
     for (const line of db.visitProcedures) line.unitCost ??= 0;
+    withoutExpenses(db);
     return db;
+}
+
+function withoutExpenses(db: Partial<DemoDb>): void {
+    db.expenseCategories ??= [];
+    db.expenses ??= [];
 }
 
 function hasEveryTable(db: object): boolean {

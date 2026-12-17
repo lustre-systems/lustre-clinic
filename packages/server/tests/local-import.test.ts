@@ -3,12 +3,14 @@ import { beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import {
     DEFAULT_REMINDER_TEMPLATE,
     ERROR_CODE,
+    LAB_EXPENSE_CATEGORY_ID,
     LOCAL_CLINIC_FORMAT,
     LOCAL_CLINIC_TABLES_SQL,
     LOCAL_CLINIC_VERSION,
 } from '@lustre/shared';
 import { balanceService } from '../src/modules/balance/balance.service.ts';
 import { branchService } from '../src/modules/branch/branch.service.ts';
+import { expenseService } from '../src/modules/expense/expense.service.ts';
 import { importLocalClinic, parseLocalClinicFile } from '../src/modules/migration/localImport.ts';
 import { procedureService } from '../src/modules/procedure/procedure.service.ts';
 import { settingsService } from '../src/modules/settings/settings.service.ts';
@@ -194,6 +196,52 @@ describe('importing a clinic kept on one phone', () => {
         expect(tree.map((node) => [node.name, node.children.map((child) => child.name)])).toEqual([
             ['Fillings', ['Composite']],
         ]);
+    });
+
+    test('carries the monthly expenses and their categories across', async () => {
+        const { db } = phoneClinic();
+        const branchId = db.branches[0]?.id ?? null;
+        const rentId = uuid();
+        const clinic = {
+            ...db,
+            expenseCategories: [
+                { id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab', active: true },
+                { id: rentId, name: 'Rent', active: false },
+            ],
+            expenses: [
+                {
+                    id: uuid(),
+                    categoryId: rentId,
+                    month: '2026-09',
+                    amount: 900_000,
+                    branchId,
+                    note: 'September rent',
+                    active: true,
+                    createdAt: '2026-09-30T10:00:00.000Z',
+                },
+            ],
+        };
+
+        await importLocalClinic(parseLocalClinicFile(fileOf(clinic)));
+
+        const [rent] = await expenseService.list('2026-09');
+        expect(rent).toMatchObject({
+            categoryName: 'Rent',
+            amount: 900_000,
+            branchId,
+            note: 'September rent',
+        });
+        expect((await expenseService.categories()).map((row) => [row.name, row.active])).toEqual([
+            ['Lab', true],
+            ['Rent', false],
+        ]);
+    });
+
+    test('still reads a version 1 file, from before expenses', async () => {
+        await importLocalClinic(parseLocalClinicFile(fileOf(phoneClinic().db, 1)));
+
+        expect(await expenseService.list('2026-09')).toEqual([]);
+        expect((await expenseService.categories()).map((row) => row.name)).toEqual(['Lab']);
     });
 
     test('replaces the setup a fresh server already had, and keeps its role-code rule', async () => {

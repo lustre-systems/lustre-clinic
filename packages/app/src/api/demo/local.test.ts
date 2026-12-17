@@ -196,7 +196,9 @@ const { disableLocalMode, isLocalMode } = await import('./flag');
 const { setDb } = await import('./db');
 const { freshLocalDb, LocalStoreError, parseLocal, serializeLocal } = await import('./localFormat');
 const { seedDemoDb } = await import('./seed');
-const { LOCAL_CLINIC_TABLES_SQL, localClinicFileSchema } = await import('@lustre/shared');
+const { LOCAL_CLINIC_TABLES_SQL, LOCAL_CLINIC_VERSION, localClinicFileSchema } = await import(
+    '@lustre/shared'
+);
 const { credentialToken } = await import('../credential');
 const { clinicGeneration } = await import('../dataReset');
 const { noteDriveLink, noteLastDriveBackupAt } = await import('./exported');
@@ -264,6 +266,36 @@ describe('the clinic file', () => {
 
         expect(read.procedureTypes[0]?.cost).toBe(0);
         expect(read.visitProcedures[0]?.unitCost).toBe(0);
+    });
+
+    it('opens a version 1 file, from before expenses, with none', () => {
+        const old = JSON.parse(serializeLocal(freshLocalDb()));
+        old.version = 1;
+        delete old.db.expenseCategories;
+        delete old.db.expenses;
+
+        const read = parseLocal(JSON.stringify(old));
+
+        expect(read.expenses).toEqual([]);
+        expect(read.expenseCategories).toEqual([]);
+    });
+
+    it('reads back the expenses it wrote, dates and all', () => {
+        const db = freshLocalDb();
+        db.expenses.push({
+            id: 'e',
+            categoryId: 'c',
+            month: '2026-11',
+            amount: 500_000,
+            branchId: null,
+            note: null,
+            active: true,
+            createdAt: new Date('2026-11-30T10:00:00.000Z'),
+        });
+
+        const read = parseLocal(serializeLocal(db));
+
+        expect(read.expenses).toEqual(db.expenses);
     });
 
     it('refuses a file it cannot read rather than calling it empty', () => {
@@ -727,7 +759,7 @@ describe('a clinic file brought back', () => {
             [['settings', 'settings', settings]],
             [
                 ['format', 'lustre-local'],
-                ['version', '2'],
+                ['version', String(LOCAL_CLINIC_VERSION + 1)],
             ],
         );
         await expect(pickClinicFile()).rejects.toThrow(LocalStoreError);

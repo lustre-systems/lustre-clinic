@@ -80,6 +80,7 @@ export type Area =
     | 'branch'
     | 'customQuestion'
     | 'device'
+    | 'expense'
     | 'patient'
     | 'procedure'
     | 'reminder'
@@ -98,6 +99,7 @@ const REFRESHES: Record<WsEvent, readonly Area[]> = {
     [WS_EVENT.REMINDER_UPDATED]: ['reminder'],
     [WS_EVENT.CATALOG_UPDATED]: ['branch', 'procedure', 'customQuestion'],
     [WS_EVENT.DEVICES_UPDATED]: ['device'],
+    [WS_EVENT.EXPENSES_UPDATED]: ['expense', 'stats'],
 };
 
 export function createRefreshBatch(
