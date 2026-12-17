@@ -11,6 +11,7 @@ import {
     usePullToRefresh,
 } from '../../components/ui';
 import { useT } from '../../i18n';
+import { LicenseBanner } from '../../license/LicenseBanner';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { color, size, space } from '../../theme';
 import { PatientEditScreen } from '../patients/PatientEditScreen';
@@ -84,6 +85,7 @@ type DayScreenProps = {
     onReturn?: (said?: string) => void;
     goHome?: number;
     showReminders?: number;
+    onExtendLicense?: () => void;
 };
 
 function DayScreenView({
@@ -93,6 +95,7 @@ function DayScreenView({
     onReturn,
     goHome = 0,
     showReminders = 0,
+    onExtendLicense,
 }: DayScreenProps = {}) {
     const t = useT();
     const [dateKey, setDateKey] = useState(todayKey);
@@ -360,6 +363,8 @@ function DayScreenView({
                 onOpenCalendar={() => setCalendar(openCalendar)}
                 history={history.button}
             />
+
+            <LicenseBanner onExtend={onExtendLicense} />
 
             {reminderCount > 0 || tab === 'reminders' ? (
                 <View style={styles.tabs}>

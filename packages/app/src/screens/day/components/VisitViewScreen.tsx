@@ -388,7 +388,13 @@ export function VisitViewScreen({
 
             {priced ? (
                 <View style={styles.bar}>
-                    <Button label="Edit visit" block onPress={() => onEdit(visit)} testID="visit-view-edit" />
+                    <Button
+                        label="Edit visit"
+                        writes="edit"
+                        block
+                        onPress={() => onEdit(visit)}
+                        testID="visit-view-edit"
+                    />
                 </View>
             ) : null}
 
@@ -431,6 +437,7 @@ export function VisitViewScreen({
                 onCancel={() => setDeletingVisit(false)}
                 destructive
                 loading={deleteVisit.pending}
+                writes="edit"
                 testID="visit-view-delete-confirm"
             />
 
@@ -450,6 +457,7 @@ export function VisitViewScreen({
                 onCancel={() => setDeletingPayment(null)}
                 destructive
                 loading={deletePayment.pending}
+                writes="edit"
                 testID="visit-view-payment-delete-confirm"
             />
 

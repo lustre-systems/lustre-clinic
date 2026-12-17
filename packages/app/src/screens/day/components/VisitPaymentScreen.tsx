@@ -596,6 +596,7 @@ export function VisitPaymentScreen({
                     loading={writing}
                     disabled={noteMissing}
                     onPress={confirm}
+                    writes="payment"
                     testID="visit-payment-confirm"
                 />
             </View>

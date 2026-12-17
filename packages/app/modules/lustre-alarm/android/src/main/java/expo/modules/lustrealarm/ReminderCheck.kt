@@ -14,6 +14,8 @@ import org.json.JSONObject
  *
  * Only a definite no skips the ring. Unreachable, slow, or an answer it cannot
  * read all ring: an alarm missed over a flaky wifi is worse than one too many.
+ * A server with no license refuses both calls; the app is locked then, so
+ * there is nothing to send and that counts as a no.
  */
 object ReminderCheck {
   data class Check(val bases: List<String>, val pendingPath: String, val settingsPath: String, val today: String)
@@ -25,6 +27,12 @@ object ReminderCheck {
   // with room left to start it.
   private const val BUDGET_MS = 6_000L
 
+  private sealed interface Answer {
+    data class Body(val text: String) : Answer
+
+    data object Unlicensed : Answer
+  }
+
   fun shouldRing(check: Check): Boolean {
     val deadline = SystemClock.elapsedRealtime() + BUDGET_MS
     for (base in check.bases) {
@@ -33,10 +41,13 @@ object ReminderCheck {
       val timeout = minOf(TIMEOUT_MS, (deadline - SystemClock.elapsedRealtime()) / 2)
       if (timeout < MIN_TIMEOUT_MS) break
       val pending = get(base + check.pendingPath, timeout) ?: continue
+      if (pending is Answer.Unlicensed) return false
       val settings = get(base + check.settingsPath, timeout) ?: continue
+      if (settings is Answer.Unlicensed) return false
       return try {
-        val due = JSONObject(pending).getJSONObject("result").getJSONArray("data").length() > 0
-        val dismissedOn = JSONObject(settings).getJSONObject("result").getJSONObject("data").optString("reminderDismissedOn")
+        val due = JSONObject((pending as Answer.Body).text).getJSONObject("result").getJSONArray("data").length() > 0
+        val dismissedOn =
+          JSONObject((settings as Answer.Body).text).getJSONObject("result").getJSONObject("data").optString("reminderDismissedOn")
         due && dismissedOn != check.today
       } catch (_: JSONException) {
         true
@@ -45,21 +56,29 @@ object ReminderCheck {
     return true
   }
 
-  private fun get(url: String, timeoutMs: Long): String? =
+  private fun get(url: String, timeoutMs: Long): Answer? =
     try {
       val connection = URL(url).openConnection() as HttpURLConnection
       connection.connectTimeout = timeoutMs.toInt()
       connection.readTimeout = timeoutMs.toInt()
       try {
-        if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-          connection.inputStream.bufferedReader().use { it.readText() }
-        } else {
-          null
+        when (connection.responseCode) {
+          HttpURLConnection.HTTP_OK -> Answer.Body(connection.inputStream.bufferedReader().use { it.readText() })
+          HttpURLConnection.HTTP_FORBIDDEN ->
+            connection.errorStream?.bufferedReader()?.use { it.readText() }?.takeIf(::unlicensed)?.let { Answer.Unlicensed }
+          else -> null
         }
       } finally {
         connection.disconnect()
       }
     } catch (_: IOException) {
       null
+    }
+
+  private fun unlicensed(body: String): Boolean =
+    try {
+      JSONObject(body).getJSONObject("error").getJSONObject("data").optString("appCode") == "LICENSE_REQUIRED"
+    } catch (_: JSONException) {
+      false
     }
 }

@@ -3,7 +3,15 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MoneyValue, StatusPill } from '../../../components/domain';
-import { Button, Callout, Sheet, Switch, Tag } from '../../../components/ui';
+import {
+    Button,
+    Callout,
+    noteBlockedWrite,
+    Sheet,
+    Switch,
+    Tag,
+    writesPausedNow,
+} from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { color, radius, size, space, Text } from '../../../theme';
 import { bookingActions } from '../actions';
@@ -166,6 +174,10 @@ export function AppointmentDetailSheet({
                 markingReady={labReady.pending}
                 disabled={writing}
                 onSwitch={(needsLab) => {
+                    if (writesPausedNow()) {
+                        noteBlockedWrite('edit');
+                        return;
+                    }
                     labReady.reset();
                     setNeedsLab.mutate({ id: appointment.id, needsLab }, { onSuccess: labWritten });
                 }}
@@ -235,6 +247,7 @@ function PrimaryAction({
             return bookingActions(appointment, todayKey()).checkIn ? (
                 <Button
                     label="Check in"
+                    writes="checkIn"
                     block
                     icon={<CheckIcon size={18} stroke={color.inverse} width={2.4} />}
                     loading={checkingIn}
@@ -247,6 +260,7 @@ function PrimaryAction({
             return (
                 <Button
                     label="Check out"
+                    writes="checkIn"
                     block
                     loading={visitLoading}
                     disabled={!visit && !visitLoading}
@@ -290,6 +304,7 @@ function SecondaryActions({
             <Group>
                 <Button
                     label="Send to the desk"
+                    writes="edit"
                     variant="secondary"
                     size="md"
                     block
@@ -337,6 +352,7 @@ function SecondaryActions({
                     />
                     <Button
                         label={isCancel ? 'Cancel it' : 'No-show'}
+                        writes="booking"
                         variant="danger"
                         size="md"
                         loading={isCancel ? cancelling : markingNoShow}
@@ -551,6 +567,7 @@ function LabPanel({
             {editable && status === 'pending' ? (
                 <Button
                     label="Mark lab arrived"
+                    writes="edit"
                     variant="inverse"
                     size="md"
                     block

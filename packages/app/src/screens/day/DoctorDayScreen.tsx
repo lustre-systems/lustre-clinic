@@ -10,6 +10,7 @@ import {
     usePullToRefresh,
 } from '../../components/ui';
 import { useT } from '../../i18n';
+import { LicenseBanner } from '../../license/LicenseBanner';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { color, size, space } from '../../theme';
 import { procedureLabel } from './agenda';
@@ -52,9 +53,16 @@ type DoctorDayScreenProps = {
     open?: OpenBookingRequest;
     onReturn?: (said?: string) => void;
     goHome?: number;
+    onExtendLicense?: () => void;
 };
 
-function DoctorDayScreenView({ onOpenRecord, open, onReturn, goHome = 0 }: DoctorDayScreenProps) {
+function DoctorDayScreenView({
+    onOpenRecord,
+    open,
+    onReturn,
+    goHome = 0,
+    onExtendLicense,
+}: DoctorDayScreenProps) {
     const t = useT();
     const [dateKey, setDateKey] = useState(todayKey);
     const branchId = usePickedBranch();
@@ -260,6 +268,8 @@ function DoctorDayScreenView({ onOpenRecord, open, onReturn, goHome = 0 }: Docto
                 onOpenCalendar={() => setCalendar(openCalendar)}
                 history={history.button}
             />
+
+            <LicenseBanner onExtend={onExtendLicense} />
 
             {day.status === 'error' && day.error && appointments.length > 0 ? (
                 <Banner

@@ -4,6 +4,7 @@ import { InteractionManager, StyleSheet, View } from 'react-native';
 import { useConnection, useCredential, useDeviceBackend } from '../api';
 import { BottomTabBar, GLYPH, showsStats, type TabKey } from '../components/domain';
 import { ErrorBoundary, Toast, useHardwareBack } from '../components/ui';
+import { LicenseGateScreen, useLicenseShell } from '../license';
 import {
     useAlarmOpen,
     useArrivalNotices,
@@ -56,6 +57,7 @@ export function AppShell() {
     const [home, setHome] = useState<HomeSignals>(NO_HOME);
     const [remindersAsked, setRemindersAsked] = useState(0);
     const [toast, setToast] = useState<string | null>(null);
+    const [licenseAsked, setLicenseAsked] = useState(0);
 
     const local = useDeviceBackend().backend === 'local';
     useDailyDriveBackup(local);
@@ -70,8 +72,11 @@ export function AppShell() {
     const wanted = nextRoute(route, status);
     if (wanted !== route) setRoute(wanted);
     const disconnected = route === 'offline';
-    const refused = !disconnected && refusal !== 'none';
-    const away = disconnected || refused;
+    const license = useLicenseShell(setToast);
+    const outdated = !disconnected && license.gate === 'update';
+    const refused = !disconnected && !outdated && refusal !== 'none';
+    const locked = !disconnected && !refused && (license.gate === 'lock' || license.gate === 'waiting');
+    const away = disconnected || outdated || refused || locked;
 
     useSavedScheduleWriter(roleReady && refusal === 'none');
 
@@ -141,6 +146,12 @@ export function AppShell() {
         [reveal, invalidatePatients],
     );
 
+    const openLicense = useCallback(() => {
+        setBooking(false);
+        reveal('settings');
+        setLicenseAsked((n) => n + 1);
+    }, [reveal]);
+
     const openFromDoctorDay = useCallback((patientId: string) => openRecord(patientId, 'Day'), [openRecord]);
     const openFromDay = useCallback(
         (patientId: string, said?: string, backLabel?: string) =>
@@ -187,6 +198,7 @@ export function AppShell() {
                             goHome={home.day}
                             onOpenRecord={openFromDoctorDay}
                             onReturn={returnToRecord}
+                            onExtendLicense={openLicense}
                         />
                     ) : (
                         <DayScreen
@@ -197,6 +209,7 @@ export function AppShell() {
                             onBookingChange={setBooking}
                             onOpenRecord={openFromDay}
                             onReturn={returnToRecord}
+                            onExtendLicense={openLicense}
                         />
                     )}
                 </Pane>
@@ -225,7 +238,7 @@ export function AppShell() {
                     mounted={visited.includes('settings')}
                     back={stacks.settings}
                 >
-                    <SettingsScreen goHome={home.settings} />
+                    <SettingsScreen goHome={home.settings} openLicense={licenseAsked} />
                 </Pane>
 
                 <Toast
@@ -237,6 +250,7 @@ export function AppShell() {
 
                 {disconnected ? <OfflineScreen /> : null}
                 {refused ? <ProvisionScreen refusal={refusal} /> : null}
+                {outdated || locked ? <LicenseGateScreen license={license} /> : null}
                 {disconnected ? null : <JoinSheet onDone={setToast} />}
             </View>
 

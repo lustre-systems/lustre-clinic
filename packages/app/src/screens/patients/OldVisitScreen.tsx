@@ -298,6 +298,7 @@ export function OldVisitScreen({ patientId, onBack, onSavingChange, onRecorded }
                             save.reset();
                             setIndex(index + 1);
                         }}
+                        writes="edit"
                         testID="old-visit-next"
                     />
                 </View>

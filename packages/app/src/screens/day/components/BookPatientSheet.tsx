@@ -25,6 +25,7 @@ export function BookPatientSheet({ visible, onClose, onPicked, onRegisterNew }: 
                     block
                     disabled={patientRefOf(draft) === null}
                     onPress={() => onPicked(draft)}
+                    writes="booking"
                     testID="book-continue"
                 />
             }

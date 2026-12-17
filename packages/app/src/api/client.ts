@@ -9,6 +9,7 @@ import { markOffline, markOnline, resolveBaseUrl } from './connection';
 import { credentialToken, hydrateCredential, noteRefusal, refusalIn } from './credential';
 import { subscribeToDataReset } from './dataReset';
 import { demoLink, deviceBackend } from './demo';
+import { licenseRefusalIn, noteLicenseRefusal } from './license';
 import { queryClient } from './queryClient';
 
 const PLACEHOLDER_ORIGIN = 'http://server.invalid';
@@ -47,6 +48,7 @@ async function serverFetch(input: RequestInfo | URL, init?: RequestInit): Promis
         markOnline();
         noteApi(requested.pathname, response.status, Date.now() - started);
         if (response.status === 401 || response.status === 207) void readRefusal(response.clone(), init);
+        if (response.status === 403 || response.status === 207) void readLicense(response.clone());
         return response;
     } catch (error) {
         markOffline();
@@ -66,6 +68,11 @@ async function readRefusal(response: Response, init: RequestInit | undefined): P
     const body: unknown = await response.json().catch(() => null);
     const refusal = refusalIn(body);
     if (refusal) noteRefusal(refusal, sentToken(init));
+}
+
+async function readLicense(response: Response): Promise<void> {
+    const refusal = licenseRefusalIn(await response.json().catch(() => null));
+    if (refusal) noteLicenseRefusal(refusal);
 }
 
 async function credentialHeaders(): Promise<Record<string, string>> {

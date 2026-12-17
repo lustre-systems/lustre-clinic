@@ -51,6 +51,12 @@ function englishError(error: RequestError, context: ErrorContext): ErrorMessage 
                 body: 'Someone else changed this appointment. Close this and open it again.',
             };
 
+        case ERROR_CODE.LICENSE_EXPIRED:
+            return {
+                title: 'The license has ended',
+                body: 'Changes are paused until the license is extended.',
+            };
+
         case ERROR_CODE.VISIT_ALREADY_EXISTS:
             return { title: 'This patient is already checked in' };
 

@@ -32,6 +32,7 @@ const TEXT: Record<string, string> = {
     TOOTH_NOT_APPLICABLE: 'One of the old procedures is not done to a tooth. Remove it and add it again.',
     PROCEDURE_DUPLICATE: 'The same procedure is listed twice on one day. Remove one of them.',
     DB_UNAVAILABLE: 'The clinic server could not answer. Try again in a moment.',
+    LICENSE_EXPIRED: 'Changes are paused until the license is extended.',
 };
 
 const OFFLINE = 'Could not reach the clinic server. Check the connection and try again.';

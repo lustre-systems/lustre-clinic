@@ -1,12 +1,12 @@
 import { ERROR_CODE, grantCodeOf, ROLES, type Role } from '@lustre/shared';
 import { useMutation } from '@tanstack/react-query';
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BUILD_VARIANT, becomeInDemo, grantCredential, picksDevRole, useDemoMode, useTRPC } from '../../api';
+import { QrScanner } from '../../components/domain';
 import { Button, Callout, usePendingAction } from '../../components/ui';
 import { useT } from '../../i18n';
-import { color, radius, space, Text } from '../../theme';
+import { space, Text } from '../../theme';
 import { Pane } from './components/Pane';
 import { errorText } from './data/errors';
 
@@ -31,7 +31,6 @@ export function ScanCodeScreen({ onBack, onGranted }: ScanCodeScreenProps) {
     const t = useT();
     const trpc = useTRPC();
     const demo = useDemoMode();
-    const [permission, requestPermission] = useCameraPermissions();
     const [problem, setProblem] = useState<string | null>(null);
     const [scanning, setScanning] = useState(true);
     const latched = useRef(false);
@@ -125,35 +124,8 @@ export function ScanCodeScreen({ onBack, onGranted }: ScanCodeScreenProps) {
                         />
                     ))}
                 </View>
-            ) : !permission ? null : !permission.granted ? (
-                <View style={styles.demo}>
-                    <Callout tone="warning" title="The camera is off">
-                        {t(
-                            permission.canAskAgain
-                                ? 'Lustre needs the camera to read the code.'
-                                : 'Turn the camera on for Lustre in Android settings, then come back.',
-                        )}
-                    </Callout>
-                    {permission.canAskAgain ? (
-                        <Button
-                            label="Allow the camera"
-                            size="lg"
-                            block
-                            onPress={() => void requestPermission()}
-                            testID="scan-allow-camera"
-                        />
-                    ) : null}
-                </View>
             ) : (
-                <View style={styles.viewfinder}>
-                    <CameraView
-                        style={styles.camera}
-                        facing="back"
-                        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                        onBarcodeScanned={scanning ? ({ data }) => void scanned(data) : undefined}
-                        testID="scan-camera"
-                    />
-                </View>
+                <QrScanner active={scanning} onScanned={(data) => void scanned(data)} />
             )}
 
             {redeem.isPending ? (
@@ -174,13 +146,5 @@ export function ScanCodeScreen({ onBack, onGranted }: ScanCodeScreenProps) {
 
 const styles = StyleSheet.create({
     demo: { gap: space[3], marginTop: space[4] },
-    viewfinder: {
-        marginTop: space[4],
-        aspectRatio: 1,
-        borderRadius: radius.xl2,
-        overflow: 'hidden',
-        backgroundColor: color.inkDeep,
-    },
-    camera: { flex: 1 },
     status: { marginTop: space[3], textAlign: 'center' },
 });

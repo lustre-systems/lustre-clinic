@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import type { TextTone } from '../../theme';
 import { border, color, radius, shadow, size, space, Text } from '../../theme';
 import { usePressLock } from './usePressLock';
+import { noteBlockedWrite, type PausedWrite, useWritesPaused } from './writeGate';
 
 export type ButtonVariant =
     | 'primary'
@@ -29,6 +30,7 @@ export type ButtonProps = {
     icon?: ReactNode;
     block?: boolean;
     pressLockMs?: number;
+    writes?: PausedWrite;
     style?: StyleProp<ViewStyle>;
     testID?: string;
 };
@@ -84,17 +86,23 @@ export function Button({
     icon,
     block = false,
     pressLockMs = 500,
+    writes,
     style,
     testID,
 }: ButtonProps) {
     const t = useT();
     const shownLabel = t(label);
     const lock = usePressLock(pressLockMs);
+    const paused = useWritesPaused() && writes !== undefined;
     const inert = disabled || loading;
-    const dimmed = disabled;
+    const dimmed = disabled || paused;
 
     function handlePress() {
         if (inert || !onPress) return;
+        if (paused && writes) {
+            noteBlockedWrite(writes);
+            return;
+        }
         lock(() => {
             Keyboard.dismiss();
             onPress();

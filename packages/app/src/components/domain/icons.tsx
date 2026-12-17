@@ -21,6 +21,7 @@ import {
     CloudOff,
     CreditCard,
     DatabaseBackup,
+    Download,
     Ellipsis,
     EyeOff,
     FlaskConical,
@@ -140,6 +141,7 @@ export const GLYPH = {
     search: Search,
     stats: ChartNoAxesColumn,
     time: Clock,
+    update: Download,
     waiting: Hourglass,
     whatsNew: Sparkles,
 } satisfies Record<string, Glyph>;

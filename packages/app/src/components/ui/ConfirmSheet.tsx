@@ -4,6 +4,7 @@ import { useT } from '../../i18n';
 import { space, Text } from '../../theme';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
+import type { PausedWrite } from './writeGate';
 
 export type ConfirmSheetProps = {
     visible: boolean;
@@ -16,6 +17,7 @@ export type ConfirmSheetProps = {
     onCancel: () => void;
     destructive?: boolean;
     loading?: boolean;
+    writes?: PausedWrite;
     testID?: string;
 };
 
@@ -30,6 +32,7 @@ export function ConfirmSheet({
     onCancel,
     destructive = false,
     loading = false,
+    writes,
     testID,
 }: ConfirmSheetProps) {
     const t = useT();
@@ -57,6 +60,7 @@ export function ConfirmSheet({
                             variant={destructive ? 'danger' : 'primary'}
                             onPress={onConfirm}
                             loading={loading}
+                            writes={writes}
                             block
                         />
                     </View>

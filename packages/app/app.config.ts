@@ -65,6 +65,7 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
             glitchtipDsn: glitchtipDsn(process.env.LUSTRE_GLITCHTIP_DSN, demo || track === 'development'),
             devServer: track === 'development' ? null : devServer(process.env.LUSTRE_DEV_SERVER),
             driveClientId: process.env.LUSTRE_DRIVE_CLIENT_ID?.trim() || null,
+            supportWhatsApp: process.env.LUSTRE_SUPPORT_WHATSAPP?.trim() || null,
         },
     };
 }

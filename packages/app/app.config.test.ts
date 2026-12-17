@@ -121,15 +121,18 @@ describe('appConfig', () => {
         const previous = process.env.LUSTRE_GLITCHTIP_DSN;
         const previousDevServer = process.env.LUSTRE_DEV_SERVER;
         const previousDrive = process.env.LUSTRE_DRIVE_CLIENT_ID;
+        const previousSupport = process.env.LUSTRE_SUPPORT_WHATSAPP;
         process.env.LUSTRE_GLITCHTIP_DSN = ' http://key@clinic.tail.ts.net:8000/1 ';
         delete process.env.LUSTRE_DEV_SERVER;
         delete process.env.LUSTRE_DRIVE_CLIENT_ID;
+        delete process.env.LUSTRE_SUPPORT_WHATSAPP;
 
         expect(appConfig(context(false)).extra).toEqual({
             demo: false,
             devServer: DEV_SERVER,
             driveClientId: null,
             glitchtipDsn: 'http://key@clinic.tail.ts.net:8000/1',
+            supportWhatsApp: null,
         });
         expect(appConfig(context(true)).extra?.glitchtipDsn).toBeNull();
 
@@ -137,6 +140,7 @@ describe('appConfig', () => {
         else process.env.LUSTRE_GLITCHTIP_DSN = previous;
         if (previousDevServer !== undefined) process.env.LUSTRE_DEV_SERVER = previousDevServer;
         if (previousDrive !== undefined) process.env.LUSTRE_DRIVE_CLIENT_ID = previousDrive;
+        if (previousSupport !== undefined) process.env.LUSTRE_SUPPORT_WHATSAPP = previousSupport;
     });
 
     test('bakes the Google client from LUSTRE_DRIVE_CLIENT_ID, trimmed', () => {

@@ -430,6 +430,7 @@ export function VisitScreen({
                             label="Add a procedure"
                             onPress={() => startAdding()}
                             style={styles.emptyCta}
+                            writes="edit"
                             testID="visit-add-first"
                         />
                     </View>
@@ -667,6 +668,7 @@ export function VisitScreen({
                             block
                             loading={handingOver}
                             onPress={handToDesk}
+                            writes="edit"
                             testID="visit-save-and-finish"
                         />
                     </View>
@@ -681,6 +683,7 @@ export function VisitScreen({
                                     loading={handingOver}
                                     disabled={confirming}
                                     onPress={handToDesk}
+                                    writes="edit"
                                     testID="visit-send-to-desk"
                                 />
                             </View>
@@ -692,6 +695,7 @@ export function VisitScreen({
                                 loading={confirming}
                                 disabled={handingOver}
                                 onPress={confirm}
+                                writes="edit"
                                 testID="visit-confirm"
                             />
                         </View>
