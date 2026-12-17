@@ -266,6 +266,16 @@ describe('importing a clinic kept on one phone', () => {
         expect(await count('appointments')).toBe(0);
     });
 
+    test('refuses a server that already has expenses entered, and keeps them', async () => {
+        await expenseService.create({ categoryId: LAB_EXPENSE_CATEGORY_ID, month: '2026-09', amount: 1_000 });
+
+        await expectAppError(ERROR_CODE.VALIDATION, () =>
+            importLocalClinic(parseLocalClinicFile(fileOf(phoneClinic().db))),
+        );
+
+        expect(await expenseService.list('2026-09')).toHaveLength(1);
+    });
+
     test('refuses a file that is not a clinic this server reads', async () => {
         const { db } = phoneClinic();
         const { settings: _, ...missingSettings } = db;

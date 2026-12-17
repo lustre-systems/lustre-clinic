@@ -2,7 +2,7 @@ import { ERROR_CODE, LAB_EXPENSE_CATEGORY_ID, LAB_EXPENSE_CATEGORY_NAME, WS_EVEN
 import { asc, desc, eq, type SQL, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import { branches, expenseCategories, expenses } from '../../db/schema.ts';
-import { AppError } from '../../errors/AppError.ts';
+import { AppError, PG_ERROR, pgErrorCode } from '../../errors/AppError.ts';
 import { broadcast } from '../../ws/index.ts';
 import { branchService } from '../branch/branch.service.ts';
 import type { CreateExpenseInput, UpdateCategoryInput, UpdateExpenseInput } from './expense.schema.ts';
@@ -50,9 +50,24 @@ async function assertNameFree(name: string, except?: string): Promise<void> {
         .from(expenseCategories)
         .where(sql`lower(${expenseCategories.name}) = lower(${name})`)
         .limit(1);
-    if (taken && taken.id !== except) {
-        throw new AppError(ERROR_CODE.DUPLICATE_KEY, 'an expense category already has that name', 409);
+    if (taken && taken.id !== except) throw duplicateName();
+}
+
+function duplicateName(): AppError {
+    return new AppError(ERROR_CODE.DUPLICATE_KEY, 'an expense category already has that name', 409);
+}
+
+async function namedUniquely<T>(write: () => Promise<T>): Promise<T> {
+    try {
+        return await write();
+    } catch (err) {
+        if (pgErrorCode(err) === PG_ERROR.UNIQUE_VIOLATION) throw duplicateName();
+        throw err;
     }
+}
+
+function hasChanges(patch: object): boolean {
+    return Object.values(patch).some((value) => value !== undefined);
 }
 
 async function selectExpenses(where: SQL): Promise<Expense[]> {
@@ -102,20 +117,21 @@ export const expenseService = {
     async createCategory(name: string): Promise<ExpenseCategory> {
         await ensureLab();
         await assertNameFree(name);
-        const [row] = await db.insert(expenseCategories).values({ id: Bun.randomUUIDv7(), name }).returning();
+        const [row] = await namedUniquely(() =>
+            db.insert(expenseCategories).values({ id: Bun.randomUUIDv7(), name }).returning(),
+        );
         if (!row) throw AppError.internal('expense category insert returned nothing');
         broadcast(WS_EVENT.EXPENSES_UPDATED, { id: row.id });
         return row;
     },
 
     async updateCategory({ id, ...patch }: UpdateCategoryInput): Promise<ExpenseCategory> {
-        await categoryById(id);
+        const current = await categoryById(id);
+        if (!hasChanges(patch)) return current;
         if (patch.name !== undefined) await assertNameFree(patch.name, id);
-        const [row] = await db
-            .update(expenseCategories)
-            .set(patch)
-            .where(eq(expenseCategories.id, id))
-            .returning();
+        const [row] = await namedUniquely(() =>
+            db.update(expenseCategories).set(patch).where(eq(expenseCategories.id, id)).returning(),
+        );
         if (!row) throw AppError.notFound('expense category');
         broadcast(WS_EVENT.EXPENSES_UPDATED, { id });
         return row;
@@ -144,6 +160,7 @@ export const expenseService = {
 
     async update({ id, month, ...patch }: UpdateExpenseInput): Promise<Expense> {
         const current = await expenseById(id);
+        if (!hasChanges({ month, ...patch })) return current;
         if (patch.categoryId !== undefined && patch.categoryId !== current.categoryId) {
             await assertCategoryUsable(patch.categoryId);
         }

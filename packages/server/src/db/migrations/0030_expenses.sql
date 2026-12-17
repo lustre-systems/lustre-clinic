@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS "expense_categories" (
     "name" text NOT NULL,
     "active" boolean DEFAULT true NOT NULL
 );--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "expense_categories_name_unique" ON "expense_categories" (lower("name"));--> statement-breakpoint
 INSERT INTO "expense_categories" ("id", "name") VALUES ('00000000-0000-7000-8000-000000000001', 'Lab')
 ON CONFLICT ("id") DO NOTHING;--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "expenses" (

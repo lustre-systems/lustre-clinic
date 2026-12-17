@@ -97,7 +97,7 @@ const REFRESHES: Record<WsEvent, readonly Area[]> = {
     [WS_EVENT.SETTINGS_UPDATED]: ['settings', 'reminder', 'backup'],
     [WS_EVENT.PATIENT_UPDATED]: ['patient', 'appointment', 'reminder', 'balance', 'stats'],
     [WS_EVENT.REMINDER_UPDATED]: ['reminder'],
-    [WS_EVENT.CATALOG_UPDATED]: ['branch', 'procedure', 'customQuestion'],
+    [WS_EVENT.CATALOG_UPDATED]: ['branch', 'procedure', 'customQuestion', 'expense'],
     [WS_EVENT.DEVICES_UPDATED]: ['device'],
     [WS_EVENT.EXPENSES_UPDATED]: ['expense', 'stats'],
 };

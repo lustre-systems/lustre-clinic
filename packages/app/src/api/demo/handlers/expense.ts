@@ -2,7 +2,7 @@ import { ERROR_CODE, LAB_EXPENSE_CATEGORY_ID, LAB_EXPENSE_CATEGORY_NAME, WS_EVEN
 import type { RouterInput, RouterOutput } from '../../types';
 import { type ExpenseCategoryRow, type ExpenseRow, getDb, save } from '../db';
 import { broadcast } from '../events';
-import { assignDefined, DemoError, uuidv7 } from '../rules';
+import { assertAmount, assignDefined, DemoError, uuidv7 } from '../rules';
 import type { Dated } from '../wire';
 import { branchHandlers } from './branch';
 
@@ -46,6 +46,11 @@ function shown(row: ExpenseRow): Expense {
             ? (db.branches.find((branch) => branch.id === row.branchId)?.name ?? null)
             : null,
     };
+}
+
+function assertPositive(amount: number): void {
+    if (assertAmount(amount) === 0)
+        throw new DemoError(ERROR_CODE.INVALID_AMOUNT, 'amount is out of range', 422);
 }
 
 function expenseById(id: string): ExpenseRow {
@@ -99,6 +104,7 @@ export const expenseHandlers = {
 
     create(input: RouterInput['expense']['create']): Expense {
         assertCategoryUsable(input.categoryId);
+        assertPositive(input.amount);
         if (input.branchId) branchHandlers.byId(input.branchId);
 
         const row: ExpenseRow = {
@@ -122,6 +128,7 @@ export const expenseHandlers = {
         if (patch.categoryId !== undefined && patch.categoryId !== row.categoryId) {
             assertCategoryUsable(patch.categoryId);
         }
+        if (patch.amount !== undefined) assertPositive(patch.amount);
         if (branchId) branchHandlers.byId(branchId);
 
         assignDefined(row, patch);

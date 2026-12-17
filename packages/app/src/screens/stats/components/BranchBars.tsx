@@ -268,7 +268,8 @@ function BranchFigures({ line, shade }: { line: BranchLine; shade: string }) {
             count: line.workingDays,
         }),
     );
-    if (line.perDay !== null) parts.push(t('{amount} a day', { amount: money(line.perDay) }));
+    if (line.perDay !== null)
+        parts.push(t('{amount} profit per working day', { amount: money(line.perDay) }));
 
     return (
         <View style={styles.row} testID={`stats-branch-row-${line.branchId}`}>

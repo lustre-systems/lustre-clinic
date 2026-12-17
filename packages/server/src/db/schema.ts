@@ -32,6 +32,7 @@ import {
     text,
     time,
     timestamp,
+    uniqueIndex,
     uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -362,11 +363,15 @@ export const licenseHistory = pgTable(
     ],
 );
 
-export const expenseCategories = pgTable('expense_categories', {
-    id: uuid('id').primaryKey(),
-    name: text('name').notNull(),
-    active: boolean('active').notNull().default(true),
-});
+export const expenseCategories = pgTable(
+    'expense_categories',
+    {
+        id: uuid('id').primaryKey(),
+        name: text('name').notNull(),
+        active: boolean('active').notNull().default(true),
+    },
+    (t) => [uniqueIndex('expense_categories_name_unique').on(sql`lower(${t.name})`)],
+);
 
 export const expenses = pgTable(
     'expenses',

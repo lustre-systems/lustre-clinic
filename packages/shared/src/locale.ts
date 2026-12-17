@@ -1717,7 +1717,8 @@ export const COPY_AR = {
     'Add expense': 'إضافة مصروف',
     'Add the lab bill and any other monthly cost, so Stats can take it off the profit.':
         'أضف فاتورة المعمل وأي تكلفة شهرية أخرى، لتخصمها الإحصائيات من الربح.',
-    '{amount} a day': '{amount} في اليوم',
+    '{amount} profit per working day': 'ربح {amount} لكل يوم عمل',
+    'That amount is too large.': 'هذا المبلغ كبير جدًا.',
     CATEGORY: 'الفئة',
     'Clinic-wide': 'العيادة كلها',
     'Clinic-wide costs stay on their own line and are not split between branches.':
@@ -1751,7 +1752,6 @@ export const COPY_AR = {
     'Reactivate this expense?': 'إعادة تفعيل هذا المصروف؟',
     Rent: 'الإيجار',
     'Save expense': 'حفظ المصروف',
-    'That category is switched off. Pick another.': 'هذه الفئة موقوفة. اختر غيرها.',
     'Which lab, what it covered': 'أي معمل، وماذا شمل',
     '{count} working day': 'يوم عمل واحد',
     '{count} working days': '{count} أيام عمل',

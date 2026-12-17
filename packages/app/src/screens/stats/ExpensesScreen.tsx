@@ -1,6 +1,7 @@
 import {
     ERROR_CODE,
     LAB_EXPENSE_CATEGORY_ID,
+    MAX_AMOUNT_PIASTRES,
     MAX_EXPENSE_CATEGORY_NAME,
     MAX_EXPENSE_NOTE,
     PIASTRES_PER_POUND,
@@ -44,7 +45,6 @@ const CLINIC_WIDE = 'clinic';
 
 const ERRORS = {
     [ERROR_CODE.DUPLICATE_KEY]: 'A category already has that name.',
-    [ERROR_CODE.VALIDATION]: 'That category is switched off. Pick another.',
 };
 
 function useExpenseWritten(): () => void {
@@ -213,9 +213,16 @@ export type ExpenseEditorProps = {
     month: string;
     onClose: () => void;
     onSaved: () => void;
+    onWriting?: (writing: boolean) => void;
 };
 
-export function ExpenseEditor({ expense, month: initialMonth, onClose, onSaved }: ExpenseEditorProps) {
+export function ExpenseEditor({
+    expense,
+    month: initialMonth,
+    onClose,
+    onSaved,
+    onWriting,
+}: ExpenseEditorProps) {
     const t = useT();
     const trpc = useTRPC();
     const written = useExpenseWritten();
@@ -224,9 +231,8 @@ export function ExpenseEditor({ expense, month: initialMonth, onClose, onSaved }
 
     const [categoryId, setCategoryId] = useState(expense?.categoryId ?? LAB_EXPENSE_CATEGORY_ID);
     const [month, setMonth] = useState(expense?.month ?? initialMonth);
-    const [amount, setAmount] = useState(
-        expense ? String(Math.round(expense.amount / PIASTRES_PER_POUND)) : '',
-    );
+    const shownAmount = expense ? String(Math.round(expense.amount / PIASTRES_PER_POUND)) : '';
+    const [amount, setAmount] = useState(shownAmount);
     const [branch, setBranch] = useState(expense?.branchId ?? CLINIC_WIDE);
     const [note, setNote] = useState(expense?.note ?? '');
     const [submitted, setSubmitted] = useState(false);
@@ -234,10 +240,25 @@ export function ExpenseEditor({ expense, month: initialMonth, onClose, onSaved }
 
     const create = useMutation(trpc.expense.create.mutationOptions({ onSuccess: written }));
     const update = useMutation(trpc.expense.update.mutationOptions({ onSuccess: written }));
-    const write = usePendingAction((job: () => Promise<unknown>) => job());
+    const write = usePendingAction(async (job: () => Promise<unknown>) => {
+        onWriting?.(true);
+        try {
+            await job();
+        } finally {
+            onWriting?.(false);
+        }
+    });
 
-    const pounds = Number(amount || '0');
-    const amountError = submitted && pounds <= 0 ? 'Enter the amount.' : undefined;
+    const piastres =
+        expense && amount === shownAmount ? expense.amount : Number(amount || '0') * PIASTRES_PER_POUND;
+    const tooLarge = piastres > MAX_AMOUNT_PIASTRES;
+    const amountError = !submitted
+        ? undefined
+        : piastres <= 0
+          ? 'Enter the amount.'
+          : tooLarge
+            ? 'That amount is too large.'
+            : undefined;
     const busy = write.pending;
     const saving = busy && !confirming;
     const failure = create.error ?? update.error;
@@ -247,15 +268,15 @@ export function ExpenseEditor({ expense, month: initialMonth, onClose, onSaved }
         { value: CLINIC_WIDE, label: t('Clinic-wide') },
         ...activeBranches.map((row) => ({ value: row.id, label: row.name })),
     ];
-    const picksBranch = activeBranches.length > 1 || branch !== CLINIC_WIDE;
+    const picksBranch = activeBranches.length > 0;
 
     function onSave() {
         setSubmitted(true);
-        if (pounds <= 0) return;
+        if (piastres <= 0 || tooLarge) return;
         const details = {
             categoryId,
             month,
-            amount: pounds * PIASTRES_PER_POUND,
+            amount: piastres,
             branchId: branch === CLINIC_WIDE ? null : branch,
             note: note.trim() || null,
         };

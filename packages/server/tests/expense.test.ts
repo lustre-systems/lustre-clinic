@@ -88,6 +88,18 @@ describe('expenses', () => {
         ]);
     });
 
+    test('an update with nothing in it changes nothing', async () => {
+        const bill = await expenseService.create({
+            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            month: '2026-03',
+            amount: 1_000,
+        });
+        expect(await expenseService.update({ id: bill.id })).toEqual(bill);
+        expect(await expenseService.updateCategory({ id: LAB_EXPENSE_CATEGORY_ID })).toMatchObject({
+            name: 'Lab',
+        });
+    });
+
     test('refuses a branch or category that does not exist', async () => {
         await expectAppError(ERROR_CODE.NOT_FOUND, () =>
             expenseService.create({ categoryId: uuid(), month: '2026-03', amount: 1_000 }),

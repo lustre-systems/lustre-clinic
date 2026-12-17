@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EXPENSE_MONTH_PATTERN } from './constants.ts';
+import { EXPENSE_MONTH_PATTERN, MAX_AMOUNT_PIASTRES } from './constants.ts';
 import {
     appointmentChannelSchema,
     appointmentStatusSchema,
@@ -194,7 +194,7 @@ const expense = z.object({
     id: uuid,
     categoryId: uuid,
     month: z.string().regex(EXPENSE_MONTH_PATTERN),
-    amount: piastres.positive(),
+    amount: piastres.positive().max(MAX_AMOUNT_PIASTRES),
     branchId: uuid.nullable(),
     note: z.string().nullable(),
     active: z.boolean(),

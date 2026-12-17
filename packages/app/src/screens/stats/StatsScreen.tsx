@@ -107,11 +107,13 @@ function StatsScreenView({ goHome = 0, onScreen = true }: StatsScreenProps) {
 
     const scroller = useRef<ScrollView>(null);
     const home = useRef(goHome);
+    const writing = useRef(false);
     useEffect(() => {
         if (home.current === goHome) return;
         home.current = goHome;
+        if (!writing.current) expenseStack.popToRoot();
         scroller.current?.scrollTo({ y: 0, animated: true });
-    }, [goHome]);
+    }, [goHome, expenseStack.popToRoot]);
 
     const pull = usePullToRefresh(() => {
         rereadNow();
@@ -124,7 +126,10 @@ function StatsScreenView({ goHome = 0, onScreen = true }: StatsScreenProps) {
     const figures = current
         ? (Object.fromEntries(METRICS.map((key) => [key, metricOf(current, key)])) as Record<Metric, number>)
         : null;
-    const branchesShown = branchOrder(points).length > 0;
+    const branchesShown =
+        branchOrder(points).length > 0 ||
+        (current?.branches.length ?? 0) > 0 ||
+        (current?.clinicWideExpenses ?? 0) > 0;
     const headLoading = trend.isLoading || (allTime && overview.isLoading);
     const headError = trend.error ?? (allTime ? overview.error : null);
     const retryHead = () => {
@@ -245,6 +250,9 @@ function StatsScreenView({ goHome = 0, onScreen = true }: StatsScreenProps) {
                             expense={route.expense}
                             month={expenseMonth}
                             onClose={expenseStack.pop}
+                            onWriting={(on) => {
+                                writing.current = on;
+                            }}
                             onSaved={() => {
                                 expenseStack.pop();
                                 setToast(t(route.expense ? 'Expense saved' : 'Expense added'));
