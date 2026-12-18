@@ -24,6 +24,7 @@ import {
     backfillPatientBranches,
     type CustomQuestionRow,
     type DemoDb,
+    type ExpenseCategoryRow,
     type ExpenseRow,
     type PatientRow,
     type ProcedureTypeRow,
@@ -695,8 +696,9 @@ export function seedDemoDb(): DemoDb {
         db.clinicDays.push({ weekday, branchId: main.id, opensAt: opens, closesAt });
     }
 
-    db.expenseCategories.push({ id: LAB_EXPENSE_CATEGORY_ID, name: LAB_EXPENSE_CATEGORY_NAME, active: true });
-    db.expenses.push(...buildExpenses(main, second));
+    const categories = demoCategories();
+    db.expenseCategories.push(...Object.values(categories));
+    db.expenses.push(...buildExpenses(categories, main, second));
 
     backfillPatientBranches(db);
     return db;
@@ -704,16 +706,33 @@ export function seedDemoDb(): DemoDb {
 
 const DEMO_MONTHS = 6;
 
-function buildExpenses(main: BranchRow, second: BranchRow): ExpenseRow[] {
+type DemoCategories = Record<'lab' | 'rent' | 'salaries' | 'supplies', ExpenseCategoryRow>;
+
+function demoCategories(): DemoCategories {
+    const row = (name: string): ExpenseCategoryRow => ({ id: uuidv7(), name, active: true });
+    return {
+        lab: { id: LAB_EXPENSE_CATEGORY_ID, name: LAB_EXPENSE_CATEGORY_NAME, active: true },
+        rent: row('Rent'),
+        salaries: row('Salaries'),
+        supplies: row('Supplies'),
+    };
+}
+
+function buildExpenses(categories: DemoCategories, main: BranchRow, second: BranchRow): ExpenseRow[] {
     const thisMonth = dateKey(Date.now()).slice(0, 7);
+    const [year, month] = thisMonth.split('-').map(Number) as [number, number];
     const rows: ExpenseRow[] = [];
-    for (let back = 1; back <= DEMO_MONTHS; back += 1) {
-        const [year, month] = thisMonth.split('-').map(Number) as [number, number];
+    for (let back = 0; back <= DEMO_MONTHS; back += 1) {
         const index = year * 12 + (month - 1) - back;
         const key = `${Math.floor(index / 12)}-${pad2((index % 12) + 1)}`;
-        const bill = (branch: BranchRow | null, pounds: number, note: string | null = null): ExpenseRow => ({
+        const bill = (
+            category: ExpenseCategoryRow,
+            branch: BranchRow | null,
+            pounds: number,
+            note: string | null = null,
+        ): ExpenseRow => ({
             id: uuidv7(),
-            categoryId: LAB_EXPENSE_CATEGORY_ID,
+            categoryId: category.id,
             month: key,
             amount: money(pounds),
             branchId: branch?.id ?? null,
@@ -721,8 +740,19 @@ function buildExpenses(main: BranchRow, second: BranchRow): ExpenseRow[] {
             active: true,
             createdAt: new Date(),
         });
-        rows.push(bill(main, 6_000 + back * 350), bill(second, 2_500 + back * 200));
-        if (back % 2 === 0) rows.push(bill(null, 1_200, 'Second lab'));
+        rows.push(
+            bill(categories.rent, main, 6_000),
+            bill(categories.rent, second, 4_500),
+            bill(categories.salaries, null, 8_000, 'Assistant and receptionist'),
+        );
+        if (back === 0) continue;
+        rows.push(
+            bill(categories.lab, main, 6_000 + back * 350),
+            bill(categories.lab, second, 2_500 + back * 200),
+            bill(categories.supplies, main, 1_200 + (back % 3) * 300, 'Gloves, masks, anaesthetic'),
+            bill(categories.supplies, second, 600 + (back % 2) * 250),
+        );
+        if (back % 2 === 0) rows.push(bill(categories.lab, null, 1_200, 'Second lab'));
     }
     return rows;
 }

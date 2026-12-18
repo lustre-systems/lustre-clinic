@@ -1188,7 +1188,7 @@ describe('stats', () => {
         const [maadi] = getDb().branches;
         const month = '2001-05';
         const range = { from: '2001-05-01', to: '2001-05-31', offsetMinutes: 120, withExpenses: true };
-        const rent = expenseHandlers.createCategory({ name: 'Rent' });
+        const rent = expenseHandlers.createCategory({ name: 'Cleaning' });
         expenseHandlers.create({ categoryId: rent.id, month, amount: 700_000, branchId: maadi?.id });
         expenseHandlers.create({ categoryId: rent.id, month, amount: 100_000 });
         const gone = expenseHandlers.create({ categoryId: rent.id, month, amount: 5_000 });
@@ -1210,17 +1210,26 @@ describe('stats', () => {
     });
 
     it('lets a deleted category’s name be used again, and keeps it on old bills', () => {
-        const rent = expenseHandlers.createCategory({ name: 'Rent' });
+        const rent = expenseHandlers.createCategory({ name: 'Cleaning' });
         const bill = expenseHandlers.create({ categoryId: rent.id, month: '2001-05', amount: 1_000 });
         expenseHandlers.updateCategory({ id: rent.id, active: false });
 
-        const again = expenseHandlers.createCategory({ name: 'rent' });
+        const again = expenseHandlers.createCategory({ name: 'cleaning' });
         expect(again.id).not.toBe(rent.id);
-        expect(() => expenseHandlers.createCategory({ name: 'RENT' })).toThrow(DemoError);
+        expect(() => expenseHandlers.createCategory({ name: 'CLEANING' })).toThrow(DemoError);
         expect(expenseHandlers.list({ month: '2001-05' })[0]).toMatchObject({
             id: bill.id,
-            categoryName: 'Rent',
+            categoryName: 'Cleaning',
         });
+    });
+
+    it('seeds this month’s bills, for a branch and for the whole clinic, so the Cost card is never empty', () => {
+        const bills = expenseHandlers.list({ month: todayKey().slice(0, 7) });
+        expect(bills.some((bill) => bill.branchId !== null)).toBe(true);
+        expect(bills.some((bill) => bill.branchId === null)).toBe(true);
+        expect(new Set(expenseHandlers.categories().map((category) => category.name)).size).toBeGreaterThan(
+            1,
+        );
     });
 
     it('keeps expenses to whoever sees the stats', () => {
