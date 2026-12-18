@@ -1209,6 +1209,20 @@ describe('stats', () => {
         expect(statsHandlers.overview({ ...range, from: '2001-05-02' }).expenses).toBe(0);
     });
 
+    it('lets a deleted category’s name be used again, and keeps it on old bills', () => {
+        const rent = expenseHandlers.createCategory({ name: 'Rent' });
+        const bill = expenseHandlers.create({ categoryId: rent.id, month: '2001-05', amount: 1_000 });
+        expenseHandlers.updateCategory({ id: rent.id, active: false });
+
+        const again = expenseHandlers.createCategory({ name: 'rent' });
+        expect(again.id).not.toBe(rent.id);
+        expect(() => expenseHandlers.createCategory({ name: 'RENT' })).toThrow(DemoError);
+        expect(expenseHandlers.list({ month: '2001-05' })[0]).toMatchObject({
+            id: bill.id,
+            categoryName: 'Rent',
+        });
+    });
+
     it('keeps expenses to whoever sees the stats', () => {
         for (const role of ['secretary', 'doctor'] as const) {
             const token = provisionDemo(role, null).token;

@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { ERROR_CODE, LAB_EXPENSE_CATEGORY_ID } from '@lustre/shared';
 import { branchService } from '../src/modules/branch/branch.service.ts';
 import { expenseService } from '../src/modules/expense/expense.service.ts';
-import { setupDatabase, truncateAll, uuid } from './helpers/db.ts';
+import { setupDatabase, sql, truncateAll, uuid } from './helpers/db.ts';
 import { expectAppError } from './helpers/factories.ts';
 
 beforeAll(async () => {
@@ -26,7 +26,7 @@ describe('expense categories', () => {
         expect((await expenseService.categories()).map((row) => row.name)).toEqual(['Lab', 'Rent']);
     });
 
-    test('a deactivated category keeps its old expenses but takes no new ones', async () => {
+    test('a deleted category stays on the expenses filed under it but takes no new ones', async () => {
         const rent = await expenseService.createCategory('Rent');
         const old = await expenseService.create({ categoryId: rent.id, month: '2026-01', amount: 500 });
         await expenseService.updateCategory({ id: rent.id, active: false });
@@ -34,8 +34,27 @@ describe('expense categories', () => {
         await expectAppError(ERROR_CODE.VALIDATION, () =>
             expenseService.create({ categoryId: rent.id, month: '2026-02', amount: 500 }),
         );
-        expect((await expenseService.update({ id: old.id, amount: 600 })).amount).toBe(600);
+        expect((await expenseService.update({ id: old.id, amount: 600 })).categoryName).toBe('Rent');
         expect((await expenseService.categories()).at(-1)).toMatchObject({ name: 'Rent', active: false });
+    });
+
+    test('a deleted category’s name is free to use again, but not twice among live ones', async () => {
+        const first = await expenseService.createCategory('Rent');
+        await expenseService.updateCategory({ id: first.id, active: false });
+
+        const again = await expenseService.createCategory('rent');
+        expect(again.id).not.toBe(first.id);
+        await expectAppError(ERROR_CODE.DUPLICATE_KEY, () =>
+            expenseService.updateCategory({ id: first.id, active: true }),
+        );
+        await expectAppError(ERROR_CODE.DUPLICATE_KEY, () => expenseService.createCategory('RENT'));
+    });
+
+    test('two live categories with one name are refused by the database too', async () => {
+        await expenseService.createCategory('Rent');
+        await expect(
+            sql`INSERT INTO expense_categories (id, name) VALUES (${uuid()}, 'rent')`,
+        ).rejects.toThrow();
     });
 });
 

@@ -1,5 +1,5 @@
 import { ERROR_CODE, LAB_EXPENSE_CATEGORY_ID, LAB_EXPENSE_CATEGORY_NAME, WS_EVENT } from '@lustre/shared';
-import { asc, desc, eq, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import { branches, expenseCategories, expenses } from '../../db/schema.ts';
 import { AppError, PG_ERROR, pgErrorCode } from '../../errors/AppError.ts';
@@ -48,7 +48,9 @@ async function assertNameFree(name: string, except?: string): Promise<void> {
     const [taken] = await db
         .select({ id: expenseCategories.id })
         .from(expenseCategories)
-        .where(sql`lower(${expenseCategories.name}) = lower(${name})`)
+        .where(
+            and(eq(expenseCategories.active, true), sql`lower(${expenseCategories.name}) = lower(${name})`),
+        )
         .limit(1);
     if (taken && taken.id !== except) throw duplicateName();
 }
@@ -101,7 +103,7 @@ async function expenseById(id: string): Promise<Expense> {
 async function assertCategoryUsable(categoryId: string): Promise<void> {
     const category = await categoryById(categoryId);
     if (!category.active) {
-        throw new AppError(ERROR_CODE.VALIDATION, 'that expense category is deactivated', 422);
+        throw new AppError(ERROR_CODE.VALIDATION, 'that expense category was deleted', 422);
     }
 }
 
@@ -128,7 +130,9 @@ export const expenseService = {
     async updateCategory({ id, ...patch }: UpdateCategoryInput): Promise<ExpenseCategory> {
         const current = await categoryById(id);
         if (!hasChanges(patch)) return current;
-        if (patch.name !== undefined) await assertNameFree(patch.name, id);
+        if (patch.name !== undefined || patch.active === true) {
+            await assertNameFree(patch.name ?? current.name, id);
+        }
         const [row] = await namedUniquely(() =>
             db.update(expenseCategories).set(patch).where(eq(expenseCategories.id, id)).returning(),
         );

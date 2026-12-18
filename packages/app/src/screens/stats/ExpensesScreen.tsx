@@ -24,7 +24,6 @@ import {
     NumericField,
     SectionLabel,
     Select,
-    Switch,
     Tag,
     TextField,
     usePendingAction,
@@ -37,6 +36,7 @@ import { PlusIcon, PowerIcon } from '../settings/components/icons';
 import { Pane } from '../settings/components/Pane';
 import { ErrorState, SkeletonRows } from '../settings/components/QueryStates';
 import { errorText } from '../settings/data/errors';
+import { TrashIcon } from './components/icons';
 import { categoryLabel, monthName, monthTotal, shiftMonth } from './expenses';
 import { MoneyValue } from './MoneyValue';
 
@@ -326,9 +326,7 @@ export function ExpenseEditor({
                     retrying={categories.isFetching}
                 />
             ) : categories.data && categoryId === null ? (
-                <Callout tone="warning">
-                    Every category is switched off. Add one below to save this expense.
-                </Callout>
+                <Callout tone="warning">No categories left. Add one below to save this expense.</Callout>
             ) : null}
 
             {failure ? (
@@ -434,20 +432,25 @@ function CategoryPicker({ value, onChange }: { value: string | null; onChange: (
     const written = useExpenseWritten();
     const categories = useQuery(trpc.expense.categories.queryOptions());
     const addCategory = useMutation(trpc.expense.createCategory.mutationOptions({ onSuccess: written }));
-    const switchCategory = useMutation(trpc.expense.updateCategory.mutationOptions({ onSuccess: written }));
+    const removeCategory = useMutation(trpc.expense.updateCategory.mutationOptions({ onSuccess: written }));
     const write = usePendingAction((job: () => Promise<unknown>) => job());
     const [naming, setNaming] = useState(false);
     const [managing, setManaging] = useState(false);
+    const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
     const [newName, setNewName] = useState('');
 
     const all = categories.data ?? [];
+    const live = all.filter((row) => row.active);
     const shown = all.filter((row) => row.active || row.id === value);
 
-    function onSwitch(id: string, active: boolean) {
+    function onDelete() {
+        const target = deleting;
+        if (!target) return;
         write.run(async () => {
-            await switchCategory.mutateAsync({ id, active });
-            const next = all.find((row) => row.active && row.id !== id);
-            if (!active && id === value && next) onChange(next.id);
+            await removeCategory.mutateAsync({ id: target.id, active: false });
+            setDeleting(null);
+            const next = live.find((row) => row.id !== target.id);
+            if (target.id === value && next) onChange(next.id);
         });
     }
 
@@ -483,37 +486,42 @@ function CategoryPicker({ value, onChange }: { value: string | null; onChange: (
             </SectionLabel>
             {managing ? (
                 <Card padded style={styles.form}>
-                    {all.map((row) => (
+                    {live.map((row) => (
                         <View key={row.id} style={styles.categoryRow}>
-                            <Text
-                                variant="body"
-                                tone={row.active ? 'ink' : 'muted'}
-                                style={styles.categoryName}
-                                numberOfLines={1}
-                            >
+                            <Text variant="body" style={styles.categoryName} numberOfLines={1}>
                                 {categoryLabel(row)}
                             </Text>
-                            <Switch
-                                value={row.active}
-                                onValueChange={(on) => onSwitch(row.id, on)}
+                            <IconButton
+                                accessibilityLabel={t('Delete {name}', { name: categoryLabel(row) })}
+                                variant="square"
+                                tone="muted"
+                                icon={<TrashIcon stroke={color.danger} />}
+                                onPress={() => setDeleting({ id: row.id, name: categoryLabel(row) })}
                                 disabled={write.pending}
-                                accessibilityLabel={categoryLabel(row)}
-                                testID={`expense-category-switch-${row.id}`}
+                                testID={`expense-category-delete-${row.id}`}
                             />
                         </View>
                     ))}
                     <Text variant="footnote" tone="muted">
-                        {t(
-                            'A category that is switched off leaves the picker. Its past expenses still count.',
-                        )}
+                        {t('Deleting a category keeps it on the expenses already filed under it.')}
                     </Text>
-                    {switchCategory.error ? (
+                    {removeCategory.error ? (
                         <Text variant="footnote" tone="danger">
-                            {errorText(switchCategory.error, ERRORS)}
+                            {errorText(removeCategory.error, ERRORS)}
                         </Text>
                     ) : null}
                 </Card>
             ) : null}
+            <ConfirmSheet
+                visible={deleting !== null}
+                title="Delete this category?"
+                body="It leaves the category list. Expenses already filed under it keep it and still count in Stats."
+                confirmLabel="Delete"
+                destructive
+                loading={write.pending}
+                onConfirm={onDelete}
+                onCancel={() => setDeleting(null)}
+            />
             <View style={styles.chips}>
                 {shown.map((row) => (
                     <Chip

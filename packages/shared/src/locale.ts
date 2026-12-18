@@ -1724,14 +1724,19 @@ export const COPY_AR = {
     'Clinic-wide costs stay on their own line and are not split between branches.':
         'تكاليف العيادة كلها تبقى في سطر مستقل ولا تُقسَّم على الفروع.',
     'Cost · {period}': 'التكلفة · {period}',
-    'A category that is switched off leaves the picker. Its past expenses still count.':
-        'الفئة الموقوفة تختفي من القائمة، وتظل مصروفاتها السابقة محسوبة.',
+    'Deleting a category keeps it on the expenses already filed under it.':
+        'حذف الفئة لا يزيلها من المصروفات المسجلة تحتها بالفعل.',
+    'Delete this category?': 'حذف هذه الفئة؟',
+    Delete: 'حذف',
+    'It leaves the category list. Expenses already filed under it keep it and still count in Stats.':
+        'ستختفي من قائمة الفئات. المصروفات المسجلة تحتها تحتفظ بها وتظل محسوبة في الإحصائيات.',
+    'Delete {name}': 'حذف {name}',
     'Deactivate expense': 'إيقاف المصروف',
     'Deactivate this expense?': 'إيقاف هذا المصروف؟',
     'Edit expense': 'تعديل المصروف',
     'Enter the amount.': 'أدخل المبلغ.',
-    'Every category is switched off. Add one below to save this expense.':
-        'كل الفئات موقوفة. أضف فئة بالأسفل لحفظ هذا المصروف.',
+    'No categories left. Add one below to save this expense.':
+        'لا توجد فئات. أضف فئة بالأسفل لحفظ هذا المصروف.',
     Expenses: 'المصروفات',
     'Expenses are never deleted. A deactivated one stops counting in Stats.':
         'المصروفات لا تُحذف أبدًا. المصروف الموقوف لا يُحسب في الإحصائيات.',

@@ -370,7 +370,9 @@ export const expenseCategories = pgTable(
         name: text('name').notNull(),
         active: boolean('active').notNull().default(true),
     },
-    (t) => [uniqueIndex('expense_categories_name_unique').on(sql`lower(${t.name})`)],
+    (t) => [
+        uniqueIndex('expense_categories_live_name_unique').on(sql`lower(${t.name})`).where(sql`${t.active}`),
+    ],
 );
 
 export const expenses = pgTable(

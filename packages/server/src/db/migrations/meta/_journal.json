@@ -211,6 +211,13 @@
       "when": 1793200000000,
       "tag": "0030_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1793300000000,
+      "tag": "0031_expense_category_live_names",
+      "breakpoints": true
     }
   ]
 }

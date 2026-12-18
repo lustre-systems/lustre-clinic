@@ -25,7 +25,7 @@ function categoryById(id: string): ExpenseCategoryRow {
 
 function assertNameFree(name: string, except?: string): void {
     const taken = getDb().expenseCategories.find(
-        (row) => row.name.toLowerCase() === name.toLowerCase() && row.id !== except,
+        (row) => row.active && row.name.toLowerCase() === name.toLowerCase() && row.id !== except,
     );
     if (taken)
         throw new DemoError(ERROR_CODE.DUPLICATE_KEY, 'an expense category already has that name', 409);
@@ -33,7 +33,7 @@ function assertNameFree(name: string, except?: string): void {
 
 function assertCategoryUsable(id: string): void {
     if (!categoryById(id).active) {
-        throw new DemoError(ERROR_CODE.VALIDATION, 'that expense category is deactivated', 422);
+        throw new DemoError(ERROR_CODE.VALIDATION, 'that expense category was deleted', 422);
     }
 }
 
@@ -86,7 +86,7 @@ export const expenseHandlers = {
         const { id, ...patch } = input;
         const row = categoryById(id);
         const name = patch.name?.trim();
-        if (name !== undefined) assertNameFree(name, id);
+        if (name !== undefined || patch.active === true) assertNameFree(name ?? row.name, id);
         assignDefined(row, { name, active: patch.active });
         written();
         return row;
