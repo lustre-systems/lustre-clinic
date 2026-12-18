@@ -9,11 +9,9 @@ import {
     deltaOf,
     emptyLead,
     hasSplit,
-    leadingShare,
-    perDayLead,
+    leadOf,
     shownTakings,
     trendSlots,
-    versusAverage,
     YEARS,
 } from './stats';
 
@@ -160,18 +158,8 @@ describe('branches', () => {
         expect(branchOrder([point(60, 40), point(50, 30)]).map((b) => b.name)).toEqual(['Maadi', 'Zamalek']);
     });
 
-    it('say who brought most of a point’s profit', () => {
-        expect(leadingShare(point(62, 38))).toEqual({ name: 'Maadi', percent: 62, alone: false });
-        expect(leadingShare(point(0, 0))).toBeNull();
-    });
-
-    it('leave a branch that lost money out of the share', () => {
-        expect(leadingShare(point(100, -40))).toEqual({ name: 'Maadi', percent: 100, alone: false });
-    });
-
-    it('say a day with one branch open was that branch’s, with no split to tap for', () => {
+    it('have no split to tap for when only one branch was open', () => {
         const day = { branches: [{ branchId: 'm', name: 'Maadi', profit: 500 }] };
-        expect(leadingShare(day)?.alone).toBe(true);
         expect(hasSplit([day, day])).toBe(false);
         expect(hasSplit([day, point(60, 40)])).toBe(true);
     });
@@ -209,29 +197,6 @@ describe('how people pay', () => {
         });
         expect(shown.byMethod.map((row) => row.method)).toEqual(['cash', 'visa']);
         expect(shown.total).toBe(900);
-    });
-});
-
-describe('what the branch bars say', () => {
-    it('compares the branches per working day, not in total', () => {
-        const point = {
-            branches: [
-                { name: 'Maadi', profit: 900_000, workingDays: 3 },
-                { name: 'Nasr City', profit: 800_000, workingDays: 2 },
-            ],
-        };
-        expect(perDayLead(point)).toEqual({ best: 'Nasr City', other: 'Maadi', amount: 100_000 });
-    });
-
-    it('says nothing per day with one branch open', () => {
-        expect(perDayLead({ branches: [{ name: 'Maadi', profit: 500, workingDays: 1 }] })).toBeNull();
-    });
-
-    it('compares a point with the average of the others, leaving out closed days', () => {
-        const days = [{ profit: 100 }, { profit: 0 }, { profit: 300 }, { profit: 240 }];
-        expect(versusAverage(days, 3)).toEqual({ percent: 20, up: true });
-        expect(versusAverage(days, 0)).toEqual({ percent: 63, up: false });
-        expect(versusAverage([{ profit: 100 }], 0)).toBeNull();
     });
 });
 
@@ -284,6 +249,11 @@ describe('each branch’s own figures', () => {
             ['b', 'revenue', 450],
             ['a', 'revenue', 100],
         ]);
+    });
+
+    it('chart profit on the branch rows when new patients are picked, since branches have no count of their own', () => {
+        expect(leadOf('newPatients')).toBe('profit');
+        expect(leadOf('cost')).toBe('cost');
     });
 
     it('lead with profit when new patients are charted, and skip a per-day figure with no working days', () => {

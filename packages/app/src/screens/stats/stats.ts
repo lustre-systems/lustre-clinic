@@ -221,47 +221,6 @@ export function branchOrder(points: readonly BranchPoint[]): { branchId: string;
         .map(({ branchId, name }) => ({ branchId, name }));
 }
 
-export function leadingShare(point: BranchPoint): { name: string; percent: number; alone: boolean } | null {
-    const positive = point.branches.filter((row) => row.profit > 0);
-    const total = positive.reduce((sum, row) => sum + row.profit, 0);
-    if (total <= 0) return null;
-    const lead = positive.reduce((best, row) => (row.profit > best.profit ? row : best));
-    return {
-        name: lead.name,
-        percent: Math.round((lead.profit / total) * 100),
-        alone: point.branches.length === 1,
-    };
-}
-
-type WorkingBranch = { name: string; profit: number; workingDays: number };
-
-export function perDayLead(point: {
-    branches: readonly WorkingBranch[];
-}): { best: string; other: string; amount: number } | null {
-    const open = point.branches
-        .filter((row) => row.workingDays > 0)
-        .map((row) => ({ name: row.name, perDay: row.profit / row.workingDays }))
-        .sort((a, b) => b.perDay - a.perDay);
-    const best = open[0];
-    const worst = open[open.length - 1];
-    if (!best || !worst || open.length < 2) return null;
-    const amount = Math.round((best.perDay - worst.perDay) / 1000) * 1000;
-    return amount > 0 ? { best: best.name, other: worst.name, amount } : null;
-}
-
-export function versusAverage(
-    points: readonly { profit: number }[],
-    index: number,
-): { percent: number; up: boolean } | null {
-    const point = points[index];
-    const others = points.filter((row, i) => i !== index && row.profit > 0);
-    if (!point || others.length === 0) return null;
-    const average = others.reduce((sum, row) => sum + row.profit, 0) / others.length;
-    if (average <= 0) return null;
-    const percent = Math.round(((point.profit - average) / average) * 100);
-    return { percent: Math.abs(percent), up: percent >= 0 };
-}
-
 export function hasSplit(points: readonly BranchPoint[]): boolean {
     return points.some((point) => point.branches.length > 1);
 }
@@ -306,12 +265,16 @@ export type BranchRowFigures = {
 
 export type BranchLine = BranchRowFigures & { lead: Exclude<Metric, 'newPatients'>; perDay: number | null };
 
+export function leadOf(metric: Metric): BranchLine['lead'] {
+    return metric === 'newPatients' ? 'profit' : metric;
+}
+
 export function branchLines(
     point: { branches: readonly BranchRowFigures[] },
     order: readonly { branchId: string }[],
     metric: Metric,
 ): BranchLine[] {
-    const lead = metric === 'newPatients' ? 'profit' : metric;
+    const lead = leadOf(metric);
     const rank = new Map(order.map((row, index) => [row.branchId, index]));
     return [...point.branches]
         .sort((a, b) => (rank.get(a.branchId) ?? order.length) - (rank.get(b.branchId) ?? order.length))

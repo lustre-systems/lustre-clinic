@@ -7,7 +7,7 @@ import { useLocale, useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { color, size, space } from '../../theme';
 import { minutesOfDay, todayKey } from '../day/time';
-import { BranchBars, type PointUnit } from './components/BranchBars';
+import { BranchBars } from './components/BranchBars';
 import { CostCard } from './components/CostCard';
 import { LoadState, SkeletonCard, SkeletonHeroCard } from './components/LoadState';
 import { MetricTiles } from './components/MetricTiles';
@@ -29,14 +29,6 @@ import {
     shownTakings,
     trendSlots,
 } from './stats';
-
-const POINT_UNIT: Record<Period, PointUnit> = {
-    today: 'day',
-    week: 'week',
-    month: 'month',
-    year: 'year',
-    all: 'year',
-};
 
 type ExpenseRoute = { kind: 'list' } | { kind: 'edit'; expense: Expense | null };
 
@@ -203,7 +195,6 @@ function StatsScreenView({ goHome = 0, onScreen = true }: StatsScreenProps) {
                                         names={shown.map((slot) => slot.name)}
                                         total={overview.data}
                                         periodName={t(PERIOD_LABEL[period])}
-                                        unit={POINT_UNIT[period]}
                                         back={backHint ? defaultName : null}
                                         selected={selected}
                                         metric={metric}

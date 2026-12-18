@@ -9,38 +9,17 @@ import {
     branchLines,
     branchOrder,
     hasSplit,
-    leadingShare,
+    leadOf,
     METRIC_LABEL,
     type Metric,
-    perDayLead,
-    versusAverage,
 } from '../stats';
 
-const BAR_HEIGHT = 110;
-const MIN_SEGMENT = 4;
-const BAR_MAX_WIDTH = 40;
-const SHADES = [color.ink, color.inkFaint, color.muted, color.line] as const;
-
-export type PointUnit = 'day' | 'week' | 'month' | 'year';
-
-const VERSUS_AVERAGE: Record<PointUnit, { up: string; down: string }> = {
-    day: {
-        up: '{point}: {percent}% above an average day.',
-        down: '{point}: {percent}% below an average day.',
-    },
-    week: {
-        up: '{point}: {percent}% above an average week.',
-        down: '{point}: {percent}% below an average week.',
-    },
-    month: {
-        up: '{point}: {percent}% above an average month.',
-        down: '{point}: {percent}% below an average month.',
-    },
-    year: {
-        up: '{point}: {percent}% above an average year.',
-        down: '{point}: {percent}% below an average year.',
-    },
-};
+const STRIP_HEIGHT = 28;
+const TOTAL_HEIGHT = 56;
+const LOSS_HEIGHT = 8;
+const MIN_BAR = 3;
+const BAR_MAX_WIDTH = 24;
+const SHADES = [color.accent, color.muted, color.inkFaint, color.line] as const;
 
 export type BranchBarsProps = {
     points: readonly StatsFigures[];
@@ -48,7 +27,6 @@ export type BranchBarsProps = {
     names: readonly string[];
     total: StatsFigures | undefined;
     periodName: string;
-    unit: PointUnit;
     back: string | null;
     selected: number;
     metric: Metric;
@@ -61,56 +39,35 @@ export function BranchBars({
     names,
     total,
     periodName,
-    unit,
     back,
     selected,
     metric,
     onSelect,
 }: BranchBarsProps) {
     const t = useT();
+    const lead = leadOf(metric);
     const branches = branchOrder(points);
-    const shade = (index: number) => SHADES[Math.min(index, SHADES.length - 1)];
+    const shade = (index: number) => SHADES[Math.min(index, SHADES.length - 1)] ?? color.line;
 
-    const heights = points.map((point) =>
-        branches.map(({ branchId }) =>
-            Math.max(0, point.branches.find((row) => row.branchId === branchId)?.profit ?? 0),
-        ),
+    const strips = branches.map(({ branchId }) =>
+        points.map((point) => point.branches.find((row) => row.branchId === branchId)?.[lead] ?? null),
     );
-    const tallest = Math.max(1, ...heights.map((stack) => stack.reduce((sum, v) => sum + v, 0)));
-    const labelled = selected >= 0 ? selected : points.length - 1;
+    const totals = points.map((point) => point[lead]);
+    const branchMax = Math.max(1, ...strips.flat().map((value) => value ?? 0));
+    const totalMax = Math.max(1, ...totals);
+    const scale = Math.min(STRIP_HEIGHT / branchMax, TOTAL_HEIGHT / totalMax);
+    const stripHeight = Math.max(MIN_BAR, Math.ceil(branchMax * scale));
+    const totalHeight = Math.max(MIN_BAR, Math.ceil(totalMax * scale));
+    const gap = points.length > 6 ? space[1.5] : space[2.5];
 
     const focus = selected >= 0 ? points[selected] : total;
-    const locale = useLocale();
     const shareOf = selected >= 0 ? (names[selected] ?? '') : periodName;
-    const insight = focus ? insightOf(focus) : null;
-    const lines = focus ? branchLines(focus, branches, metric) : [];
-    const rank = new Map(branches.map((branch, index) => [branch.branchId, index]));
+    const lines = new Map(
+        (focus ? branchLines(focus, branches, metric) : []).map((line) => [line.branchId, line]),
+    );
+    const clinicWide = focus && lead !== 'revenue' ? focus.clinicWideExpenses : 0;
 
-    function insightOf(point: StatsFigures): string | null {
-        const lead = perDayLead(point);
-        if (lead) {
-            return t('{point}: {best} made {amount} more per working day than {other}.', {
-                point: shareOf,
-                best: lead.best,
-                other: lead.other,
-                amount: formatEgp(lead.amount, { locale }),
-            });
-        }
-        const versus = selected >= 0 ? versusAverage(points, selected) : null;
-        if (versus) {
-            const copy = VERSUS_AVERAGE[unit];
-            return t(versus.up ? copy.up : copy.down, { point: shareOf, percent: versus.percent });
-        }
-        const share = leadingShare(point);
-        if (!share) return null;
-        return share.alone
-            ? t('{point}: only {branch} was open.', { point: shareOf, branch: share.name })
-            : t('{point}: {branch} brought {percent}% of the profit.', {
-                  point: shareOf,
-                  branch: share.name,
-                  percent: share.percent,
-              });
-    }
+    const strip = { selected, gap, scale, onSelect };
 
     return (
         <View style={styles.card} testID="stats-branches">
@@ -118,70 +75,184 @@ export function BranchBars({
                 <Text variant="body" weight="semibold">
                     {t('Branches')}
                 </Text>
-                <View style={styles.legend}>
-                    {branches.map((branch, index) => (
-                        <View key={branch.branchId} style={styles.legendItem}>
-                            <View style={[styles.dot, { backgroundColor: shade(index) }]} />
-                            <Text variant="footnote" tone="muted" numberOfLines={1}>
-                                {branch.name}
-                            </Text>
-                        </View>
-                    ))}
+                <Text variant="caption" tone="muted">
+                    {t(METRIC_LABEL[lead])}
+                </Text>
+            </View>
+
+            <View style={styles.rows} testID="stats-branch-rows">
+                <Text variant="footnote" tone="muted">
+                    {shareOf}
+                </Text>
+
+                {branches.map((branch, index) => (
+                    <View
+                        key={branch.branchId}
+                        style={[styles.row, styles.divided]}
+                        testID={`stats-branch-row-${branch.branchId}`}
+                    >
+                        <BranchHead
+                            name={branch.name}
+                            line={lines.get(branch.branchId)}
+                            shade={shade(index)}
+                        />
+                        <Strip
+                            {...strip}
+                            values={strips[index] ?? []}
+                            height={stripHeight}
+                            shade={shade(index)}
+                        />
+                    </View>
+                ))}
+
+                {clinicWide > 0 ? (
+                    <ClinicWideRow amount={lead === 'profit' ? -clinicWide : clinicWide} />
+                ) : null}
+
+                <View style={[styles.row, styles.total]} testID="stats-branch-total">
+                    <View style={styles.rowHead}>
+                        <Text variant="callout" weight="semibold" style={styles.rowName}>
+                            {t('Total')}
+                        </Text>
+                        {focus ? (
+                            <MoneyValue
+                                amount={focus[lead]}
+                                variant="headline"
+                                currencyVariant="caption"
+                                weight="semibold"
+                                tone={focus[lead] < 0 ? 'dueText' : 'ink'}
+                            />
+                        ) : null}
+                    </View>
+                    <Strip
+                        {...strip}
+                        values={totals}
+                        height={totalHeight}
+                        shade={color.ink}
+                        labels={labels}
+                    />
                 </View>
             </View>
-            <Text variant="footnote" tone="muted" style={styles.subtitle}>
-                {t('Profit, stacked by branch')}
-            </Text>
 
-            <View style={[styles.bars, { gap: points.length > 6 ? space[1.5] : space[2.5] }]}>
-                {points.map((point, i) => {
-                    const on = i === selected;
-                    const stack = heights[i] ?? [];
-                    return (
-                        <Pressable
-                            // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its position
-                            key={i}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: on }}
-                            accessibilityLabel={`${labels[i] ?? ''}, ${formatEgp(point.profit)}`}
-                            onPress={() => onSelect(i)}
-                            style={({ pressed }) => [
-                                styles.column,
-                                selected >= 0 && !on && styles.faded,
-                                pressed && styles.pressed,
-                            ]}
-                            testID={`stats-bar-${i}`}
-                        >
-                            <Text
-                                variant="caption"
-                                weight="bold"
-                                tone="ink2"
-                                numberOfLines={1}
-                                style={i === labelled ? styles.total : styles.hidden}
-                            >
-                                {formatEgp(point.profit, { compact: true, showCurrency: false })}
-                            </Text>
-                            <View style={styles.stack}>
-                                {[...stack.keys()].reverse().map((index) => {
-                                    const value = stack[index] ?? 0;
-                                    if (value <= 0) return null;
-                                    return (
-                                        <View
-                                            key={branches[index]?.branchId ?? index}
-                                            style={[
-                                                styles.segment,
-                                                {
-                                                    height: Math.max(
-                                                        MIN_SEGMENT,
-                                                        (value / tallest) * BAR_HEIGHT,
-                                                    ),
-                                                    backgroundColor: shade(index),
-                                                },
-                                            ]}
-                                        />
-                                    );
-                                })}
-                            </View>
+            {back ? (
+                <Text variant="footnote" tone="muted">
+                    {t('Tap the bar again to go back to {period}.', { period: back })}
+                </Text>
+            ) : hasSplit(points) ? (
+                <Text variant="footnote" tone="muted">
+                    {t('Tap a bar to see its split.')}
+                </Text>
+            ) : null}
+        </View>
+    );
+}
+
+function BranchHead({ name, line, shade }: { name: string; line: BranchLine | undefined; shade: string }) {
+    const t = useT();
+    const locale = useLocale();
+    const days = line
+        ? t(line.workingDays === 1 ? '{count} working day' : '{count} working days', {
+              count: line.workingDays,
+          })
+        : t('Closed');
+    const detail =
+        line?.perDay != null
+            ? `${days} · ${t('{amount} profit a day', {
+                  amount: `${line.perDay < 0 ? '\u200E' : ''}${formatEgp(line.perDay, { locale, showCurrency: false })}`,
+              })}`
+            : days;
+
+    return (
+        <View style={styles.rowHead}>
+            <View style={[styles.dot, { backgroundColor: shade }]} />
+            <View style={styles.rowName}>
+                <Text variant="subhead" weight="semibold" numberOfLines={1}>
+                    {name}
+                </Text>
+                <Text variant="footnote" tone="muted" numberOfLines={1}>
+                    {detail}
+                </Text>
+            </View>
+            {line ? (
+                <MoneyValue
+                    amount={line[line.lead]}
+                    variant="subhead"
+                    weight="semibold"
+                    showCurrency={false}
+                    tone={line[line.lead] < 0 ? 'dueText' : 'ink'}
+                />
+            ) : (
+                <Text variant="subhead" tone="muted">
+                    –
+                </Text>
+            )}
+        </View>
+    );
+}
+
+function ClinicWideRow({ amount }: { amount: number }) {
+    const t = useT();
+    return (
+        <View style={[styles.row, styles.divided]} testID="stats-branch-clinic-wide">
+            <View style={styles.rowHead}>
+                <View style={[styles.dot, styles.hollow]} />
+                <View style={styles.rowName}>
+                    <Text variant="subhead" weight="medium" tone="ink2" numberOfLines={1}>
+                        {t('Clinic-wide')}
+                    </Text>
+                    <Text variant="footnote" tone="muted">
+                        {t('Expenses not tagged to a branch. Not split.')}
+                    </Text>
+                </View>
+                <MoneyValue
+                    amount={amount}
+                    variant="subhead"
+                    weight="medium"
+                    tone="ink2"
+                    showCurrency={false}
+                />
+            </View>
+        </View>
+    );
+}
+
+type StripProps = {
+    values: readonly (number | null)[];
+    height: number;
+    shade: string;
+    scale: number;
+    gap: number;
+    selected: number;
+    onSelect: (index: number) => void;
+    labels?: readonly string[];
+};
+
+function Strip({ values, height, shade, scale, gap, selected, onSelect, labels }: StripProps) {
+    const loss = values.some((value) => (value ?? 0) < 0);
+    return (
+        <View style={[styles.strip, { gap }]}>
+            {values.map((value, i) => {
+                const on = i === selected;
+                return (
+                    <Pressable
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its position
+                        key={i}
+                        accessible={labels !== undefined}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        accessibilityLabel={
+                            labels ? `${labels[i] ?? ''}, ${formatEgp(value ?? 0)}` : undefined
+                        }
+                        onPress={() => onSelect(i)}
+                        style={({ pressed }) => [
+                            styles.column,
+                            selected >= 0 && !on && styles.faded,
+                            pressed && styles.pressed,
+                        ]}
+                        testID={labels ? `stats-bar-${i}` : undefined}
+                    >
+                        <Bar amount={value ?? 0} height={height} shade={shade} scale={scale} loss={loss} />
+                        {labels ? (
                             <Text
                                 variant="caption"
                                 weight={on ? 'bold' : 'medium'}
@@ -191,108 +262,44 @@ export function BranchBars({
                             >
                                 {labels[i]}
                             </Text>
-                        </Pressable>
-                    );
-                })}
-            </View>
-
-            {focus ? (
-                <View style={styles.rows} testID="stats-branch-rows">
-                    <Text variant="footnote" tone="muted">
-                        {shareOf}
-                    </Text>
-                    {lines.map((line) => (
-                        <BranchFigures
-                            key={line.branchId}
-                            line={line}
-                            shade={shade(rank.get(line.branchId) ?? branches.length) ?? color.line}
-                        />
-                    ))}
-                    {focus.clinicWideExpenses > 0 ? (
-                        <View style={styles.row} testID="stats-branch-clinic-wide">
-                            <View style={styles.rowHead}>
-                                <View style={[styles.dot, styles.hollow]} />
-                                <Text
-                                    variant="subhead"
-                                    weight="semibold"
-                                    style={styles.rowName}
-                                    numberOfLines={1}
-                                >
-                                    {t('Clinic-wide')}
-                                </Text>
-                                <MoneyValue
-                                    amount={-focus.clinicWideExpenses}
-                                    variant="subhead"
-                                    currencyVariant="caption"
-                                    weight="semibold"
-                                    tone="dueText"
-                                />
-                            </View>
-                            <Text variant="footnote" tone="muted" style={styles.rowDetail}>
-                                {t('Expenses not tagged to a branch. Not split.')}
-                            </Text>
-                        </View>
-                    ) : null}
-                </View>
-            ) : null}
-
-            <View style={styles.note}>
-                {insight ? (
-                    <Text variant="subhead" tone="ink2">
-                        {insight}
-                    </Text>
-                ) : null}
-                {back ? (
-                    <Text variant="footnote" tone="muted">
-                        {t('Tap the bar again to go back to {period}.', { period: back })}
-                    </Text>
-                ) : hasSplit(points) ? (
-                    <Text variant="footnote" tone="muted">
-                        {t('Tap a bar to see its split.')}
-                    </Text>
-                ) : null}
-            </View>
+                        ) : null}
+                    </Pressable>
+                );
+            })}
         </View>
     );
 }
 
-function BranchFigures({ line, shade }: { line: BranchLine; shade: string }) {
-    const t = useT();
-    const locale = useLocale();
-    const money = (amount: number) =>
-        `${amount < 0 ? '\u200E' : ''}${formatEgp(amount, { locale, compact: true })}`;
-    const parts = (['profit', 'revenue', 'cost'] as const)
-        .filter((metric) => metric !== line.lead)
-        .map((metric) => `${t(METRIC_LABEL[metric])} ${money(line[metric])}`);
-    parts.push(
-        t(line.workingDays === 1 ? '{count} working day' : '{count} working days', {
-            count: line.workingDays,
-        }),
-    );
-    if (line.perDay !== null)
-        parts.push(t('{amount} profit per working day', { amount: money(line.perDay) }));
-
+function Bar({
+    amount,
+    height,
+    shade,
+    scale,
+    loss,
+}: {
+    amount: number;
+    height: number;
+    shade: string;
+    scale: number;
+    loss: boolean;
+}) {
+    const size = (cap: number) => Math.min(cap, Math.max(MIN_BAR, Math.abs(amount) * scale));
     return (
-        <View style={styles.row} testID={`stats-branch-row-${line.branchId}`}>
-            <View style={styles.rowHead}>
-                <View style={[styles.dot, { backgroundColor: shade }]} />
-                <Text variant="subhead" weight="semibold" style={styles.rowName} numberOfLines={1}>
-                    {line.name}
-                </Text>
-                <Text variant="caption" tone="muted">
-                    {t(METRIC_LABEL[line.lead])}
-                </Text>
-                <MoneyValue
-                    amount={line[line.lead]}
-                    variant="subhead"
-                    currencyVariant="caption"
-                    weight="bold"
-                    tone={line.lead === 'profit' && line.profit < 0 ? 'dueText' : 'ink'}
+        <View style={styles.bars}>
+            <View style={[styles.gain, { height }]}>
+                <View
+                    style={
+                        amount > 0
+                            ? [styles.bar, { height: size(height), backgroundColor: shade }]
+                            : styles.stub
+                    }
                 />
             </View>
-            <Text variant="footnote" tone="muted" style={styles.rowDetail}>
-                {parts.join(' · ')}
-            </Text>
+            {loss ? (
+                <View style={styles.lossRoom}>
+                    {amount < 0 ? <View style={[styles.loss, { height: size(LOSS_HEIGHT) }]} /> : null}
+                </View>
+            ) : null}
         </View>
     );
 }
@@ -307,30 +314,23 @@ const styles = StyleSheet.create({
         backgroundColor: color.surface,
     },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
-    legend: { flexDirection: 'row', flexShrink: 1, gap: space[3] },
-    legendItem: { flexDirection: 'row', alignItems: 'center', gap: space[1], flexShrink: 1 },
-    dot: { width: 8, height: 8, borderRadius: radius.full },
-    subtitle: { marginTop: -space[2.5] },
-    bars: { flexDirection: 'row', alignItems: 'flex-end', height: BAR_HEIGHT + 54 },
-    column: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: space[1.5] },
-    faded: { opacity: 0.35 },
-    pressed: { transform: [{ scale: 0.94 }] },
-    total: { alignSelf: 'stretch', textAlign: 'center' },
-    hidden: { alignSelf: 'stretch', textAlign: 'center', opacity: 0 },
-    stack: { alignSelf: 'stretch', alignItems: 'center', gap: 2, paddingHorizontal: 3 },
-    segment: { width: '100%', maxWidth: BAR_MAX_WIDTH, borderRadius: 6 },
-    label: { alignSelf: 'stretch', textAlign: 'center' },
     rows: { gap: space[2.5] },
-    row: { gap: space[0.5] },
+    row: { gap: space[2] },
+    divided: { paddingBottom: space[2.5], borderBottomWidth: 1, borderBottomColor: color.hair },
+    total: { paddingTop: space[3], borderTopWidth: 1.5, borderTopColor: color.ink },
     rowHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
     rowName: { flex: 1, minWidth: 0 },
-    rowDetail: { paddingStart: space[4] },
+    dot: { width: 8, height: 8, borderRadius: radius.full },
     hollow: { borderWidth: 1.5, borderColor: color.muted, backgroundColor: color.transparent },
-    note: {
-        gap: space[1],
-        paddingVertical: space[3],
-        paddingHorizontal: space[3.5],
-        borderRadius: radius.lg,
-        backgroundColor: color.surface2,
-    },
+    strip: { flexDirection: 'row' },
+    column: { flex: 1, alignItems: 'center', gap: space[1] },
+    faded: { opacity: 0.35 },
+    pressed: { transform: [{ scale: 0.94 }] },
+    gain: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' },
+    bar: { width: '100%', maxWidth: BAR_MAX_WIDTH, borderRadius: 4 },
+    stub: { width: '100%', maxWidth: BAR_MAX_WIDTH, height: 2, borderRadius: 1, backgroundColor: color.line },
+    bars: { alignSelf: 'stretch' },
+    lossRoom: { alignSelf: 'stretch', alignItems: 'center', height: LOSS_HEIGHT },
+    loss: { width: '100%', maxWidth: BAR_MAX_WIDTH, borderRadius: 2, backgroundColor: color.due },
+    label: { alignSelf: 'stretch', textAlign: 'center' },
 });
