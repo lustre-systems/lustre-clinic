@@ -1,6 +1,6 @@
 import { type FaqAudience, type FaqFilter, visibleTo } from './faq';
 
-export type WhatsNewArt = 'selfFill' | 'faq';
+export type WhatsNewArt = 'selfFill' | 'expenses' | 'faq';
 
 export type WhatsNewSlide = {
     id: string;
@@ -33,6 +33,18 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
                     'Press and hold to take it back, check the answers, then Save.',
                 ],
                 faqId: 'self-fill',
+            },
+            {
+                id: 'stats-expenses',
+                audience: 'doctor',
+                art: 'expenses',
+                title: 'Expenses and branches in Stats',
+                steps: [
+                    'On Stats, tap Add expense on the Cost card to enter the lab bill, rent or any monthly cost.',
+                    'Expenses come off the profit in This month, This year and All time.',
+                    'The Branches card shows each branch’s profit, with a bar for every point. Tap a bar to see it.',
+                ],
+                faqId: 'expenses',
             },
             {
                 id: 'faq',
