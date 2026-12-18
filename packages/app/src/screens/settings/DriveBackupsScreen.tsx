@@ -12,6 +12,7 @@ import {
     LocalStoreError,
     listDriveBackups,
     type PickedClinic,
+    RecoveryCodeError,
     startLocalModeFrom,
     unlinkDrive,
     useTRPC,
@@ -19,6 +20,7 @@ import {
 import { formatStamp } from '../../components/domain';
 import { Button, Card, SectionLabel, Sheet, usePendingAction } from '../../components/ui';
 import { useLocale, useT } from '../../i18n';
+import { RecoveryCodePrompt } from '../../recovery';
 import { unregisterDriveBackupTask } from '../../shell/driveBackupTask';
 import { signInToDrive } from '../../shell/driveSignIn';
 import { color, space, Text } from '../../theme';
@@ -70,13 +72,21 @@ export function DriveBackupsScreen({ onBack }: { onBack: () => void }) {
         await refresh();
     });
 
-    const restore = usePendingAction(async (backup: DriveBackup) => {
+    const [askCode, setAskCode] = useState<{ backup: DriveBackup; wrong: boolean } | null>(null);
+
+    const restore = usePendingAction(async (backup: DriveBackup, code?: string) => {
         setConfirm(null);
         setMessage(null);
         try {
-            const picked: PickedClinic = await fetchDriveBackup(backup.id);
+            const picked: PickedClinic = await fetchDriveBackup(backup.id, code);
+            setAskCode(null);
             await startLocalModeFrom(picked);
         } catch (error) {
+            if (error instanceof RecoveryCodeError) {
+                setAskCode({ backup, wrong: error.kind === 'wrong' });
+                return;
+            }
+            setAskCode(null);
             setMessage(
                 error instanceof LocalStoreError
                     ? 'That file is not a Lustre clinic, or this version of the app cannot read it.'
@@ -265,6 +275,17 @@ export function DriveBackupsScreen({ onBack }: { onBack: () => void }) {
             >
                 {null}
             </Sheet>
+
+            <RecoveryCodePrompt
+                key={askCode?.backup.id ?? 'none'}
+                visible={askCode !== null}
+                wrong={askCode?.wrong ?? false}
+                busy={restore.pending}
+                onSubmit={(code) => {
+                    if (askCode) restore.run(askCode.backup, code);
+                }}
+                onClose={() => setAskCode(null)}
+            />
         </Pane>
     );
 }

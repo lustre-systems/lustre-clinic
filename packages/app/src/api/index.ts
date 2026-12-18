@@ -19,6 +19,7 @@ export {
     backUpIfDue,
     backUpToDrive,
     becomeInDemo,
+    confirmVault,
     DRIVE_SCOPE,
     type DriveBackup,
     DriveError,
@@ -32,13 +33,19 @@ export {
     LocalStoreError,
     linkDrive,
     listDriveBackups,
+    localStoreLocked,
     type PickedClinic,
+    RecoveryCodeError,
+    readVault,
     resetDemoData,
+    setLockedStoreAside,
     startLocalMode,
     startLocalModeFrom,
     unlinkDrive,
+    unlockLocalStore,
     useDemoMode,
     useDeviceBackend,
+    useRecoveryCodeOwed,
 } from './demo';
 export { classifyError, errorCodeOf, isOffline, isSlotOverlap } from './errors';
 export { onLicenseRefusal } from './license';

@@ -12,6 +12,7 @@ import {
     useVisitCompletedNotices,
     useVisitFinishAction,
 } from '../notifications';
+import { RecoveryCodeNudge } from '../recovery';
 import { noteScreen, renderErrorReporter, useCrashReportRole } from '../reporting';
 import { DayScreen, DoctorDayScreen, type OpenBookingRequest, useSavedScheduleWriter } from '../screens/day';
 import { type OpenRecordRequest, PatientsCluster, useInvalidatePatients } from '../screens/patients';
@@ -58,6 +59,7 @@ export function AppShell() {
     const [remindersAsked, setRemindersAsked] = useState(0);
     const [toast, setToast] = useState<string | null>(null);
     const [licenseAsked, setLicenseAsked] = useState(0);
+    const [recoveryAsked, setRecoveryAsked] = useState(0);
 
     const local = useDeviceBackend().backend === 'local';
     useDailyDriveBackup(local);
@@ -152,6 +154,12 @@ export function AppShell() {
         setLicenseAsked((n) => n + 1);
     }, [reveal]);
 
+    const openRecoveryCode = useCallback(() => {
+        setBooking(false);
+        reveal('settings');
+        setRecoveryAsked((n) => n + 1);
+    }, [reveal]);
+
     const openFromDoctorDay = useCallback((patientId: string) => openRecord(patientId, 'Day'), [openRecord]);
     const openFromDay = useCallback(
         (patientId: string, said?: string, backLabel?: string) =>
@@ -189,6 +197,7 @@ export function AppShell() {
                     back={stacks.day}
                 >
                     <NotificationsBanner />
+                    {local ? <RecoveryCodeNudge onOpen={openRecoveryCode} /> : null}
                     {local ? <BackupsNudge onOpen={() => setTab('settings')} snoozable /> : null}
                     <ApkUpdateBanner />
                     {role === 'doctor' ? (
@@ -238,7 +247,11 @@ export function AppShell() {
                     mounted={visited.includes('settings')}
                     back={stacks.settings}
                 >
-                    <SettingsScreen goHome={home.settings} openLicense={licenseAsked} />
+                    <SettingsScreen
+                        goHome={home.settings}
+                        openLicense={licenseAsked}
+                        openRecoveryCode={recoveryAsked}
+                    />
                 </Pane>
 
                 <Toast

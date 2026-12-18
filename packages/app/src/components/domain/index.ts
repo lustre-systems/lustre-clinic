@@ -2,6 +2,7 @@ export type { BottomTabBarProps, TabKey } from './BottomTabBar';
 export { BottomTabBar, showsStats } from './BottomTabBar';
 export type { BrandMarkProps } from './BrandMark';
 export { BrandMark } from './BrandMark';
+export { CodeField } from './CodeField';
 export type { Clock12 } from './clock';
 export {
     clock12,

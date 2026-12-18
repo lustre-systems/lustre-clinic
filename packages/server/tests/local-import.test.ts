@@ -2,11 +2,15 @@ import { Database } from 'bun:sqlite';
 import { beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import {
     DEFAULT_REMINDER_TEMPLATE,
+    deriveClinicKeys,
     ERROR_CODE,
+    formatRecoveryCode,
     LAB_EXPENSE_CATEGORY_ID,
     LOCAL_CLINIC_FORMAT,
     LOCAL_CLINIC_TABLES_SQL,
     LOCAL_CLINIC_VERSION,
+    RECOVERY_CODE_BYTES,
+    sealEnvelope,
 } from '@lustre/shared';
 import { balanceService } from '../src/modules/balance/balance.service.ts';
 import { branchService } from '../src/modules/branch/branch.service.ts';
@@ -291,6 +295,23 @@ describe('importing a clinic kept on one phone', () => {
         ]) {
             await expectAppError(ERROR_CODE.VALIDATION, async () => parseLocalClinicFile(raw));
         }
+    });
+
+    test("opens a phone's sealed Drive backup with its recovery code, and only with it", async () => {
+        const secret = Uint8Array.from({ length: RECOVERY_CODE_BYTES }, (_, index) => index + 1);
+        const code = formatRecoveryCode(secret);
+        const sealed = sealEnvelope(
+            fileOf(phoneClinic().db),
+            deriveClinicKeys(secret).backup,
+            new Uint8Array(12),
+        );
+
+        await expectAppError(ERROR_CODE.VALIDATION, async () => parseLocalClinicFile(sealed));
+        const other = formatRecoveryCode(new Uint8Array(RECOVERY_CODE_BYTES));
+        await expectAppError(ERROR_CODE.VALIDATION, async () => parseLocalClinicFile(sealed, other));
+
+        await importLocalClinic(parseLocalClinicFile(sealed, code.toLowerCase()));
+        expect(await count('patients')).toBeGreaterThan(0);
     });
 
     test('leaves nothing behind when a row is refused part way', async () => {

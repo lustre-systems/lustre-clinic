@@ -1438,6 +1438,44 @@ export const COPY_AR = {
     '{size} KB': '{size} كيلوبايت',
     Restore: 'استعادة',
     'Restore this backup?': 'استعادة هذه النسخة؟',
+    'Recovery code': 'رمز الاسترداد',
+    'Written down': 'مكتوب على ورق',
+    'Not written down yet': 'لم يُكتب بعد',
+    Show: 'عرض',
+    'Show the code': 'عرض الرمز',
+    'Show the code again': 'عرض الرمز مرة أخرى',
+    "I've written it down": 'كتبته',
+    'Unlock to see the recovery code': 'افتح قفل الهاتف لرؤية رمز الاسترداد',
+    'Group {group}': 'المجموعة {group}',
+    "The clinic's records on this phone and its Google Drive backups are locked with this code. Write it on paper and keep it away from the phone.":
+        'سجلات العيادة على هذا الهاتف ونسخها الاحتياطية في Google Drive مقفلة بهذا الرمز. اكتبه على ورقة واحفظها بعيدًا عن الهاتف.',
+    'Without it, a backup cannot be opened on a new phone. Lustre does not keep a copy, so it cannot be sent again.':
+        'بدونه لا يمكن فتح أي نسخة احتياطية على هاتف جديد. لا تحتفظ Lustre بنسخة منه، لذلك لا يمكن إرساله مرة أخرى.',
+    'Type group {group} of the code from what you wrote down, to check it is right.':
+        'اكتب المجموعة {group} من الرمز كما كتبتها على الورقة، للتأكد من أنها صحيحة.',
+    'That is not group {group} of the code. Check what you wrote down.':
+        'هذه ليست المجموعة {group} من الرمز. راجع ما كتبته.',
+    'This clinic has no recovery code yet. It is made when the clinic first opens.':
+        'لا يوجد رمز استرداد لهذه العيادة بعد. يُنشأ عند فتح العيادة أول مرة.',
+    "Write down the clinic's recovery code. Without it, its backups cannot be opened on another phone.":
+        'اكتب رمز استرداد العيادة. بدونه لا يمكن فتح نسخها الاحتياطية على هاتف آخر.',
+    'Type the recovery code': 'اكتب رمز الاسترداد',
+    'This backup is locked. It opens with the recovery code written down when the clinic was set up.':
+        'هذه النسخة مقفلة. تُفتح برمز الاسترداد الذي كُتب عند إعداد العيادة.',
+    'Open the backup': 'فتح النسخة',
+    'That code does not open this backup. Check each group.': 'هذا الرمز لا يفتح هذه النسخة. راجع كل مجموعة.',
+    "Capital letters and dashes don't matter.": 'لا تهم الحروف الكبيرة ولا الشرطات.',
+    "Type the clinic's recovery code": 'اكتب رمز استرداد العيادة',
+    'This phone lost the key it opens the clinic with, so the recovery code you wrote down is needed once. Nothing was deleted.':
+        'فقد هذا الهاتف المفتاح الذي يفتح به العيادة، لذلك يلزم رمز الاسترداد الذي كتبته مرة واحدة. لم يُحذف شيء.',
+    'Open the clinic': 'فتح العيادة',
+    "I don't have the code": 'ليس معي الرمز',
+    'That code does not open this clinic. Check each group.':
+        'هذا الرمز لا يفتح هذه العيادة. راجع كل مجموعة.',
+    'Start a new clinic on this phone?': 'بدء عيادة جديدة على هذا الهاتف؟',
+    'The locked clinic stays on the phone, whole, and opens again if the code is found. The new clinic starts empty. Its Google Drive backups need their own code too.':
+        'تبقى العيادة المقفلة كاملة على الهاتف، وتُفتح من جديد إذا وُجد الرمز. تبدأ العيادة الجديدة فارغة، ونسخها الاحتياطية في Google Drive تحتاج رمزها هي أيضًا.',
+    'Start a new clinic': 'بدء عيادة جديدة',
     'The clinic on this phone is replaced by this backup. Anything saved since then is set aside on the phone, not kept in the clinic.':
         'ستحل هذه النسخة محل العيادة على هذا الهاتف. ما حُفظ بعدها يُنحّى جانبًا على الهاتف ولا يبقى في العيادة.',
     'Delete backups from Drive': 'حذف النسخ من Drive',

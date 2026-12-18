@@ -4,9 +4,10 @@ import { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ApiProvider, clinicGeneration, subscribeToDataReset } from './src/api';
+import { ApiProvider, clinicGeneration, subscribeToDataReset, useDeviceBackend } from './src/api';
 import { ErrorBoundary } from './src/components/ui';
 import { LocaleProvider, useT } from './src/i18n';
+import { UnlockClinicScreen, useLocalStoreLock } from './src/recovery';
 import { renderErrorReporter } from './src/reporting';
 import {
     AppShell,
@@ -44,6 +45,8 @@ function LocalizedRoot({ showSetup }: { showSetup: boolean }) {
     const clinic = useSyncExternalStore(subscribeToDataReset, clinicGeneration);
     const t = useT();
     const join = usePendingJoin();
+    const local = useDeviceBackend().backend === 'local';
+    const lock = useLocalStoreLock(!showSetup && local);
     return (
         <ErrorBoundary
             title={t('The app stopped')}
@@ -54,7 +57,13 @@ function LocalizedRoot({ showSetup }: { showSetup: boolean }) {
         >
             <SafeAreaView style={styles.screen} edges={['top']}>
                 <DevBanner />
-                {showSetup ? <SetupScreen key={join?.server ?? ''} /> : <AppShell key={clinic} />}
+                {showSetup ? (
+                    <SetupScreen key={join?.server ?? ''} />
+                ) : lock.locked ? (
+                    <UnlockClinicScreen onOpened={lock.recheck} />
+                ) : (
+                    <AppShell key={clinic} />
+                )}
                 <UpdateScreen />
                 <StatusBar style="dark" />
             </SafeAreaView>

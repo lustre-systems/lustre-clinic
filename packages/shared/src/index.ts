@@ -1,4 +1,5 @@
 export * from './clinicTime.ts';
+export * from './clinicVault.ts';
 export { BUNDLED_CLINIC_ZONE } from './clinicZone.bundled.ts';
 export * from './constants.ts';
 export * from './dates.ts';

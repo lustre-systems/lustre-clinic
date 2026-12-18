@@ -1,15 +1,19 @@
 import { Database } from 'bun:sqlite';
 import {
     assembleLocalClinicFile,
+    deriveClinicKeys,
     ERROR_CODE,
     isAcceptableGzip,
+    isEnvelope,
     LOCAL_CLINIC_META_SQL,
     LOCAL_CLINIC_ROWS_SQL,
     type LocalClinicFile,
     localClinicFileSchema,
+    parseRecoveryCode,
 } from '@lustre/shared';
 import { sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
+import { decrypt } from '../../backup/crypto.ts';
 import { db, type Executor } from '../../db/index.ts';
 import {
     appointmentProcedures,
@@ -44,7 +48,21 @@ export interface LocalImportSummary {
     payments: number;
 }
 
-export function parseLocalClinicFile(gzipped: Uint8Array): LocalClinicFile {
+// A phone's Drive backup is sealed with a key from the clinic's recovery code; an exported file
+// or an older backup is plain gzip.
+function unsealed(file: Uint8Array, recoveryCode: string | undefined): Uint8Array {
+    if (!isEnvelope(file)) return file;
+    const secret = recoveryCode ? parseRecoveryCode(recoveryCode) : null;
+    if (!secret) throw new AppError(ERROR_CODE.VALIDATION, 'the clinic file needs its recovery code');
+    try {
+        return decrypt(file, Buffer.from(deriveClinicKeys(secret).backup));
+    } catch {
+        throw new AppError(ERROR_CODE.VALIDATION, 'the recovery code does not open this clinic file');
+    }
+}
+
+export function parseLocalClinicFile(file: Uint8Array, recoveryCode?: string): LocalClinicFile {
+    const gzipped = unsealed(file, recoveryCode);
     let assembled: unknown;
     try {
         if (!isAcceptableGzip(gzipped)) throw new Error('not gzip');

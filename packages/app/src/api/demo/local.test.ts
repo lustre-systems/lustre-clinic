@@ -28,7 +28,7 @@ class MemoryFile {
     ) {}
 
     get exists(): boolean {
-        return files.has(this.name);
+        return files.has(this.name) || databases.has(this.name);
     }
 
     textSync(): string {
@@ -53,6 +53,13 @@ class MemoryFile {
     }
 
     moveSync(target: MemoryFile): void {
+        const database = databases.get(this.name);
+        if (database) {
+            databases.set(target.name, database);
+            databases.delete(this.name);
+            if (target.name === STORE) sqlite = database.db;
+            return;
+        }
         files.set(target.name, files.get(this.name) ?? '');
         files.delete(this.name);
     }
@@ -63,6 +70,7 @@ class MemoryFile {
 
     delete(): void {
         files.delete(this.name);
+        databases.delete(this.name);
     }
 }
 
@@ -71,29 +79,84 @@ mock.module('expo-file-system', () => ({
     Paths: { document: 'documents', cache: 'cache' },
 }));
 
-const sqlite = new Database(':memory:');
+// Each database file is a bun:sqlite database standing in for SQLCipher: it remembers the key it
+// was first used with, and a connection keyed otherwise fails as SQLCipher does.
+const STORE = 'lustre-clinic.db';
+const PLAIN_STORE = 'lustre-local.db';
+interface DatabaseFile {
+    db: Database;
+    key: string | null | undefined;
+}
+const databases = new Map<string, DatabaseFile>();
+let sqlite = new Database(':memory:');
 
-function opened(database: Database) {
+function opened(database: Database, file?: DatabaseFile) {
+    let key: string | null = null;
+    const check = () => {
+        if (!file) return;
+        if (file.key === undefined) file.key = key;
+        if (file.key !== key) throw new Error('file is not a database');
+    };
     return {
-        execSync: (source: string) => database.exec(source),
+        execSync: (source: string) => {
+            const keyed = /^PRAGMA key = "x'([0-9a-f]+)'";$/.exec(source.trim());
+            if (keyed) {
+                key = keyed[1] as string;
+                return;
+            }
+            check();
+            database.exec(source);
+        },
         runSync: (source: string, params: string[] = []) => {
+            check();
             if (writesFail && !source.startsWith('DELETE')) throw new Error('disk full');
             return database.query(source).run(...params);
         },
-        getAllSync: (source: string) => database.query(source).all(),
-        getFirstSync: (source: string, params: string[]) => database.query(source).get(...params),
-        withTransactionSync: (task: () => void) => database.transaction(task)(),
+        getAllSync: (source: string) => {
+            check();
+            return database.query(source).all();
+        },
+        getFirstSync: (source: string, params: string[] = []) => {
+            check();
+            return database.query(source).get(...params);
+        },
+        withTransactionSync: (task: () => void) => {
+            check();
+            database.transaction(task)();
+        },
         serializeSync: () => database.serialize(),
-        closeSync: () => database.close(),
+        closeSync: () => {
+            if (!file) database.close();
+        },
     };
 }
 
+function databaseFile(name: string): DatabaseFile {
+    let found = databases.get(name);
+    if (!found) {
+        found = { db: name === STORE ? sqlite : new Database(':memory:'), key: undefined };
+        databases.set(name, found);
+    }
+    return found;
+}
+
 mock.module('expo-sqlite', () => ({
-    openDatabaseSync: (name: string) => opened(name === ':memory:' ? new Database(':memory:') : sqlite),
+    defaultDatabaseDirectory: 'sqlite',
+    openDatabaseSync: (name: string) => {
+        if (name === ':memory:') return opened(new Database(':memory:'));
+        const found = databaseFile(name);
+        return opened(found.db, found);
+    },
     deserializeDatabaseSync: (bytes: Uint8Array) => opened(Database.deserialize(bytes)),
 }));
 
+mock.module('expo-crypto', () => ({
+    getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
+}));
+
 function resetStore(): void {
+    databases.clear();
+    sqlite = new Database(':memory:');
     sqlite.exec(`
         DROP TABLE IF EXISTS clinic_rows;
         DROP TABLE IF EXISTS clinic_meta;
@@ -112,6 +175,7 @@ function storedRows<T>(table: string): T[] {
 const secure = new Map<string, string>();
 mock.module('expo-secure-store', () => ({
     getItem: (key: string) => secure.get(key) ?? null,
+    setItem: (key: string, value: string) => void secure.set(key, value),
     setItemAsync: (key: string, value: string) => Promise.resolve(void secure.set(key, value)),
     deleteItemAsync: (key: string) => Promise.resolve(void secure.delete(key)),
 }));
@@ -163,7 +227,8 @@ function fetchMock(url: string, init?: FetchInit): ReturnType<typeof reply> {
         }
         if (url.includes('/upload/')) {
             const body = init?.body as Uint8Array;
-            const start = indexOfBytes(body, new Uint8Array([0x1f, 0x8b]));
+            const marker = new TextEncoder().encode('application/octet-stream\r\n\r\n');
+            const start = indexOfBytes(body, marker) + marker.length;
             const bytes = body.slice(start, body.length - '\r\n--lustre-clinic-backup--'.length);
             drive.uploads += 1;
             const name = /"name":"([^"]+)"/.exec(new TextDecoder().decode(body.slice(0, start)))?.[1] ?? '';
@@ -191,7 +256,15 @@ function fetchMock(url: string, init?: FetchInit): ReturnType<typeof reply> {
 const { createTRPCClient } = await import('@trpc/client');
 const { demoLink } = await import('./link');
 const { startLocalMode, startLocalModeFrom } = await import('./index');
-const { clinicSnapshot, pickedFromSnapshot, storeHasRecords } = await import('./local');
+const {
+    clinicSnapshot,
+    closeStore,
+    localStoreLocked,
+    pickedFromSnapshot,
+    setLockedStoreAside,
+    storeHasRecords,
+    unlockLocalStore,
+} = await import('./local');
 const {
     backUpIfDue,
     backUpToDrive,
@@ -208,8 +281,17 @@ const { freshLocalDb, hasRecords, LocalStoreError, parseLocal, serializeLocal } 
     './localFormat'
 );
 const { seedDemoDb } = await import('./seed');
-const { LAB_EXPENSE_CATEGORY_ID, LOCAL_CLINIC_TABLES_SQL, LOCAL_CLINIC_VERSION, localClinicFileSchema } =
-    await import('@lustre/shared');
+const { keysOf, readVault } = await import('./vault');
+const {
+    LAB_EXPENSE_CATEGORY_ID,
+    LOCAL_CLINIC_TABLES_SQL,
+    LOCAL_CLINIC_VERSION,
+    localClinicFileSchema,
+    formatRecoveryCode,
+    openEnvelope,
+    RECOVERY_CODE_BYTES,
+    sealEnvelope,
+} = await import('@lustre/shared');
 const { credentialToken } = await import('../credential');
 const { clinicGeneration } = await import('../dataReset');
 const { noteDriveLink, noteLastDriveBackupAt } = await import('./exported');
@@ -223,6 +305,13 @@ async function pickClinicFile() {
 }
 
 const LEGACY = 'lustre-local.json';
+
+/** Opens what the phone sealed, with the key its recovery code gives. */
+function unsealed(bytes: Uint8Array): Uint8Array {
+    const vault = readVault();
+    if (!vault) throw new Error('no vault');
+    return openEnvelope(bytes, vault.keys.backup);
+}
 const STORED = 'SELECT count(*) AS n FROM clinic_rows';
 
 function relaunch(): void {
@@ -234,6 +323,7 @@ beforeEach(async () => {
     stored.clear();
     files.clear();
     writesFail = false;
+    closeStore();
     resetStore();
     pickable = '';
     secure.clear();
@@ -570,7 +660,7 @@ describe('backups to Google Drive', () => {
 
         await backUpToDrive();
         const [backup] = await listDriveBackups();
-        expect(backup?.name).toMatch(/^lustre-clinic-\d{4}-\d{2}-\d{2}\.db\.gz$/);
+        expect(backup?.name).toMatch(/^lustre-clinic-\d{4}-\d{2}-\d{2}\.db\.enc$/);
 
         const picked = await fetchDriveBackup(backup?.id ?? '');
         expect(picked.db.patients.map((row) => row.ref)).toEqual(['1']);
@@ -767,7 +857,7 @@ describe('backups to Google Drive', () => {
 
         await unlinkDrive();
 
-        expect(secure.size).toBe(0);
+        expect(secure.has('lustre.drive.link')).toBe(false);
         expect(drive.revoked).toEqual(['token=refresh']);
         expect(drive.files).toHaveLength(1);
         expect((await client.backup.status.query()).offsite.configured).toBe(false);
@@ -781,7 +871,7 @@ describe('backups to Google Drive', () => {
 
         await unlinkDrive();
 
-        expect(secure.size).toBe(0);
+        expect(secure.has('lustre.drive.link')).toBe(false);
         expect(await backUpIfDue()).toBe(false);
     });
 
@@ -790,7 +880,7 @@ describe('backups to Google Drive', () => {
         await backUpToDrive();
 
         const stored = JSON.stringify(sqlite.query('SELECT * FROM clinic_meta').all());
-        const raw = new TextDecoder().decode(gunzipSync(drive.files[0]?.bytes ?? new Uint8Array()));
+        const raw = new TextDecoder().decode(gunzipSync(unsealed(drive.files[0]?.bytes ?? new Uint8Array())));
 
         expect(stored).not.toContain('refresh');
         expect(raw).not.toContain('refresh');
@@ -909,7 +999,10 @@ describe('a clinic file brought back', () => {
         expect(picked?.replaces).toBe(true);
         if (picked) await startLocalModeFrom(picked);
 
-        expect(files.get('lustre-local.replaced.json')).toBe('{cut off');
+        expect(new TextDecoder().decode(unsealed(files.get('lustre-local.replaced.enc') as Uint8Array))).toBe(
+            '{cut off',
+        );
+        expect(files.has('lustre-local.replaced.json')).toBe(false);
         expect(storedRows('patients')).toHaveLength(1);
     });
 
@@ -925,6 +1018,148 @@ describe('a clinic file brought back', () => {
         if (second) await startLocalModeFrom(second);
 
         expect(storedRows('patients')).toEqual([]);
-        expect(parseLocal(String(files.get('lustre-local.replaced.json'))).patients).toHaveLength(1);
+        const aside = unsealed(files.get('lustre-local.replaced.enc') as Uint8Array);
+        expect(parseLocal(new TextDecoder().decode(aside)).patients).toHaveLength(1);
+    });
+});
+
+describe('the clinic encrypted on the phone', () => {
+    const hex = (key: Uint8Array) => Buffer.from(key).toString('hex');
+    const codeOf = (fill: number) => formatRecoveryCode(new Uint8Array(RECOVERY_CODE_BYTES).fill(fill));
+
+    function plainStoreOf(db: ReturnType<typeof anotherPhonesClinic>): Database {
+        return Database.deserialize(gunzipSync(clinicSnapshot(db, EXPORTED_AT)));
+    }
+
+    function holdVault(code: string, previous: string | null = null): void {
+        secure.set('lustre.recovery', JSON.stringify({ code, confirmedAt: null, previous }));
+    }
+
+    function patientsInStore(): number {
+        return storedRows('patients').length;
+    }
+
+    it('keys a new clinic with its recovery code, and owes the doctor the written-down check', async () => {
+        await startLocalMode();
+
+        const vault = readVault();
+        expect(vault?.code).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){5}$/);
+        expect(vault?.confirmed).toBe(false);
+        expect(databases.get(STORE)?.key).toBe(hex(vault?.keys.database ?? new Uint8Array()));
+    });
+
+    it('copies a plain store from before into the encrypted one, then deletes the plain one', async () => {
+        databases.set(PLAIN_STORE, { db: plainStoreOf(anotherPhonesClinic()), key: null });
+
+        await startLocalMode();
+
+        expect(databases.has(PLAIN_STORE)).toBe(false);
+        expect(databases.get(STORE)?.key).toBe(hex(readVault()?.keys.database ?? new Uint8Array()));
+        expect(storedRows('patients')).toHaveLength(1);
+        const branches = await client.branch.list.query({ includeInactive: true });
+        expect(branches.map((branch) => branch.name)).toEqual(['Dokki']);
+    });
+
+    it('finishes a copy that was cut off after it was written, and drops one that was not', async () => {
+        const code = codeOf(1);
+        holdVault(code);
+        const key = hex(keysOf(code).database);
+        databases.set(PLAIN_STORE, { db: plainStoreOf(anotherPhonesClinic()), key: null });
+        const half = plainStoreOf(freshLocalDb());
+        databases.set('lustre-clinic.next.db', { db: half, key });
+
+        await startLocalMode();
+        // No sealedAt: the half-written copy is dropped and the plain store copied again.
+        expect(storedRows('patients')).toHaveLength(1);
+        expect(databases.has('lustre-clinic.next.db')).toBe(false);
+        expect(databases.has(PLAIN_STORE)).toBe(false);
+    });
+
+    it('puts a finished copy in place when the crash came before the rename', async () => {
+        const code = codeOf(2);
+        holdVault(code);
+        const finished = plainStoreOf(anotherPhonesClinic());
+        finished.query('INSERT INTO clinic_meta (key, value) VALUES (?, ?)').run('sealedAt', 'now');
+        databases.set('lustre-clinic.next.db', { db: finished, key: hex(keysOf(code).database) });
+        databases.set(PLAIN_STORE, { db: plainStoreOf(freshLocalDb()), key: null });
+
+        await startLocalMode();
+
+        expect(storedRows('patients')).toHaveLength(1);
+        expect(databases.has(PLAIN_STORE)).toBe(false);
+    });
+
+    it('locks when the keystore lost the code, and opens again with the written-down code', async () => {
+        await startLocalModeFrom(pickedFromSnapshot(anotherPhonesExport()));
+        const code = readVault()?.code ?? '';
+        await disableLocalMode();
+        closeStore();
+        secure.delete('lustre.recovery');
+
+        expect(localStoreLocked()).toBe(true);
+        expect(unlockLocalStore(codeOf(9))).toBe(false);
+        expect(unlockLocalStore('not a code')).toBe(false);
+        expect(unlockLocalStore(code.toLowerCase().replace(/-/g, ' '))).toBe(true);
+
+        expect(localStoreLocked()).toBe(false);
+        expect(readVault()).toMatchObject({ code, confirmed: true });
+        expect(patientsInStore()).toBe(1);
+    });
+
+    it('sets a store nobody can open aside, whole, and starts a clinic under a new code', async () => {
+        await startLocalMode();
+        await disableLocalMode();
+        closeStore();
+        secure.delete('lustre.recovery');
+        expect(localStoreLocked()).toBe(true);
+
+        setLockedStoreAside();
+
+        expect([...databases.keys()].some((name) => /^lustre-clinic\.locked-\d+\.db$/.test(name))).toBe(true);
+        expect(localStoreLocked()).toBe(false);
+        expect(readVault()?.code).toBeDefined();
+    });
+
+    it("asks for another clinic's code to restore its backup, and then keeps that code", async () => {
+        await startLocalMode();
+        await linkDrive('refresh', 'access');
+        const theirs = codeOf(3);
+        const sealed = sealEnvelope(anotherPhonesExport(), keysOf(theirs).backup, new Uint8Array(12));
+        drive.files.push({
+            id: 'theirs',
+            name: 'lustre-clinic-2026-09-28.db.enc',
+            createdTime: EXPORTED_AT.toISOString(),
+            size: String(sealed.length),
+            bytes: sealed,
+        });
+
+        await expect(fetchDriveBackup('theirs')).rejects.toMatchObject({ kind: 'needed' });
+        await expect(fetchDriveBackup('theirs', codeOf(4))).rejects.toMatchObject({ kind: 'wrong' });
+        const picked = await fetchDriveBackup('theirs', theirs.toLowerCase());
+        await startLocalModeFrom(picked);
+
+        expect(readVault()).toMatchObject({ code: theirs, confirmed: true });
+        expect(databases.get(STORE)?.key).toBe(hex(keysOf(theirs).database));
+        expect(storedRows('patients')).toHaveLength(1);
+        expect(databases.has('lustre-clinic.next.db')).toBe(false);
+    });
+
+    it('goes back to the code the store is keyed with when a switch never reached it', async () => {
+        await startLocalModeFrom(pickedFromSnapshot(anotherPhonesExport()));
+        const mine = readVault()?.code ?? '';
+        await disableLocalMode();
+        closeStore();
+        holdVault(codeOf(5), mine);
+
+        expect(localStoreLocked()).toBe(false);
+        expect(readVault()?.code).toBe(mine);
+        expect(patientsInStore()).toBe(1);
+    });
+
+    it('still restores a backup made before backups were sealed', async () => {
+        await startLocalMode();
+        const picked = pickedFromSnapshot(anotherPhonesExport());
+        expect(picked.code).toBeNull();
+        expect(picked.db.patients).toHaveLength(1);
     });
 });

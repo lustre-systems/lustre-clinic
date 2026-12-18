@@ -22,6 +22,7 @@ const ROW_ICON = {
     backups: icon(GLYPH.backups, ROW),
     roles: icon(GLYPH.roles, ROW),
     license: icon(GLYPH.lock, ROW),
+    recoveryCode: icon(GLYPH.recoveryCode, ROW),
 } as const;
 
 export type SettingsGlyph = keyof typeof ROW_ICON;

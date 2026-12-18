@@ -13,6 +13,12 @@ export {
 export { demoLink } from './link';
 export type { PickedClinic } from './local';
 export {
+    localStoreLocked,
+    RecoveryCodeError,
+    setLockedStoreAside,
+    unlockLocalStore,
+} from './local';
+export {
     backUpIfDue,
     backUpToDrive,
     deleteDriveBackups,
@@ -24,6 +30,7 @@ export {
     unlinkDrive,
 } from './localDrive';
 export { LocalStoreError } from './localFormat';
+export { confirmVault, hydrateVault, readVault, useRecoveryCodeOwed } from './vault';
 
 import type { Role } from '@lustre/shared';
 import { credentialToken, forgetDemoCredential, grantCredential, hydrateCredential } from '../credential';

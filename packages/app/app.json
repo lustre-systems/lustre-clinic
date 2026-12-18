@@ -28,6 +28,8 @@
             "expo-font",
             "expo-background-task",
             "expo-secure-store",
+            ["expo-sqlite", { "useSQLCipher": true }],
+            "expo-local-authentication",
             "./plugins/withBuildTuning",
             "./plugins/withCleartextTraffic",
             "./plugins/withDevIdentity",

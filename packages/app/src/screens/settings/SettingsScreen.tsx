@@ -12,6 +12,7 @@ import {
     serverNow,
     useDemoMode,
     useDeviceBackend,
+    useRecoveryCodeOwed,
     useTRPC,
 } from '../../api';
 import { BrandMark, formatClock12 } from '../../components/domain';
@@ -29,6 +30,7 @@ import {
 import { setLocale, useLocale, useT } from '../../i18n';
 import { LicenseScreen, licenseLine, useLicenseStatus } from '../../license';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
+import { RecoveryCodeNudge, RecoveryCodeScreen } from '../../recovery';
 import { CRASH_REPORTS_ON, reportProblem } from '../../reporting';
 import { BackupsNudge } from '../../shell/BackupsNudge';
 import { usePaneVisible } from '../../shell/paneVisible';
@@ -88,16 +90,18 @@ type Route =
     | 'patientFields'
     | 'scan'
     | 'roles'
-    | 'license';
+    | 'license'
+    | 'recoveryCode';
 
 const ROLE_INITIAL: Record<Role, string> = { admin: 'A', doctor: 'D', secretary: 'S' };
 
 type SettingsScreenProps = {
     goHome?: number;
     openLicense?: number;
+    openRecoveryCode?: number;
 };
 
-function SettingsScreenView({ goHome = 0, openLicense = 0 }: SettingsScreenProps) {
+function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 }: SettingsScreenProps) {
     const [seenHome, setSeenHome] = useState(goHome);
     // Starts at 0 so an Extend tap that mounted this screen still opens the license.
     const [seenLicense, setSeenLicense] = useState(0);
@@ -115,8 +119,15 @@ function SettingsScreenView({ goHome = 0, openLicense = 0 }: SettingsScreenProps
         routes.resetTo('license');
     }
 
+    const [seenRecoveryCode, setSeenRecoveryCode] = useState(0);
+    if (openRecoveryCode !== seenRecoveryCode) {
+        setSeenRecoveryCode(openRecoveryCode);
+        routes.resetTo('recoveryCode');
+    }
+
     const demo = useDemoMode();
     const local = useDeviceBackend().backend === 'local';
+    const recoveryOwed = useRecoveryCodeOwed();
 
     const { role, granted } = useRole();
     const shown: Role = granted ?? role;
@@ -254,6 +265,7 @@ function SettingsScreenView({ goHome = 0, openLicense = 0 }: SettingsScreenProps
             />
 
             <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+                {local ? <RecoveryCodeNudge onOpen={() => routes.push('recoveryCode')} /> : null}
                 {local ? <BackupsNudge onOpen={() => routes.push('driveBackups')} /> : null}
                 {apkUpdate ? (
                     <Card padded style={styles.update} testID="settings-apk-update">
@@ -392,18 +404,28 @@ function SettingsScreenView({ goHome = 0, openLicense = 0 }: SettingsScreenProps
                                     testID="settings-hours"
                                 />
                                 {local ? (
-                                    driveClientId() ? (
-                                        <>
-                                            <CardDivider />
-                                            <SettingsRow
-                                                icon={<SettingsIcon glyph="backups" />}
-                                                label="Backups"
-                                                sub={localBackups}
-                                                onPress={() => routes.push('driveBackups')}
-                                                testID="settings-drive-backups"
-                                            />
-                                        </>
-                                    ) : null
+                                    <>
+                                        {driveClientId() ? (
+                                            <>
+                                                <CardDivider />
+                                                <SettingsRow
+                                                    icon={<SettingsIcon glyph="backups" />}
+                                                    label="Backups"
+                                                    sub={localBackups}
+                                                    onPress={() => routes.push('driveBackups')}
+                                                    testID="settings-drive-backups"
+                                                />
+                                            </>
+                                        ) : null}
+                                        <CardDivider />
+                                        <SettingsRow
+                                            icon={<SettingsIcon glyph="recoveryCode" />}
+                                            label="Recovery code"
+                                            sub={recoveryOwed ? 'Not written down yet' : 'Written down'}
+                                            onPress={() => routes.push('recoveryCode')}
+                                            testID="settings-recovery-code"
+                                        />
+                                    </>
                                 ) : (
                                     <>
                                         <CardDivider />
@@ -555,6 +577,7 @@ function SettingsScreenView({ goHome = 0, openLicense = 0 }: SettingsScreenProps
                         />
                     ) : null}
                     {pane === 'driveBackups' ? <DriveBackupsScreen onBack={back} /> : null}
+                    {pane === 'recoveryCode' ? <RecoveryCodeScreen onBack={back} /> : null}
                     {pane === 'faq' ? <FaqScreen onBack={back} /> : null}
                     {pane === 'reminders' ? <RemindersScreen onBack={back} /> : null}
                     {pane === 'clinic' ? <ClinicScreen onBack={back} /> : null}

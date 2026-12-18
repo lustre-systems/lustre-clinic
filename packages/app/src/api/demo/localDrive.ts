@@ -1,4 +1,4 @@
-import { todayKey } from '@lustre/shared';
+import { sealEnvelope, todayKey } from '@lustre/shared';
 import Constants from 'expo-constants';
 import {
     backupsPastKept,
@@ -24,6 +24,7 @@ import {
     storeSnapshot,
     writeDriveBackupAt,
 } from './local';
+import { randomIv, readVault } from './vault';
 
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
@@ -131,11 +132,16 @@ async function uploadNow(): Promise<Date> {
     const at = new Date();
     const epoch = clinicEpoch();
     const stamp = driveDirtyStamp();
-    const snapshot = storeSnapshot(at);
+    const snapshot = sealedSnapshot(at);
     try {
         const send = fetcher();
         const token = await accessToken();
-        const id = await uploadBackup(send, token, `lustre-clinic-${todayKey(at.getTime())}.db.gz`, snapshot);
+        const id = await uploadBackup(
+            send,
+            token,
+            `lustre-clinic-${todayKey(at.getTime())}.db.enc`,
+            snapshot,
+        );
         if (clinicEpoch() !== epoch) {
             // The phone opened another clinic while this one uploaded; the file must not pass for its backup.
             if (id) await deleteBackup(send, token, id).catch(() => undefined);
@@ -181,8 +187,17 @@ export async function listDriveBackups(): Promise<DriveBackup[]> {
     return listBackups(fetcher(), await accessToken());
 }
 
-export async function fetchDriveBackup(id: string): Promise<PickedClinic> {
-    return pickedFromSnapshot(await downloadBackup(fetcher(), await accessToken(), id));
+// Every backup leaves the phone sealed with the clinic's backup key; only the recovery code opens it.
+function sealedSnapshot(at: Date): Uint8Array {
+    const snapshot = storeSnapshot(at);
+    const vault = readVault();
+    if (!vault) throw new DriveError('failed', 'the clinic has no recovery code');
+    return sealEnvelope(snapshot, vault.keys.backup, randomIv());
+}
+
+/** `code` is the recovery code the doctor typed, for a backup this phone's own code does not open. */
+export async function fetchDriveBackup(id: string, code?: string): Promise<PickedClinic> {
+    return pickedFromSnapshot(await downloadBackup(fetcher(), await accessToken(), id), code);
 }
 
 export async function deleteDriveBackups(): Promise<void> {

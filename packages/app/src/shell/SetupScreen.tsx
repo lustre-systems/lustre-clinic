@@ -15,6 +15,7 @@ import {
     lastProbeRefused,
     listDriveBackups,
     type PickedClinic,
+    RecoveryCodeError,
     reprobe,
     serverAddresses,
     startLocalMode,
@@ -24,6 +25,7 @@ import {
 import { BrandMark } from '../components/domain';
 import { Button, ConfirmSheet, Dot, TextField } from '../components/ui';
 import { useT } from '../i18n';
+import { RecoveryCodePrompt } from '../recovery';
 import { color, radius, space, Text } from '../theme';
 import {
     NOT_DEV_SERVER,
@@ -63,6 +65,7 @@ export function SetupScreen() {
     const [restoringDrive, setRestoringDrive] = useState(false);
     const [fileProblem, setFileProblem] = useState<string | null>(null);
     const [replacing, setReplacing] = useState<PickedClinic | null>(null);
+    const [askCode, setAskCode] = useState<{ id: string; wrong: boolean } | null>(null);
 
     async function runLocally() {
         setLocalFailed(false);
@@ -90,15 +93,47 @@ export function SetupScreen() {
                 setFileProblem('This Google account has no Lustre backups.');
                 return;
             }
-            const picked = await fetchDriveBackup(newest.id);
-            if (picked.replaces) setReplacing(picked);
-            else await openFile(picked);
+            await openDriveBackup(newest.id);
         } catch (error) {
+            if (error instanceof RecoveryCodeError) return;
             setFileProblem(
                 error instanceof LocalStoreError
                     ? 'That file is not a Lustre clinic, or this version of the app cannot read it.'
                     : 'Could not read the backup from Google Drive.',
             );
+        } finally {
+            setRestoringDrive(false);
+        }
+    }
+
+    // A new phone has no code of its own yet, so a sealed backup asks for the one written down.
+    async function openDriveBackup(id: string, code?: string) {
+        try {
+            const picked = await fetchDriveBackup(id, code);
+            setAskCode(null);
+            if (picked.replaces) setReplacing(picked);
+            else await openFile(picked);
+        } catch (error) {
+            if (error instanceof RecoveryCodeError) setAskCode({ id, wrong: error.kind === 'wrong' });
+            throw error;
+        }
+    }
+
+    async function retryWithCode(code: string) {
+        if (!askCode) return;
+        setRestoringDrive(true);
+        setFileProblem(null);
+        try {
+            await openDriveBackup(askCode.id, code);
+        } catch (error) {
+            if (!(error instanceof RecoveryCodeError)) {
+                setAskCode(null);
+                setFileProblem(
+                    error instanceof LocalStoreError
+                        ? 'That file is not a Lustre clinic, or this version of the app cannot read it.'
+                        : 'Could not read the backup from Google Drive.',
+                );
+            }
         } finally {
             setRestoringDrive(false);
         }
@@ -286,6 +321,15 @@ export function SetupScreen() {
                 }}
                 onCancel={() => setReplacing(null)}
                 testID="setup-replace-clinic"
+            />
+
+            <RecoveryCodePrompt
+                key={askCode?.id ?? 'none'}
+                visible={askCode !== null}
+                wrong={askCode?.wrong ?? false}
+                busy={restoringDrive}
+                onSubmit={(code) => void retryWithCode(code)}
+                onClose={() => setAskCode(null)}
             />
         </ScrollView>
     );

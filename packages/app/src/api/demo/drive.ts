@@ -4,7 +4,8 @@ export const BACKUPS_KEPT = 14;
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
 const ABOUT = 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)';
-const BACKUP_NAME = /^lustre-clinic-.*\.db\.gz$/;
+// .db.enc is sealed with the clinic's backup key; .db.gz is a backup from before that.
+const BACKUP_NAME = /^lustre-clinic-.*\.db\.(enc|gz)$/;
 const BOUNDARY = 'lustre-clinic-backup';
 
 export type DriveFetch = (
@@ -92,7 +93,7 @@ export async function uploadBackup(
     const head = encoder.encode(
         `--${BOUNDARY}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
             `${JSON.stringify({ name, parents: ['appDataFolder'] })}\r\n` +
-            `--${BOUNDARY}\r\nContent-Type: application/gzip\r\n\r\n`,
+            `--${BOUNDARY}\r\nContent-Type: application/octet-stream\r\n\r\n`,
     );
     const tail = encoder.encode(`\r\n--${BOUNDARY}--`);
     const body = new Uint8Array(head.length + bytes.length + tail.length);
