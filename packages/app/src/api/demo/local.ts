@@ -80,8 +80,10 @@ function sqlite(): typeof import('expo-sqlite') {
     return require('expo-sqlite') as typeof import('expo-sqlite');
 }
 
+// expo-sqlite gives a bare path (on Android, filesDir/SQLite); expo-file-system needs a file:// URI.
 function databaseFile(name: string): File {
-    return new File(sqlite().defaultDatabaseDirectory, name);
+    const directory = String(sqlite().defaultDatabaseDirectory);
+    return new File(directory.startsWith('file:') ? directory : `file://${directory}`, name);
 }
 
 function removeDatabase(name: string): void {
@@ -169,6 +171,54 @@ function copyPlainStore(vault: Vault): void {
     removeDatabase(PLAIN_DATABASE);
 }
 
+const RECORDS_SQL = `SELECT count(*) AS found FROM clinic_rows
+     WHERE tbl IN ('patients', 'appointments', 'expenses')
+        OR (tbl = 'expenseCategories' AND (id != ?
+            OR json_extract(json, '$.name') != ? OR json_extract(json, '$.active') = 0))`;
+
+function hasClinicRecords(database: SQLiteDatabase): boolean {
+    return (
+        database.getFirstSync<{ found: number }>(RECORDS_SQL, [
+            LAB_EXPENSE_CATEGORY_ID,
+            LAB_EXPENSE_CATEGORY_NAME,
+        ])?.found !== 0
+    );
+}
+
+/** A store that cannot be read counts as holding records, so it is never deleted on that account. */
+function fileHasRecords(name: string, key: Uint8Array | null): boolean {
+    const opened = key ? openKeyed(name, key) : sqlite().openDatabaseSync(name);
+    try {
+        return hasClinicRecords(opened);
+    } catch {
+        return true;
+    } finally {
+        opened.closeSync();
+    }
+}
+
+/**
+ * A plain store beside the encrypted one. Usually the copy finished and only the delete was cut
+ * off, so it goes. But a plain store with records is never deleted on a guess: if the encrypted
+ * store is empty it is copied in again, and if both have records the plain one is kept aside.
+ */
+function settleLeftoverPlain(vault: Vault): void {
+    if (!fileHasRecords(PLAIN_DATABASE, null)) {
+        removeDatabase(PLAIN_DATABASE);
+        return;
+    }
+    if (!fileHasRecords(DATABASE, vault.keys.database)) {
+        copyPlainStore(vault);
+        return;
+    }
+    const aside = `lustre-local.kept-${Date.now()}.db`;
+    for (const suffix of ['', '-wal']) {
+        const found = databaseFile(`${PLAIN_DATABASE}${suffix}`);
+        if (found.exists) found.moveSync(databaseFile(`${aside}${suffix}`));
+    }
+    removeDatabase(PLAIN_DATABASE);
+}
+
 function sealPlainAside(vault: Vault): void {
     for (const name of PLAIN_ASIDE) {
         const plain = file(name);
@@ -212,7 +262,7 @@ function settleStore(): Vault {
 
     if (databaseFile(DATABASE).exists) {
         vault = vaultForStore(vault);
-        removeDatabase(PLAIN_DATABASE);
+        if (databaseFile(PLAIN_DATABASE).exists) settleLeftoverPlain(vault);
     } else {
         vault ??= createVault();
         if (databaseFile(PLAIN_DATABASE).exists) copyPlainStore(vault);
@@ -501,15 +551,7 @@ export function storeSnapshot(exportedAt: Date): Uint8Array {
 }
 
 export function storeHasRecords(): boolean {
-    return (
-        store().getFirstSync<{ found: number }>(
-            `SELECT count(*) AS found FROM clinic_rows
-             WHERE tbl IN ('patients', 'appointments', 'expenses')
-                OR (tbl = 'expenseCategories' AND (id != ?
-                    OR json_extract(json, '$.name') != ? OR json_extract(json, '$.active') = 0))`,
-            [LAB_EXPENSE_CATEGORY_ID, LAB_EXPENSE_CATEGORY_NAME],
-        )?.found !== 0
-    );
+    return hasClinicRecords(store());
 }
 
 function snapshotOf(rows: Iterable<StoredRow>, exportedAt: Date): Uint8Array {

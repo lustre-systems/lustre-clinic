@@ -23,9 +23,12 @@ mock.module('../config', () => ({ BUILD_VARIANT: 'prod' }));
 
 class MemoryFile {
     constructor(
-        _dir: unknown,
+        dir: unknown,
         readonly name: string,
-    ) {}
+    ) {
+        // As on Android: a bare path is not a URI, and expo-file-system refuses it.
+        if (typeof dir === 'string' && dir.startsWith('/')) throw new Error(`not a file URI: ${dir}`);
+    }
 
     get exists(): boolean {
         return files.has(this.name) || databases.has(this.name);
@@ -141,7 +144,8 @@ function databaseFile(name: string): DatabaseFile {
 }
 
 mock.module('expo-sqlite', () => ({
-    defaultDatabaseDirectory: 'sqlite',
+    // What expo-sqlite reports on Android: a bare path, not a URI.
+    defaultDatabaseDirectory: '/data/user/0/com.lustre.clinic/files/SQLite',
     openDatabaseSync: (name: string) => {
         if (name === ':memory:') return opened(new Database(':memory:'));
         const found = databaseFile(name);
@@ -1154,6 +1158,49 @@ describe('the clinic encrypted on the phone', () => {
         expect(localStoreLocked()).toBe(false);
         expect(readVault()?.code).toBe(mine);
         expect(patientsInStore()).toBe(1);
+    });
+
+    it('copies a plain clinic in again when an empty encrypted one was made beside it', async () => {
+        const code = codeOf(6);
+        holdVault(code);
+        const empty = plainStoreOf(freshLocalDb());
+        databases.set(STORE, { db: empty, key: hex(keysOf(code).database) });
+        sqlite = empty;
+        databases.set(PLAIN_STORE, { db: plainStoreOf(anotherPhonesClinic()), key: null });
+
+        await startLocalMode();
+
+        expect(storedRows('patients')).toHaveLength(1);
+        expect(databases.has(PLAIN_STORE)).toBe(false);
+    });
+
+    it('keeps a plain clinic aside, never deletes it, when both have records', async () => {
+        const code = codeOf(7);
+        holdVault(code);
+        const mine = plainStoreOf(anotherPhonesClinic());
+        databases.set(STORE, { db: mine, key: hex(keysOf(code).database) });
+        sqlite = mine;
+        databases.set(PLAIN_STORE, { db: plainStoreOf(anotherPhonesClinic()), key: null });
+
+        await startLocalMode();
+
+        expect(databases.has(PLAIN_STORE)).toBe(false);
+        expect([...databases.keys()].some((name) => /^lustre-local\.kept-\d+\.db$/.test(name))).toBe(true);
+        expect(storedRows('patients')).toHaveLength(1);
+    });
+
+    it('drops a leftover plain store that holds no records', async () => {
+        const code = codeOf(8);
+        holdVault(code);
+        const mine = plainStoreOf(anotherPhonesClinic());
+        databases.set(STORE, { db: mine, key: hex(keysOf(code).database) });
+        sqlite = mine;
+        databases.set(PLAIN_STORE, { db: plainStoreOf(freshLocalDb()), key: null });
+
+        await startLocalMode();
+
+        expect(databases.has(PLAIN_STORE)).toBe(false);
+        expect([...databases.keys()].some((name) => name.startsWith('lustre-local.kept-'))).toBe(false);
     });
 
     it('still restores a backup made before backups were sealed', async () => {
