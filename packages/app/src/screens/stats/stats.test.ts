@@ -13,6 +13,7 @@ import {
     branchOrder,
     chartPoints,
     comparisonRange,
+    costSlices,
     deltaOf,
     emptyLead,
     hasSplit,
@@ -195,6 +196,23 @@ describe('the branch chart scale', () => {
     it('draws no scale when nothing is above zero', () => {
         expect(scaleTicks(0)).toEqual([]);
         expect(scaleTicks(-300)).toEqual([]);
+    });
+});
+
+describe('the cost split', () => {
+    const row = (key: string, amount: number) => ({ key, label: key, amount });
+
+    it('gives each cost its share of the total', () => {
+        const slices = costSlices([
+            row('procedures', 3_052_000),
+            row('mistakes', 3_000_000),
+            row('rent', 200_000),
+        ]);
+        expect(slices.map((slice) => slice.percent)).toEqual([49, 48, 3]);
+    });
+
+    it('shows no shares when there is nothing to split', () => {
+        expect(costSlices([row('procedures', 0)])).toEqual([{ ...row('procedures', 0), percent: null }]);
     });
 });
 

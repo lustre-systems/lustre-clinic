@@ -242,6 +242,16 @@ export function ledgerRoster(
     return [...order, ...extra];
 }
 
+export type CostSlice = { key: string; label: string; amount: number; percent: number | null };
+
+export function costSlices(rows: readonly Omit<CostSlice, 'percent'>[]): CostSlice[] {
+    const total = rows.reduce((sum, row) => sum + Math.max(0, row.amount), 0);
+    return rows.map((row) => ({
+        ...row,
+        percent: total > 0 ? Math.round((Math.max(0, row.amount) / total) * 100) : null,
+    }));
+}
+
 export function hasSplit(points: readonly BranchPoint[]): boolean {
     return points.some((point) => point.branches.length > 1);
 }
