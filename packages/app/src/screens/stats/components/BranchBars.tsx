@@ -259,7 +259,8 @@ export function BranchBars({
 function BranchFigures({ line, shade }: { line: BranchLine; shade: string }) {
     const t = useT();
     const locale = useLocale();
-    const money = (amount: number) => formatEgp(amount, { locale, compact: true });
+    const money = (amount: number) =>
+        `${amount < 0 ? '\u200E' : ''}${formatEgp(amount, { locale, compact: true })}`;
     const parts = (['profit', 'revenue', 'cost'] as const)
         .filter((metric) => metric !== line.lead)
         .map((metric) => `${t(METRIC_LABEL[metric])} ${money(line[metric])}`);
