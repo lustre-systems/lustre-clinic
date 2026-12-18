@@ -10,6 +10,7 @@ import {
     emptyLead,
     hasSplit,
     leadOf,
+    scaleTicks,
     shownTakings,
     trendSlots,
     YEARS,
@@ -162,6 +163,20 @@ describe('branches', () => {
         const day = { branches: [{ branchId: 'm', name: 'Maadi', profit: 500 }] };
         expect(hasSplit([day, day])).toBe(false);
         expect(hasSplit([day, point(60, 40)])).toBe(true);
+    });
+});
+
+describe('the branch chart scale', () => {
+    it('steps in round numbers and tops out at or above the tallest bar', () => {
+        expect(scaleTicks(5_569_500)).toEqual([2_000_000, 4_000_000, 6_000_000]);
+        expect(scaleTicks(6_000_000)).toEqual([2_000_000, 4_000_000, 6_000_000]);
+        expect(scaleTicks(890)).toEqual([500, 1_000]);
+        expect(scaleTicks(120)).toEqual([50, 100, 150]);
+    });
+
+    it('draws no scale when nothing is above zero', () => {
+        expect(scaleTicks(0)).toEqual([]);
+        expect(scaleTicks(-300)).toEqual([]);
     });
 });
 

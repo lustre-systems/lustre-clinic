@@ -221,6 +221,16 @@ export function branchOrder(points: readonly BranchPoint[]): { branchId: string;
         .map(({ branchId, name }) => ({ branchId, name }));
 }
 
+export function scaleTicks(max: number): number[] {
+    if (max <= 0) return [];
+    const raw = max / 3;
+    const magnitude = 10 ** Math.floor(Math.log10(raw));
+    const step = ([1, 2, 2.5, 5, 10].find((m) => m * magnitude >= raw) ?? 10) * magnitude;
+    const ticks: number[] = [];
+    for (let tick = step; tick < max + step; tick += step) ticks.push(tick);
+    return ticks;
+}
+
 export function hasSplit(points: readonly BranchPoint[]): boolean {
     return points.some((point) => point.branches.length > 1);
 }

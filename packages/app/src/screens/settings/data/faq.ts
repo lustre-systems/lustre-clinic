@@ -178,7 +178,7 @@ export const FAQ: readonly FaqEntry[] = [
         topic: 'money',
         audience: 'doctor',
         question: 'How do I see which branch makes more?',
-        answer: 'The Branches card on the Stats tab lists each branch with its profit, how many days it worked and its profit per working day. Clinic-wide costs and the total come after. Each row has a bar for every day, week, month or year in the period. Tap a bar to see that one, and tap it again to go back. When branches work a different number of days, compare the profit per working day.',
+        answer: 'The Branches card on the Stats tab has a bar for each branch, side by side, for every day, week, month or year in the period. Clinic-wide costs hang below the line. Under the chart, each branch is listed with its profit, how many days it worked and its profit per working day, then the clinic-wide costs and the total. Tap a bar to see that one, and tap it again to go back. When branches work a different number of days, compare the profit per working day.',
         keywords: ['branches', 'compare', 'per day', 'working days', 'فرع', 'الفروع', 'مقارنة'],
     },
     {
