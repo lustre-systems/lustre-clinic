@@ -8,6 +8,8 @@ listed.
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-18
+
 - "Use this phone only" and restoring from Google Drive work again. In 1.13.0 they did nothing on a phone, and the clinic already on it was not touched.
 
 ## [1.13.0] - 2026-12-18
@@ -316,7 +318,8 @@ The first release at the clinic.
 - Settings for working hours, branches, procedures and reminders.
 - Runs on the clinic's own server over Tailscale, with over-the-air updates.
 
-[Unreleased]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.13.1...HEAD
+[1.13.1]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.10.2...v1.11.0
