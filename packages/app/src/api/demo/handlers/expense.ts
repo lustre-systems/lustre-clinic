@@ -11,7 +11,11 @@ type Expense = Dated<RouterOutput['expense']['list'][number]>;
 
 function ensureLab(): void {
     const db = getDb();
-    if (db.expenseCategories.some((row) => row.id === LAB_EXPENSE_CATEGORY_ID)) return;
+    const lab = LAB_EXPENSE_CATEGORY_NAME.toLowerCase();
+    const present = db.expenseCategories.some(
+        (row) => row.id === LAB_EXPENSE_CATEGORY_ID || (row.active && row.name.toLowerCase() === lab),
+    );
+    if (present) return;
     db.expenseCategories.push({ id: LAB_EXPENSE_CATEGORY_ID, name: LAB_EXPENSE_CATEGORY_NAME, active: true });
     save();
 }

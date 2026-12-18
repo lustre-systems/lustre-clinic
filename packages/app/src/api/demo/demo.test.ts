@@ -1232,6 +1232,19 @@ describe('stats', () => {
         );
     });
 
+    it('adds no second Lab when the clinic already has its own', () => {
+        const db = getDb();
+        db.expenseCategories = [{ id: 'own-lab', name: 'lab', active: true }];
+        expect(expenseHandlers.categories().map((row) => row.id)).toEqual(['own-lab']);
+        db.expenseCategories = [{ id: 'own-lab', name: 'Lab', active: false }];
+        expect(
+            expenseHandlers
+                .categories()
+                .filter((row) => row.active)
+                .map((row) => row.name),
+        ).toEqual(['Lab']);
+    });
+
     it('keeps expenses to whoever sees the stats', () => {
         for (const role of ['secretary', 'doctor'] as const) {
             const token = provisionDemo(role, null).token;
