@@ -8,6 +8,8 @@ listed.
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-18
+
 - New patient has a "Let the patient fill this in" button. The desk hands the phone over, and the patient answers one question per screen, in Arabic or English: name, phone, age, gender and the clinic's questions, skipping any they like. While the patient has the phone, the tab bar is hidden and the back button does nothing. To get the phone back, the desk presses and holds the button at the bottom of the thank-you screen, or the small lock at the top while a question is still open. Then the desk checks every answer, sees which ones were skipped, and is warned if the phone number is already on file (update that record, or save as new). Nothing is saved until Save. A patient's record whose clinic questions have gaps offers the same button, and asks only the missing questions.
 
 - The "Scan your role code" screen now has a "Change server address" button, and the back button goes there too, so a phone that joined the wrong server is no longer stuck. A phone whose role was withdrawn stays refused if it reconnects to the same clinic.
@@ -312,7 +314,8 @@ The first release at the clinic.
 - Settings for working hours, branches, procedures and reminders.
 - Runs on the clinic's own server over Tailscale, with over-the-air updates.
 
-[Unreleased]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.10.2...v1.11.0
 [1.10.2]: https://github.com/Youssef-codin/lustre-clinic/compare/v1.10.1...v1.10.2
