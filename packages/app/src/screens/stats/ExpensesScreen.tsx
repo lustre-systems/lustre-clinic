@@ -24,6 +24,7 @@ import {
     NumericField,
     SectionLabel,
     Select,
+    Switch,
     Tag,
     TextField,
     usePendingAction,
@@ -336,11 +337,6 @@ export function ExpenseEditor({
                 </Callout>
             ) : null}
 
-            <Callout tone="info">
-                Count each lab fee once: here as the monthly bill, or in the procedure’s cost. Not both, or
-                Stats takes it off the profit twice.
-            </Callout>
-
             <CategoryPicker value={categoryId} onChange={setCategoryId} />
 
             <View style={styles.section}>
@@ -438,11 +434,22 @@ function CategoryPicker({ value, onChange }: { value: string | null; onChange: (
     const written = useExpenseWritten();
     const categories = useQuery(trpc.expense.categories.queryOptions());
     const addCategory = useMutation(trpc.expense.createCategory.mutationOptions({ onSuccess: written }));
+    const switchCategory = useMutation(trpc.expense.updateCategory.mutationOptions({ onSuccess: written }));
     const write = usePendingAction((job: () => Promise<unknown>) => job());
     const [naming, setNaming] = useState(false);
+    const [managing, setManaging] = useState(false);
     const [newName, setNewName] = useState('');
 
-    const shown = (categories.data ?? []).filter((row) => row.active || row.id === value);
+    const all = categories.data ?? [];
+    const shown = all.filter((row) => row.active || row.id === value);
+
+    function onSwitch(id: string, active: boolean) {
+        write.run(async () => {
+            await switchCategory.mutateAsync({ id, active });
+            const next = all.find((row) => row.active && row.id !== id);
+            if (!active && id === value && next) onChange(next.id);
+        });
+    }
 
     function onAdd() {
         const name = newName.trim();
@@ -457,7 +464,56 @@ function CategoryPicker({ value, onChange }: { value: string | null; onChange: (
 
     return (
         <View style={styles.section}>
-            <SectionLabel inset={false}>CATEGORY</SectionLabel>
+            <SectionLabel
+                inset={false}
+                action={
+                    <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setManaging(!managing)}
+                        hitSlop={10}
+                        testID="expense-category-manage"
+                    >
+                        <Text variant="footnote" weight="semibold" tone="accentText">
+                            {t(managing ? 'Done' : 'Edit')}
+                        </Text>
+                    </Pressable>
+                }
+            >
+                CATEGORY
+            </SectionLabel>
+            {managing ? (
+                <Card padded style={styles.form}>
+                    {all.map((row) => (
+                        <View key={row.id} style={styles.categoryRow}>
+                            <Text
+                                variant="body"
+                                tone={row.active ? 'ink' : 'muted'}
+                                style={styles.categoryName}
+                                numberOfLines={1}
+                            >
+                                {categoryLabel(row)}
+                            </Text>
+                            <Switch
+                                value={row.active}
+                                onValueChange={(on) => onSwitch(row.id, on)}
+                                disabled={write.pending}
+                                accessibilityLabel={categoryLabel(row)}
+                                testID={`expense-category-switch-${row.id}`}
+                            />
+                        </View>
+                    ))}
+                    <Text variant="footnote" tone="muted">
+                        {t(
+                            'A category that is switched off leaves the picker. Its past expenses still count.',
+                        )}
+                    </Text>
+                    {switchCategory.error ? (
+                        <Text variant="footnote" tone="danger">
+                            {errorText(switchCategory.error, ERRORS)}
+                        </Text>
+                    ) : null}
+                </Card>
+            ) : null}
             <View style={styles.chips}>
                 {shown.map((row) => (
                     <Chip
@@ -508,6 +564,8 @@ const styles = StyleSheet.create({
     stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
     stepperLabel: { flex: 1, textAlign: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+    categoryRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    categoryName: { flex: 1, minWidth: 0 },
     form: { gap: space[4] },
     card: {
         flexDirection: 'row',

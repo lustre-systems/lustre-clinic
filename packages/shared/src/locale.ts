@@ -1724,8 +1724,8 @@ export const COPY_AR = {
     'Clinic-wide costs stay on their own line and are not split between branches.':
         'تكاليف العيادة كلها تبقى في سطر مستقل ولا تُقسَّم على الفروع.',
     'Cost · {period}': 'التكلفة · {period}',
-    'Count each lab fee once: here as the monthly bill, or in the procedure’s cost. Not both, or Stats takes it off the profit twice.':
-        'احسب رسوم المعمل مرة واحدة: هنا ضمن الفاتورة الشهرية، أو في تكلفة الإجراء. ليس الاثنين معًا، وإلا خصمتها الإحصائيات من الربح مرتين.',
+    'A category that is switched off leaves the picker. Its past expenses still count.':
+        'الفئة الموقوفة تختفي من القائمة، وتظل مصروفاتها السابقة محسوبة.',
     'Deactivate expense': 'إيقاف المصروف',
     'Deactivate this expense?': 'إيقاف هذا المصروف؟',
     'Edit expense': 'تعديل المصروف',
