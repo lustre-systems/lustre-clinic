@@ -191,7 +191,7 @@ function fetchMock(url: string, init?: FetchInit): ReturnType<typeof reply> {
 const { createTRPCClient } = await import('@trpc/client');
 const { demoLink } = await import('./link');
 const { startLocalMode, startLocalModeFrom } = await import('./index');
-const { clinicSnapshot, pickedFromSnapshot } = await import('./local');
+const { clinicSnapshot, pickedFromSnapshot, storeHasRecords } = await import('./local');
 const {
     backUpIfDue,
     backUpToDrive,
@@ -296,6 +296,9 @@ describe('the clinic file', () => {
         expect(hasRecords(db)).toBe(false);
         db.expenseCategories.push({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab', active: true });
         expect(hasRecords(db)).toBe(false);
+        db.expenseCategories[0] = { id: LAB_EXPENSE_CATEGORY_ID, name: 'Dental lab', active: true };
+        expect(hasRecords(db)).toBe(true);
+        db.expenseCategories[0] = { id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab', active: true };
         db.expenseCategories.push({ id: 'rent', name: 'Rent', active: true });
         expect(hasRecords(db)).toBe(true);
         db.expenseCategories.length = 0;
@@ -709,7 +712,20 @@ describe('backups to Google Drive', () => {
 
         await expect(pending).rejects.toThrow();
         expect(drive.files).toEqual([]);
+        expect(sqlite.query("SELECT value FROM clinic_meta WHERE key = 'driveDirty'").get()).toEqual({
+            value: '0',
+        });
         expect((await client.backup.status.query()).lastSuccessAt).toBe(EXPORTED_AT.toISOString());
+    });
+
+    it('counts a renamed Lab as the clinic’s own, but not the untouched default', async () => {
+        await startLocalMode();
+        await client.expense.categories.query();
+        expect(storeHasRecords()).toBe(false);
+
+        await client.expense.updateCategory.mutate({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Dental lab' });
+
+        expect(storeHasRecords()).toBe(true);
     });
 
     it('does not put an empty clinic over the backups, but will if asked', async () => {

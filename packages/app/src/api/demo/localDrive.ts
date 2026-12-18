@@ -149,7 +149,7 @@ async function uploadNow(): Promise<Date> {
         } catch {}
         return at;
     } catch (error) {
-        noteDriveDirty();
+        if (clinicEpoch() === epoch) noteDriveDirty();
         if (error instanceof DriveError && error.kind === 'signedOut') {
             const link = readLink();
             if (link && !link.signedOutAt) await writeLink({ ...link, signedOutAt: at.toISOString() });

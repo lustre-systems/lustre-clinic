@@ -2,6 +2,7 @@ import {
     DEFAULT_CLINIC_NAME,
     isAcceptableGzip,
     LAB_EXPENSE_CATEGORY_ID,
+    LAB_EXPENSE_CATEGORY_NAME,
     LOCAL_CLINIC_FORMAT,
     LOCAL_CLINIC_READABLE_VERSIONS,
     LOCAL_CLINIC_VERSION,
@@ -87,12 +88,16 @@ export function readLocalFile(file: unknown, checkRows: boolean): { db: DemoDb; 
     };
 }
 
+function isUntouchedLab(row: { id: string; name: string; active: boolean }): boolean {
+    return row.id === LAB_EXPENSE_CATEGORY_ID && row.name === LAB_EXPENSE_CATEGORY_NAME && row.active;
+}
+
 export function hasRecords(db: DemoDb): boolean {
     return (
         db.patients.length > 0 ||
         db.appointments.length > 0 ||
         db.expenses.length > 0 ||
-        db.expenseCategories.some((row) => row.id !== LAB_EXPENSE_CATEGORY_ID)
+        db.expenseCategories.some((row) => !isUntouchedLab(row))
     );
 }
 

@@ -1,6 +1,7 @@
 import {
     assembleLocalClinicFile,
     LAB_EXPENSE_CATEGORY_ID,
+    LAB_EXPENSE_CATEGORY_NAME,
     LOCAL_CLINIC_FORMAT,
     LOCAL_CLINIC_META_SQL,
     LOCAL_CLINIC_ROWS_SQL,
@@ -274,8 +275,9 @@ export function storeHasRecords(): boolean {
         store().getFirstSync<{ found: number }>(
             `SELECT count(*) AS found FROM clinic_rows
              WHERE tbl IN ('patients', 'appointments', 'expenses')
-                OR (tbl = 'expenseCategories' AND id != ?)`,
-            [LAB_EXPENSE_CATEGORY_ID],
+                OR (tbl = 'expenseCategories' AND (id != ?
+                    OR json_extract(json, '$.name') != ? OR json_extract(json, '$.active') = 0))`,
+            [LAB_EXPENSE_CATEGORY_ID, LAB_EXPENSE_CATEGORY_NAME],
         )?.found !== 0
     );
 }
