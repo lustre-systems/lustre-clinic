@@ -166,14 +166,6 @@ export const FAQ: readonly FaqEntry[] = [
         keywords: ['expense', 'lab bill', 'rent', 'salary', 'profit', 'مصروف', 'مصروفات', 'إيجار', 'مرتبات'],
     },
     {
-        id: 'expense-mistake',
-        topic: 'money',
-        audience: 'doctor',
-        question: 'I entered an expense by mistake. Can I delete it?',
-        answer: 'Expenses are never deleted. Tap Expenses on the Cost card in Stats, open the expense and tap Deactivate expense. It stops counting in Stats, and you can reactivate it later. To delete a category, tap Edit next to Category on the expense form. It leaves the list, but the expenses already filed under it keep it.',
-        keywords: ['remove', 'wrong amount', 'deactivate', 'category', 'حذف', 'إيقاف', 'فئة'],
-    },
-    {
         id: 'branch-profit',
         topic: 'money',
         audience: 'doctor',

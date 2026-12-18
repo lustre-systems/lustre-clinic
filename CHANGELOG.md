@@ -25,7 +25,7 @@ listed.
 
 - A clinic kept on one phone no longer skips its next Google Drive backup if the app is closed while a backup is uploading, and opening another clinic during an upload no longer leaves the old clinic's copy looking like the newest backup.
 
-- Stats' Branches card shows each branch's bar side by side for every day, week, month or year, each starting from zero, with a scale. Clinic-wide costs hang below the line, and a branch that lost money dips below it. Under the chart, a list that adds up: each branch's profit, working days and profit per working day, then the Clinic-wide costs, then the total. Tap a bar and the list shows that point. The card follows whichever figure is picked above (profit, revenue or cost) and works with any number of branches. The FAQ has three new answers about expenses and branches, and What's new on the doctor's phone shows them.
+- Stats' Branches card shows each branch's bar side by side for every day, week, month or year, each starting from zero, with a scale. Clinic-wide costs hang below the line, and a branch that lost money dips below it. Under the chart, a list that adds up: each branch's profit, working days and profit per working day, then the Clinic-wide costs, then the total. Tap a bar and the list shows that point. The card follows whichever figure is picked above (profit, revenue or cost) and works with any number of branches. The FAQ has two new answers, on adding an expense and comparing branches, and What's new on the doctor's phone shows them.
 
 ## [1.12.0] - 2026-11-30
 
