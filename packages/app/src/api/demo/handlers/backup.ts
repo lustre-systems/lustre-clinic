@@ -2,6 +2,7 @@ import { ERROR_CODE } from '@lustre/shared';
 import type { RouterOutput } from '../../types';
 import { getDb, openKind } from '../db';
 import { currentDriveLink, hasDriveUnsaved, lastDriveBackupAt } from '../exported';
+import { hasRecords } from '../localFormat';
 import { DemoError } from '../rules';
 import type { Dated } from '../wire';
 
@@ -12,10 +13,9 @@ export const backupHandlers = {
         if (openKind() === 'local') {
             const link = currentDriveLink();
             const last = lastDriveBackupAt();
-            const { patients, appointments } = getDb();
             const old = last
                 ? Date.now() - last.getTime() > DRIVE_STALE_AFTER_HOURS * 3_600_000
-                : patients.length > 0 || appointments.length > 0;
+                : hasRecords(getDb());
             return {
                 lastSuccessAt: last?.toISOString() ?? null,
                 stale: !link || (hasDriveUnsaved() && old),

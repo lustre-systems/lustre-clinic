@@ -164,7 +164,7 @@ describe('the refresh batch', () => {
         flush();
         expect(runs.map((areas) => (areas === 'all' ? 'all' : [...areas]))).toEqual([
             ['reminder'],
-            ['branch', 'procedure', 'customQuestion'],
+            ['branch', 'procedure', 'customQuestion', 'expense'],
         ]);
     });
 });

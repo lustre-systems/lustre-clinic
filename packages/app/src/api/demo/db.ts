@@ -189,6 +189,23 @@ export interface SettingsRow {
     updatedAt: Date;
 }
 
+export interface ExpenseCategoryRow {
+    id: string;
+    name: string;
+    active: boolean;
+}
+
+export interface ExpenseRow {
+    id: string;
+    categoryId: string;
+    month: string;
+    amount: number;
+    branchId: string | null;
+    note: string | null;
+    active: boolean;
+    createdAt: Date;
+}
+
 export interface DemoDb {
     branches: BranchRow[];
     clinicDays: ClinicDayRow[];
@@ -204,12 +221,14 @@ export interface DemoDb {
     refEdits: RefEditRow[];
     roleGrants: RoleGrantRow[];
     devices: DeviceRow[];
+    expenseCategories: ExpenseCategoryRow[];
+    expenses: ExpenseRow[];
     settings: SettingsRow;
 }
 
 const STORE_KEY = 'lustre.demo.db';
 
-const STORE_VERSION = 16;
+const STORE_VERSION = 17;
 
 let db: DemoDb | null = null;
 
@@ -275,6 +294,7 @@ const DATE_FIELDS = {
     refEdits: ['editedAt'],
     roleGrants: ['issuedAt', 'expiresAt', 'redeemedAt', 'revokedAt'],
     devices: ['createdAt', 'revokedAt'],
+    expenses: ['createdAt'],
 } as const satisfies Partial<Record<keyof DemoDb, readonly string[]>>;
 
 function reviveRows(rows: unknown, fields: readonly string[]): void {

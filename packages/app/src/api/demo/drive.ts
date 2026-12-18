@@ -87,7 +87,7 @@ export async function uploadBackup(
     token: string,
     name: string,
     bytes: Uint8Array,
-): Promise<void> {
+): Promise<string | null> {
     const encoder = new TextEncoder();
     const head = encoder.encode(
         `--${BOUNDARY}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
@@ -99,7 +99,7 @@ export async function uploadBackup(
     body.set(head);
     body.set(bytes, head.length);
     body.set(tail, head.length + bytes.length);
-    await checked(
+    const response = await checked(
         await fetcher(UPLOAD, {
             method: 'POST',
             headers: { ...bearer(token), 'Content-Type': `multipart/related; boundary=${BOUNDARY}` },
@@ -107,6 +107,8 @@ export async function uploadBackup(
         }),
         'upload',
     );
+    const created = (await response.json().catch(() => ({}))) as { id?: unknown };
+    return typeof created.id === 'string' ? created.id : null;
 }
 
 export async function downloadBackup(fetcher: DriveFetch, token: string, id: string): Promise<Uint8Array> {

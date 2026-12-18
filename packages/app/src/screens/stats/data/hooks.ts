@@ -40,14 +40,18 @@ export function useTakings(range: DateRange): QueryResult<TakingsReport> {
     return shape(useQuery(trpc.balance.takings.queryOptions(range)));
 }
 
-export function useStatsOverview(range: DateRange, enabled = true): QueryResult<StatsFigures> {
+export function useStatsOverview(
+    range: DateRange,
+    { enabled = true, withExpenses = false }: { enabled?: boolean; withExpenses?: boolean } = {},
+): QueryResult<StatsFigures> {
     useFreshAfterReset();
     const trpc = useTRPC();
-    return shape(useQuery({ ...trpc.stats.overview.queryOptions(range), enabled }));
+    return shape(useQuery({ ...trpc.stats.overview.queryOptions({ ...range, withExpenses }), enabled }));
 }
 
-export function useStatsTrend(ranges: DateRange[]): QueryResult<StatsFigures[]> {
+export function useStatsTrend(ranges: DateRange[], withExpenses = false): QueryResult<StatsFigures[]> {
     useFreshAfterReset();
     const trpc = useTRPC();
-    return shape(useQuery(trpc.stats.trend.queryOptions({ periods: ranges })));
+    const periods = ranges.map((range) => ({ ...range, withExpenses }));
+    return shape(useQuery(trpc.stats.trend.queryOptions({ periods })));
 }

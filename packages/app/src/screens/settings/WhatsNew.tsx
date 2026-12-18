@@ -201,6 +201,18 @@ function Art({ art }: { art: WhatsNewArt }) {
             </View>
         );
     }
+    if (art === 'expenses') {
+        return (
+            <View style={[styles.art, styles.artAccent]}>
+                <View style={styles.artCard}>
+                    <GLYPH.statCost size={20} color={color.accentText} strokeWidth={1.8} />
+                    <Text variant="callout" weight="semibold" tone="accentText">
+                        {t('Add expense')}
+                    </Text>
+                </View>
+            </View>
+        );
+    }
     return (
         <View style={[styles.art, styles.artMuted]}>
             <View style={[styles.artCard, styles.artList]}>

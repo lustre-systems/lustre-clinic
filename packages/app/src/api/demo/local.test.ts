@@ -123,6 +123,7 @@ const drive = {
     offline: false,
     grantRevoked: false,
     revoked: [] as string[],
+    gate: null as Promise<void> | null,
 };
 
 function reply(status: number, body: unknown = {}, bytes?: Uint8Array) {
@@ -138,8 +139,12 @@ function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {
     return Buffer.from(haystack).indexOf(Buffer.from(needle));
 }
 
-mock.module('expo/fetch', () => ({
-    fetch: (url: string, init?: { method?: string; body?: Uint8Array | string }) => {
+type FetchInit = { method?: string; body?: Uint8Array | string };
+
+mock.module('expo/fetch', () => ({ fetch: (url: string, init?: FetchInit) => fetchMock(url, init) }));
+
+function fetchMock(url: string, init?: FetchInit): ReturnType<typeof reply> {
+    {
         if (drive.offline) return Promise.reject(new Error('no network'));
         if (url.endsWith('/token')) {
             if (drive.grantRevoked) return reply(400, { error: 'invalid_grant' });
@@ -151,6 +156,11 @@ mock.module('expo/fetch', () => ({
         }
         if (drive.down) return reply(503);
         if (url.includes('/about')) return reply(200, { user: { emailAddress: 'clinic@example.com' } });
+        if (url.includes('/upload/') && drive.gate) {
+            const gate = drive.gate;
+            drive.gate = null;
+            return gate.then(() => fetchMock(url, init));
+        }
         if (url.includes('/upload/')) {
             const body = init?.body as Uint8Array;
             const start = indexOfBytes(body, new Uint8Array([0x1f, 0x8b]));
@@ -175,13 +185,13 @@ mock.module('expo/fetch', () => ({
         return reply(200, {
             files: [...drive.files].sort((a, b) => b.createdTime.localeCompare(a.createdTime)),
         });
-    },
-}));
+    }
+}
 
 const { createTRPCClient } = await import('@trpc/client');
 const { demoLink } = await import('./link');
 const { startLocalMode, startLocalModeFrom } = await import('./index');
-const { clinicSnapshot, pickedFromSnapshot } = await import('./local');
+const { clinicSnapshot, pickedFromSnapshot, storeHasRecords } = await import('./local');
 const {
     backUpIfDue,
     backUpToDrive,
@@ -194,9 +204,12 @@ const {
 } = await import('./localDrive');
 const { disableLocalMode, isLocalMode } = await import('./flag');
 const { setDb } = await import('./db');
-const { freshLocalDb, LocalStoreError, parseLocal, serializeLocal } = await import('./localFormat');
+const { freshLocalDb, hasRecords, LocalStoreError, parseLocal, serializeLocal } = await import(
+    './localFormat'
+);
 const { seedDemoDb } = await import('./seed');
-const { LOCAL_CLINIC_TABLES_SQL, localClinicFileSchema } = await import('@lustre/shared');
+const { LAB_EXPENSE_CATEGORY_ID, LOCAL_CLINIC_TABLES_SQL, LOCAL_CLINIC_VERSION, localClinicFileSchema } =
+    await import('@lustre/shared');
 const { credentialToken } = await import('../credential');
 const { clinicGeneration } = await import('../dataReset');
 const { noteDriveLink, noteLastDriveBackupAt } = await import('./exported');
@@ -264,6 +277,60 @@ describe('the clinic file', () => {
 
         expect(read.procedureTypes[0]?.cost).toBe(0);
         expect(read.visitProcedures[0]?.unitCost).toBe(0);
+    });
+
+    it('opens a version 1 file, from before expenses, with none', () => {
+        const old = JSON.parse(serializeLocal(freshLocalDb()));
+        old.version = 1;
+        delete old.db.expenseCategories;
+        delete old.db.expenses;
+
+        const read = parseLocal(JSON.stringify(old));
+
+        expect(read.expenses).toEqual([]);
+        expect(read.expenseCategories).toEqual([]);
+    });
+
+    it('counts a clinic with only expenses as one that has records', () => {
+        const db = freshLocalDb();
+        expect(hasRecords(db)).toBe(false);
+        db.expenseCategories.push({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab', active: true });
+        expect(hasRecords(db)).toBe(false);
+        db.expenseCategories[0] = { id: LAB_EXPENSE_CATEGORY_ID, name: 'Dental lab', active: true };
+        expect(hasRecords(db)).toBe(true);
+        db.expenseCategories[0] = { id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab', active: true };
+        db.expenseCategories.push({ id: 'rent', name: 'Rent', active: true });
+        expect(hasRecords(db)).toBe(true);
+        db.expenseCategories.length = 0;
+        db.expenses.push({
+            id: 'e',
+            categoryId: 'c',
+            month: '2026-11',
+            amount: 1_000,
+            branchId: null,
+            note: null,
+            active: true,
+            createdAt: new Date(),
+        });
+        expect(hasRecords(db)).toBe(true);
+    });
+
+    it('reads back the expenses it wrote, dates and all', () => {
+        const db = freshLocalDb();
+        db.expenses.push({
+            id: 'e',
+            categoryId: 'c',
+            month: '2026-11',
+            amount: 500_000,
+            branchId: null,
+            note: null,
+            active: true,
+            createdAt: new Date('2026-11-30T10:00:00.000Z'),
+        });
+
+        const read = parseLocal(serializeLocal(db));
+
+        expect(read.expenses).toEqual(db.expenses);
     });
 
     it('refuses a file it cannot read rather than calling it empty', () => {
@@ -600,6 +667,67 @@ describe('backups to Google Drive', () => {
         expect(await backUpIfDue()).toBe(true);
     });
 
+    it('keeps owing the backup until Drive has it, and after an edit made meanwhile', async () => {
+        const flag = () =>
+            (
+                sqlite.query("SELECT value FROM clinic_meta WHERE key = 'driveDirty'").get() as {
+                    value: string;
+                }
+            ).value;
+        await linkedClinicWithAPatient();
+        await client.branch.create.mutate({ name: 'Before' });
+        const gated = () => {
+            let release = () => {};
+            drive.gate = new Promise((resolve) => {
+                release = resolve;
+            });
+            return () => release();
+        };
+
+        let release = gated();
+        let pending = backUpToDrive();
+        await Promise.resolve();
+        expect(flag()).not.toBe('0');
+        release();
+        await pending;
+        expect(flag()).toBe('0');
+
+        release = gated();
+        pending = backUpToDrive();
+        await client.branch.create.mutate({ name: 'Mid-upload' });
+        release();
+        await pending;
+        expect(flag()).not.toBe('0');
+    });
+
+    it('drops an upload that finishes after another clinic was opened', async () => {
+        await linkedClinicWithAPatient();
+        let release = () => {};
+        drive.gate = new Promise((resolve) => {
+            release = resolve;
+        });
+        const pending = backUpToDrive();
+        await startLocalModeFrom(await pickedFromSnapshot(clinicSnapshot(freshLocalDb(), EXPORTED_AT)));
+        release();
+
+        await expect(pending).rejects.toThrow();
+        expect(drive.files).toEqual([]);
+        expect(sqlite.query("SELECT value FROM clinic_meta WHERE key = 'driveDirty'").get()).toEqual({
+            value: '0',
+        });
+        expect((await client.backup.status.query()).lastSuccessAt).toBe(EXPORTED_AT.toISOString());
+    });
+
+    it('counts a renamed Lab as the clinic’s own, but not the untouched default', async () => {
+        await startLocalMode();
+        await client.expense.categories.query();
+        expect(storeHasRecords()).toBe(false);
+
+        await client.expense.updateCategory.mutate({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Dental lab' });
+
+        expect(storeHasRecords()).toBe(true);
+    });
+
     it('does not put an empty clinic over the backups, but will if asked', async () => {
         await startLocalMode();
         await linkDrive('refresh', 'access');
@@ -727,7 +855,7 @@ describe('a clinic file brought back', () => {
             [['settings', 'settings', settings]],
             [
                 ['format', 'lustre-local'],
-                ['version', '2'],
+                ['version', String(LOCAL_CLINIC_VERSION + 1)],
             ],
         );
         await expect(pickClinicFile()).rejects.toThrow(LocalStoreError);

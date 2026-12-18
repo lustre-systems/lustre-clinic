@@ -30,6 +30,7 @@ const { procedureHandlers } = await import('./handlers/procedure');
 const { settingsHandlers } = await import('./handlers/settings');
 const { reminderHandlers } = await import('./handlers/reminder');
 const { statsHandlers } = await import('./handlers/stats');
+const { expenseHandlers } = await import('./handlers/expense');
 const { resolve, hasHandler } = await import('./handlers');
 const { DemoError } = await import('./rules');
 const accessModule = await import('./access');
@@ -1167,6 +1168,90 @@ describe('stats', () => {
         const points = statsHandlers.trend({ periods: [empty, range] });
 
         expect(points.map((point) => point.revenue > 0)).toEqual([false, true]);
+    });
+
+    it('adds the monthly expenses only when the view asks for them', () => {
+        const without = statsHandlers.overview(everything());
+        const withExpenses = statsHandlers.overview({ ...everything(), withExpenses: true });
+
+        expect(without.expenses).toBe(0);
+        expect(withExpenses.expenses).toBeGreaterThan(0);
+        expect(withExpenses.cost).toBe(without.cost + withExpenses.expenses);
+        expect(withExpenses.profit).toBe(withExpenses.revenue - withExpenses.cost);
+        expect(withExpenses.branches.reduce((sum, row) => sum + row.profit, 0)).toBe(
+            withExpenses.profit + withExpenses.clinicWideExpenses,
+        );
+    });
+
+    it('counts a branch-tagged bill for that branch and an untagged one as clinic-wide', () => {
+        getDb().expenses.length = 0;
+        const [maadi] = getDb().branches;
+        const month = '2001-05';
+        const range = { from: '2001-05-01', to: '2001-05-31', offsetMinutes: 120, withExpenses: true };
+        const rent = expenseHandlers.createCategory({ name: 'Cleaning' });
+        expenseHandlers.create({ categoryId: rent.id, month, amount: 700_000, branchId: maadi?.id });
+        expenseHandlers.create({ categoryId: rent.id, month, amount: 100_000 });
+        const gone = expenseHandlers.create({ categoryId: rent.id, month, amount: 5_000 });
+        expenseHandlers.update({ id: gone.id, active: false });
+
+        const figures = statsHandlers.overview(range);
+
+        expect(figures.branches).toEqual([
+            expect.objectContaining({
+                branchId: maadi?.id,
+                expenses: 700_000,
+                profit: -700_000,
+                workingDays: 0,
+            }),
+        ]);
+        expect(figures.clinicWideExpenses).toBe(100_000);
+        expect(figures.profit).toBe(-800_000);
+        expect(statsHandlers.overview({ ...range, from: '2001-05-02' }).expenses).toBe(0);
+    });
+
+    it('lets a deleted category’s name be used again, and keeps it on old bills', () => {
+        const rent = expenseHandlers.createCategory({ name: 'Cleaning' });
+        const bill = expenseHandlers.create({ categoryId: rent.id, month: '2001-05', amount: 1_000 });
+        expenseHandlers.updateCategory({ id: rent.id, active: false });
+
+        const again = expenseHandlers.createCategory({ name: 'cleaning' });
+        expect(again.id).not.toBe(rent.id);
+        expect(() => expenseHandlers.createCategory({ name: 'CLEANING' })).toThrow(DemoError);
+        expect(expenseHandlers.list({ month: '2001-05' })[0]).toMatchObject({
+            id: bill.id,
+            categoryName: 'Cleaning',
+        });
+    });
+
+    it('seeds this month’s bills, for a branch and for the whole clinic, so the Cost card is never empty', () => {
+        const bills = expenseHandlers.list({ month: todayKey().slice(0, 7) });
+        expect(bills.some((bill) => bill.branchId !== null)).toBe(true);
+        expect(bills.some((bill) => bill.branchId === null)).toBe(true);
+        expect(new Set(expenseHandlers.categories().map((category) => category.name)).size).toBeGreaterThan(
+            1,
+        );
+    });
+
+    it('adds no second Lab when the clinic already has its own', () => {
+        const db = getDb();
+        db.expenseCategories = [{ id: 'own-lab', name: 'lab', active: true }];
+        expect(expenseHandlers.categories().map((row) => row.id)).toEqual(['own-lab']);
+        db.expenseCategories = [{ id: 'own-lab', name: 'Lab', active: false }];
+        expect(
+            expenseHandlers
+                .categories()
+                .filter((row) => row.active)
+                .map((row) => row.name),
+        ).toEqual(['Lab']);
+    });
+
+    it('keeps expenses to whoever sees the stats', () => {
+        for (const role of ['secretary', 'doctor'] as const) {
+            const token = provisionDemo(role, null).token;
+            for (const path of ['expense.list', 'expense.create', 'expense.categories']) {
+                expect(() => accessModule.admit(path, token)).toThrow(DemoError);
+            }
+        }
     });
 });
 

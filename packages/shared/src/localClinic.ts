@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXPENSE_MONTH_PATTERN, MAX_AMOUNT_PIASTRES } from './constants.ts';
 import {
     appointmentChannelSchema,
     appointmentStatusSchema,
@@ -12,7 +13,10 @@ import {
 } from './enums.ts';
 
 export const LOCAL_CLINIC_FORMAT = 'lustre-local';
-export const LOCAL_CLINIC_VERSION = 1;
+export const LOCAL_CLINIC_VERSION = 2;
+
+// Version 1 files predate expenses; they open with no expenses and only the default category.
+export const LOCAL_CLINIC_READABLE_VERSIONS: readonly number[] = [1, LOCAL_CLINIC_VERSION];
 
 export const LOCAL_CLINIC_TABLES_SQL = `
     CREATE TABLE IF NOT EXISTS clinic_rows (
@@ -180,6 +184,23 @@ const refEdit = z.object({
     editedAt: instant,
 });
 
+const expenseCategory = z.object({
+    id: uuid,
+    name: z.string(),
+    active: z.boolean(),
+});
+
+const expense = z.object({
+    id: uuid,
+    categoryId: uuid,
+    month: z.string().regex(EXPENSE_MONTH_PATTERN),
+    amount: piastres.positive().max(MAX_AMOUNT_PIASTRES),
+    branchId: uuid.nullable(),
+    note: z.string().nullable(),
+    active: z.boolean(),
+    createdAt: instant,
+});
+
 const settings = z.object({
     clinicName: z.string(),
     clinicPhone: z.string().nullable(),
@@ -201,7 +222,7 @@ const settings = z.object({
 
 export const localClinicFileSchema = z.object({
     format: z.literal(LOCAL_CLINIC_FORMAT),
-    version: z.literal(LOCAL_CLINIC_VERSION),
+    version: z.union([z.literal(1), z.literal(LOCAL_CLINIC_VERSION)]),
     exportedAt: instant.optional(),
     db: z.object({
         branches: z.array(branch),
@@ -218,6 +239,8 @@ export const localClinicFileSchema = z.object({
         refEdits: z.array(refEdit),
         roleGrants: z.array(z.unknown()),
         devices: z.array(z.unknown()),
+        expenseCategories: z.array(expenseCategory),
+        expenses: z.array(expense),
         settings,
     }),
 });

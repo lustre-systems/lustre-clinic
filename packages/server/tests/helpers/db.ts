@@ -52,7 +52,9 @@ export async function truncateAll(): Promise<void> {
             role_grants,
             settings,
             license,
-            license_history
+            license_history,
+            expenses,
+            expense_categories
         RESTART IDENTITY CASCADE
     `;
 }

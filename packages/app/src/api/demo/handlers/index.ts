@@ -5,6 +5,7 @@ import { balanceHandlers } from './balance';
 import { branchHandlers } from './branch';
 import { customQuestionHandlers } from './customQuestion';
 import { type DemoCaller, deviceHandlers } from './device';
+import { expenseHandlers } from './expense';
 import { healthHandlers } from './health';
 import { licenseHandlers } from './license';
 import { migrationHandlers } from './migration';
@@ -104,6 +105,13 @@ const handlers = {
     'stats.summary': statsHandlers.summary,
     'stats.overview': statsHandlers.overview,
     'stats.trend': statsHandlers.trend,
+
+    'expense.categories': expenseHandlers.categories,
+    'expense.createCategory': expenseHandlers.createCategory,
+    'expense.updateCategory': expenseHandlers.updateCategory,
+    'expense.list': expenseHandlers.list,
+    'expense.create': expenseHandlers.create,
+    'expense.update': expenseHandlers.update,
 
     'backup.status': backupHandlers.status,
     'backup.signInConfig': backupHandlers.signInConfig,

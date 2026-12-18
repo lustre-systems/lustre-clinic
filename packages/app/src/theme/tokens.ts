@@ -36,6 +36,7 @@ export const color = {
     due: '#ef5f28',
     dueSoft: '#fdeee7',
     dueText: '#b3411a',
+    dueLight: '#f6a27f',
 
     older: '#0e8a5c',
 

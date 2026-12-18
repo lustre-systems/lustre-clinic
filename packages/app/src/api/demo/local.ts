@@ -1,5 +1,7 @@
 import {
     assembleLocalClinicFile,
+    LAB_EXPENSE_CATEGORY_ID,
+    LAB_EXPENSE_CATEGORY_NAME,
     LOCAL_CLINIC_FORMAT,
     LOCAL_CLINIC_META_SQL,
     LOCAL_CLINIC_ROWS_SQL,
@@ -27,6 +29,7 @@ const DATABASE = 'lustre-local.db';
 const EXPORTED_AT = 'exportedAt';
 const DRIVE_BACKUP_AT = 'driveBackupAt';
 const DRIVE_DIRTY = 'driveDirty';
+const CLEAN = '0';
 
 const LEGACY_MAIN = 'lustre-local.json';
 const LEGACY_NEXT = 'lustre-local.next.json';
@@ -102,14 +105,26 @@ function readMeta(key: string): string | null {
     );
 }
 
+// Each edit writes a fresh stamp, so an upload clears the flag only if nothing changed while it ran.
 function setDirty(database: SQLiteDatabase, dirty: boolean): void {
-    writeMeta(database, DRIVE_DIRTY, dirty ? '1' : '0');
+    writeMeta(database, DRIVE_DIRTY, dirty ? `${Date.now()}:${Math.random()}` : CLEAN);
     noteDriveUnsaved(dirty);
+}
+
+function isDirty(stamp: string | null): boolean {
+    return stamp !== null && stamp !== CLEAN;
+}
+
+let epoch = 0;
+
+export function clinicEpoch(): number {
+    return epoch;
 }
 
 function replaceStore(db: DemoDb, backedUpAt: Date | null): void {
     const database = store();
     const rows = rowsOf(db);
+    epoch += 1;
     database.withTransactionSync(() => {
         database.runSync('DELETE FROM clinic_rows');
         for (const row of rows.values()) insertRow(database, row);
@@ -206,11 +221,19 @@ function readInstant(key: string): Date | null {
 }
 
 export function readDriveMeta(): { lastBackupAt: Date | null; dirty: boolean } {
-    return { lastBackupAt: readInstant(DRIVE_BACKUP_AT), dirty: readMeta(DRIVE_DIRTY) === '1' };
+    return { lastBackupAt: readInstant(DRIVE_BACKUP_AT), dirty: isDirty(readMeta(DRIVE_DIRTY)) };
 }
 
 export function takeDriveDirty(): void {
     setDirty(store(), false);
+}
+
+export function driveDirtyStamp(): string | null {
+    return readMeta(DRIVE_DIRTY);
+}
+
+export function clearDriveDirtyIf(stamp: string | null): void {
+    if (readMeta(DRIVE_DIRTY) === stamp) setDirty(store(), false);
 }
 
 export function noteDriveDirty(): void {
@@ -225,7 +248,7 @@ export function writeDriveBackupAt(at: Date): void {
 export function openLocalDb(): void {
     const stored = read();
     noteLastDriveBackupAt(readInstant(DRIVE_BACKUP_AT));
-    noteDriveUnsaved(readMeta(DRIVE_DIRTY) === '1');
+    noteDriveUnsaved(isDirty(readMeta(DRIVE_DIRTY)));
     if (stored) {
         setDb(stored, 'local');
         return;
@@ -250,8 +273,11 @@ export function storeSnapshot(exportedAt: Date): Uint8Array {
 export function storeHasRecords(): boolean {
     return (
         store().getFirstSync<{ found: number }>(
-            "SELECT count(*) AS found FROM clinic_rows WHERE tbl IN ('patients', 'appointments')",
-            [],
+            `SELECT count(*) AS found FROM clinic_rows
+             WHERE tbl IN ('patients', 'appointments', 'expenses')
+                OR (tbl = 'expenseCategories' AND (id != ?
+                    OR json_extract(json, '$.name') != ? OR json_extract(json, '$.active') = 0))`,
+            [LAB_EXPENSE_CATEGORY_ID, LAB_EXPENSE_CATEGORY_NAME],
         )?.found !== 0
     );
 }

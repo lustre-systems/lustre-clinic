@@ -16,6 +16,15 @@ export const MAX_AMOUNT_PIASTRES = 100_000_000;
 
 export const MAX_PROCEDURE_NAME = 160;
 
+export const MAX_EXPENSE_CATEGORY_NAME = 60;
+export const MAX_EXPENSE_NOTE = 500;
+
+// Fixed so the server, the demo and a phone-only clinic all seed the same default row.
+export const LAB_EXPENSE_CATEGORY_ID = '00000000-0000-7000-8000-000000000001';
+export const LAB_EXPENSE_CATEGORY_NAME = 'Lab';
+
+export const EXPENSE_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 export const DEFAULT_DURATION_OPTIONS = [10, 20, 30, 45] as const;
 export const DEFAULT_DURATION_MINUTES = 30;
 export const DEFAULT_REMINDER_LEAD_HOURS = 24;
@@ -47,6 +56,7 @@ export const WS_EVENT = {
     VISIT_COMPLETED: 'visit:completed',
     APPOINTMENT_CHECKED_IN: 'appointment:checked_in',
     DEVICES_UPDATED: 'devices:updated',
+    EXPENSES_UPDATED: 'expenses:updated',
 } as const;
 
 export type WsEvent = (typeof WS_EVENT)[keyof typeof WS_EVENT];

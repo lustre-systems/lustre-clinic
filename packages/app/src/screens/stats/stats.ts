@@ -57,7 +57,7 @@ const MONTHS_SHORT = [
     'Dec',
 ] as const;
 
-const MONTHS_LONG = [
+export const MONTHS_LONG = [
     'January',
     'February',
     'March',
@@ -179,7 +179,7 @@ export function comparisonRange(
     return null;
 }
 
-type Point = Figures & { branches: readonly unknown[] };
+type Point = Figures & { expenses: number; branches: readonly unknown[] };
 
 export function emptyLead(points: readonly Point[]): number {
     let lead = 0;
@@ -187,6 +187,7 @@ export function emptyLead(points: readonly Point[]): number {
         lead < points.length - 1 &&
         points[lead]?.revenue === 0 &&
         points[lead]?.newPatients === 0 &&
+        points[lead]?.expenses === 0 &&
         points[lead]?.branches.length === 0
     ) {
         lead++;
@@ -220,45 +221,35 @@ export function branchOrder(points: readonly BranchPoint[]): { branchId: string;
         .map(({ branchId, name }) => ({ branchId, name }));
 }
 
-export function leadingShare(point: BranchPoint): { name: string; percent: number; alone: boolean } | null {
-    const positive = point.branches.filter((row) => row.profit > 0);
-    const total = positive.reduce((sum, row) => sum + row.profit, 0);
-    if (total <= 0) return null;
-    const lead = positive.reduce((best, row) => (row.profit > best.profit ? row : best));
-    return {
-        name: lead.name,
-        percent: Math.round((lead.profit / total) * 100),
-        alone: point.branches.length === 1,
-    };
+export function scaleTicks(max: number): number[] {
+    if (max <= 0) return [];
+    const raw = max / 3;
+    const magnitude = 10 ** Math.floor(Math.log10(raw));
+    const step = ([1, 2, 2.5, 5, 10].find((m) => m * magnitude >= raw) ?? 10) * magnitude;
+    const ticks: number[] = [];
+    for (let tick = step; tick < max + step; tick += step) ticks.push(tick);
+    return ticks;
 }
 
-type WorkingBranch = { name: string; profit: number; workingDays: number };
-
-export function perDayLead(point: {
-    branches: readonly WorkingBranch[];
-}): { best: string; other: string; amount: number } | null {
-    const open = point.branches
-        .filter((row) => row.workingDays > 0)
-        .map((row) => ({ name: row.name, perDay: row.profit / row.workingDays }))
-        .sort((a, b) => b.perDay - a.perDay);
-    const best = open[0];
-    const worst = open[open.length - 1];
-    if (!best || !worst || open.length < 2) return null;
-    const amount = Math.round((best.perDay - worst.perDay) / 1000) * 1000;
-    return amount > 0 ? { best: best.name, other: worst.name, amount } : null;
+export function ledgerRoster(
+    order: readonly { branchId: string; name: string }[],
+    focus: readonly { branchId: string; name: string }[],
+): { branchId: string; name: string }[] {
+    const known = new Set(order.map((row) => row.branchId));
+    const extra = focus
+        .filter((row) => !known.has(row.branchId))
+        .map(({ branchId, name }) => ({ branchId, name }));
+    return [...order, ...extra];
 }
 
-export function versusAverage(
-    points: readonly { profit: number }[],
-    index: number,
-): { percent: number; up: boolean } | null {
-    const point = points[index];
-    const others = points.filter((row, i) => i !== index && row.profit > 0);
-    if (!point || others.length === 0) return null;
-    const average = others.reduce((sum, row) => sum + row.profit, 0) / others.length;
-    if (average <= 0) return null;
-    const percent = Math.round(((point.profit - average) / average) * 100);
-    return { percent: Math.abs(percent), up: percent >= 0 };
+export type CostSlice = { key: string; label: string; amount: number; percent: number | null };
+
+export function costSlices(rows: readonly Omit<CostSlice, 'percent'>[]): CostSlice[] {
+    const total = rows.reduce((sum, row) => sum + Math.max(0, row.amount), 0);
+    return rows.map((row) => ({
+        ...row,
+        percent: total > 0 ? Math.round((Math.max(0, row.amount) / total) * 100) : null,
+    }));
 }
 
 export function hasSplit(points: readonly BranchPoint[]): boolean {
@@ -292,4 +283,35 @@ type Takings = {
 export function shownTakings<T extends Takings>(takings: T): T {
     const byMethod = takings.byMethod.filter((row) => SHOWN_METHODS.includes(row.method));
     return { ...takings, byMethod, total: byMethod.reduce((sum, row) => sum + row.amount, 0) };
+}
+
+export type BranchRowFigures = {
+    branchId: string;
+    name: string;
+    revenue: number;
+    cost: number;
+    profit: number;
+    workingDays: number;
+};
+
+export type BranchLine = BranchRowFigures & { lead: Exclude<Metric, 'newPatients'>; perDay: number | null };
+
+export function leadOf(metric: Metric): BranchLine['lead'] {
+    return metric === 'newPatients' ? 'profit' : metric;
+}
+
+export function branchLines(
+    point: { branches: readonly BranchRowFigures[] },
+    order: readonly { branchId: string }[],
+    metric: Metric,
+): BranchLine[] {
+    const lead = leadOf(metric);
+    const rank = new Map(order.map((row, index) => [row.branchId, index]));
+    return [...point.branches]
+        .sort((a, b) => (rank.get(a.branchId) ?? order.length) - (rank.get(b.branchId) ?? order.length))
+        .map((row) => ({
+            ...row,
+            lead,
+            perDay: row.workingDays > 0 ? Math.round(row.profit / row.workingDays) : null,
+        }));
 }

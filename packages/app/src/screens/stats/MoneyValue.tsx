@@ -5,6 +5,8 @@ import type { TextTone, TextVariant, TextWeight } from '../../theme';
 import { space, Text } from '../../theme';
 import { currencyLeads, currencyOf, formatEgp, type MoneyLocale } from './money';
 
+const LRM = '\u200E';
+
 export type MoneyValueProps = {
     amount: number;
     variant?: TextVariant;
@@ -36,7 +38,8 @@ export function MoneyValue({
     style,
     testID,
 }: MoneyValueProps) {
-    const figure = formatEgp(amount, { compact, locale, showCurrency: false });
+    // A left-to-right mark keeps the minus in front of the digits inside Arabic text.
+    const figure = `${amount < 0 ? LRM : ''}${formatEgp(amount, { compact, locale, showCurrency: false })}`;
 
     const figureText = (
         <Text variant={variant} tone={tone} weight={weight ?? 'bold'} script={face}>

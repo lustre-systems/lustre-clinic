@@ -17,6 +17,8 @@ import {
     branches,
     clinicDays,
     customQuestions,
+    expenseCategories,
+    expenses,
     patients,
     payments,
     procedureTypes,
@@ -28,6 +30,7 @@ import {
     visits,
 } from '../../db/schema.ts';
 import { AppError } from '../../errors/AppError.ts';
+import { monthStart } from '../expense/expense.service.ts';
 import { backfillPatientBranches } from '../patient/patient.service.ts';
 
 const CHUNK = 500;
@@ -82,18 +85,21 @@ export async function importLocalClinic(file: LocalClinicFile): Promise<LocalImp
     const clinic = file.db;
 
     await db.transaction(async (tx) => {
-        await tx.execute(sql`LOCK TABLE patients, appointments IN SHARE ROW EXCLUSIVE MODE`);
-        const [held] = await tx.execute<{ patients: number; appointments: number }>(sql`
+        await tx.execute(sql`LOCK TABLE patients, appointments, expenses IN SHARE ROW EXCLUSIVE MODE`);
+        const [held] = await tx.execute<{ patients: number; appointments: number; expenses: number }>(sql`
             SELECT (SELECT count(*) FROM patients)::int AS patients,
-                   (SELECT count(*) FROM appointments)::int AS appointments
+                   (SELECT count(*) FROM appointments)::int AS appointments,
+                   (SELECT count(*) FROM expenses)::int AS expenses
         `);
-        if (held && (held.patients > 0 || held.appointments > 0)) {
+        if (held && (held.patients > 0 || held.appointments > 0 || held.expenses > 0)) {
             throw new AppError(
                 ERROR_CODE.VALIDATION,
-                `this server already holds a clinic (${held.patients} patients, ${held.appointments} appointments); import into an empty one`,
+                `this server already holds a clinic (${held.patients} patients, ${held.appointments} appointments, ${held.expenses} expenses); import into an empty one`,
             );
         }
 
+        await tx.delete(expenses);
+        await tx.delete(expenseCategories);
         await tx.delete(clinicDays);
         await tx.delete(branches);
         await tx.delete(procedureTypes);
@@ -128,6 +134,12 @@ export async function importLocalClinic(file: LocalClinicFile): Promise<LocalImp
         await insertAll(tx, payments, clinic.payments);
         await insertAll(tx, reminders, clinic.reminders);
         await insertAll(tx, refEdits, clinic.refEdits);
+        await insertAll(tx, expenseCategories, clinic.expenseCategories);
+        await insertAll(
+            tx,
+            expenses,
+            clinic.expenses.map((row) => ({ ...row, month: monthStart(row.month) })),
+        );
 
         const { requireProvisioning: _, ...setup } = clinic.settings;
         const values = { ...setup, updatedAt: new Date() };

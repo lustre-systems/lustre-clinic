@@ -1,16 +1,27 @@
 import { describe, expect, it } from 'bun:test';
+import { LAB_EXPENSE_CATEGORY_ID } from '@lustre/shared';
 import {
+    categoryAfterDelete,
+    categoryLabel,
+    countsExpenses,
+    monthName,
+    monthTotal,
+    shiftMonth,
+} from './expenses';
+import {
+    branchLines,
     branchOrder,
     chartPoints,
     comparisonRange,
+    costSlices,
     deltaOf,
     emptyLead,
     hasSplit,
-    leadingShare,
-    perDayLead,
+    leadOf,
+    ledgerRoster,
+    scaleTicks,
     shownTakings,
     trendSlots,
-    versusAverage,
     YEARS,
 } from './stats';
 
@@ -106,8 +117,8 @@ describe('the same stretch the period before', () => {
 });
 
 describe('years before the clinic’s first', () => {
-    const empty = { revenue: 0, cost: 0, profit: 0, newPatients: 0, branches: [] };
-    const busy = { revenue: 10, cost: 0, profit: 10, newPatients: 1, branches: [{}] };
+    const empty = { revenue: 0, cost: 0, profit: 0, newPatients: 0, expenses: 0, branches: [] };
+    const busy = { revenue: 10, cost: 0, profit: 10, newPatients: 1, expenses: 0, branches: [{}] };
 
     it('are dropped from the front only', () => {
         expect(emptyLead([empty, empty, busy, empty, busy])).toBe(2);
@@ -115,6 +126,11 @@ describe('years before the clinic’s first', () => {
 
     it('never drop the current year', () => {
         expect(emptyLead([empty, empty, empty])).toBe(2);
+    });
+
+    it('keep a year that only has expenses in it', () => {
+        const billed = { ...empty, cost: 5, profit: -5, expenses: 5 };
+        expect(emptyLead([empty, billed, busy])).toBe(1);
     });
 });
 
@@ -152,20 +168,51 @@ describe('branches', () => {
         expect(branchOrder([point(60, 40), point(50, 30)]).map((b) => b.name)).toEqual(['Maadi', 'Zamalek']);
     });
 
-    it('say who brought most of a point’s profit', () => {
-        expect(leadingShare(point(62, 38))).toEqual({ name: 'Maadi', percent: 62, alone: false });
-        expect(leadingShare(point(0, 0))).toBeNull();
+    it('keep a branch that only shows up outside the charted points in the list', () => {
+        const order = [{ branchId: 'm', name: 'Maadi' }];
+        const focus = [
+            { branchId: 'old', name: 'Heliopolis' },
+            { branchId: 'm', name: 'Maadi' },
+        ];
+        expect(ledgerRoster(order, focus).map((row) => row.branchId)).toEqual(['m', 'old']);
+        expect(ledgerRoster(order, [])).toEqual(order);
     });
 
-    it('leave a branch that lost money out of the share', () => {
-        expect(leadingShare(point(100, -40))).toEqual({ name: 'Maadi', percent: 100, alone: false });
-    });
-
-    it('say a day with one branch open was that branch’s, with no split to tap for', () => {
+    it('have no split to tap for when only one branch was open', () => {
         const day = { branches: [{ branchId: 'm', name: 'Maadi', profit: 500 }] };
-        expect(leadingShare(day)?.alone).toBe(true);
         expect(hasSplit([day, day])).toBe(false);
         expect(hasSplit([day, point(60, 40)])).toBe(true);
+    });
+});
+
+describe('the branch chart scale', () => {
+    it('steps in round numbers and tops out at or above the tallest bar', () => {
+        expect(scaleTicks(5_569_500)).toEqual([2_000_000, 4_000_000, 6_000_000]);
+        expect(scaleTicks(6_000_000)).toEqual([2_000_000, 4_000_000, 6_000_000]);
+        expect(scaleTicks(890)).toEqual([500, 1_000]);
+        expect(scaleTicks(120)).toEqual([50, 100, 150]);
+    });
+
+    it('draws no scale when nothing is above zero', () => {
+        expect(scaleTicks(0)).toEqual([]);
+        expect(scaleTicks(-300)).toEqual([]);
+    });
+});
+
+describe('the cost split', () => {
+    const row = (key: string, amount: number) => ({ key, label: key, amount });
+
+    it('gives each cost its share of the total', () => {
+        const slices = costSlices([
+            row('procedures', 3_052_000),
+            row('mistakes', 3_000_000),
+            row('rent', 200_000),
+        ]);
+        expect(slices.map((slice) => slice.percent)).toEqual([49, 48, 3]);
+    });
+
+    it('shows no shares when there is nothing to split', () => {
+        expect(costSlices([row('procedures', 0)])).toEqual([{ ...row('procedures', 0), percent: null }]);
     });
 });
 
@@ -204,25 +251,83 @@ describe('how people pay', () => {
     });
 });
 
-describe('what the branch bars say', () => {
-    it('compares the branches per working day, not in total', () => {
-        const point = {
-            branches: [
-                { name: 'Maadi', profit: 900_000, workingDays: 3 },
-                { name: 'Nasr City', profit: 800_000, workingDays: 2 },
-            ],
-        };
-        expect(perDayLead(point)).toEqual({ best: 'Nasr City', other: 'Maadi', amount: 100_000 });
+describe('deleting the category an expense form has selected', () => {
+    it('keeps a saved expense on its own category', () => {
+        expect(categoryAfterDelete('lab', 'lab', 'lab', 'rent')).toBe('lab');
     });
 
-    it('says nothing per day with one branch open', () => {
-        expect(perDayLead({ branches: [{ name: 'Maadi', profit: 500, workingDays: 1 }] })).toBeNull();
+    it('moves a new expense to the next category, or to none when none is left', () => {
+        expect(categoryAfterDelete('lab', 'lab', null, 'rent')).toBe('rent');
+        expect(categoryAfterDelete('lab', 'lab', null, null)).toBeNull();
     });
 
-    it('compares a point with the average of the others, leaving out closed days', () => {
-        const days = [{ profit: 100 }, { profit: 0 }, { profit: 300 }, { profit: 240 }];
-        expect(versusAverage(days, 3)).toEqual({ percent: 20, up: true });
-        expect(versusAverage(days, 0)).toEqual({ percent: 63, up: false });
-        expect(versusAverage([{ profit: 100 }], 0)).toBeNull();
+    it('moves a saved expense off a category picked in this form', () => {
+        expect(categoryAfterDelete('rent', 'rent', 'lab', 'water')).toBe('water');
+    });
+
+    it('leaves the selection alone when another category is deleted', () => {
+        expect(categoryAfterDelete('lab', 'rent', null, 'water')).toBe('lab');
+    });
+});
+
+describe('monthly expenses on the Stats screen', () => {
+    it('count only where whole months add up: month, year and all time', () => {
+        expect(['today', 'week', 'month', 'year', 'all'].filter((p) => countsExpenses(p as never))).toEqual([
+            'month',
+            'year',
+            'all',
+        ]);
+    });
+
+    it('step a month at a time across the year', () => {
+        expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+        expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+        expect(monthName('2026-12', 'en')).toBe('December 2026');
+    });
+
+    it('add up only the active ones', () => {
+        expect(
+            monthTotal([
+                { amount: 100, active: true },
+                { amount: 50, active: false },
+                { amount: 25, active: true },
+            ]),
+        ).toBe(125);
+    });
+
+    it('translate the default Lab category until the clinic renames it', () => {
+        expect(categoryLabel({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Lab' }, 'ar')).toBe('المعمل');
+        expect(categoryLabel({ id: LAB_EXPENSE_CATEGORY_ID, name: 'Dental lab' }, 'ar')).toBe('Dental lab');
+        expect(categoryLabel({ id: 'other', name: 'Lab' }, 'ar')).toBe('Lab');
+    });
+});
+
+describe('each branch’s own figures', () => {
+    const row = (branchId: string, profit: number, workingDays: number) => ({
+        branchId,
+        name: branchId,
+        revenue: profit + 100,
+        cost: 100,
+        profit,
+        workingDays,
+    });
+
+    it('follow the legend order and lead with the charted metric', () => {
+        const point = { branches: [row('a', 300, 3), row('b', 900, 2)] };
+        const lines = branchLines(point, [{ branchId: 'b' }, { branchId: 'a' }], 'revenue');
+        expect(lines.map((line) => [line.branchId, line.lead, line.perDay])).toEqual([
+            ['b', 'revenue', 450],
+            ['a', 'revenue', 100],
+        ]);
+    });
+
+    it('chart profit on the branch rows when new patients are picked, since branches have no count of their own', () => {
+        expect(leadOf('newPatients')).toBe('profit');
+        expect(leadOf('cost')).toBe('cost');
+    });
+
+    it('lead with profit when new patients are charted, and skip a per-day figure with no working days', () => {
+        const [line] = branchLines({ branches: [row('a', -500, 0)] }, [{ branchId: 'a' }], 'newPatients');
+        expect(line).toMatchObject({ lead: 'profit', perDay: null, profit: -500 });
     });
 });

@@ -4,6 +4,7 @@ import { balanceRouter } from '../modules/balance/balance.router.ts';
 import { branchRouter } from '../modules/branch/branch.router.ts';
 import { customQuestionRouter } from '../modules/customQuestion/customQuestion.router.ts';
 import { deviceRouter } from '../modules/device/device.router.ts';
+import { expenseRouter } from '../modules/expense/expense.router.ts';
 import { healthRouter } from '../modules/health/health.router.ts';
 import { licenseRouter } from '../modules/license/license.router.ts';
 import { migrationRouter } from '../modules/migration/migration.router.ts';
@@ -29,6 +30,7 @@ export const appRouter = router({
     balance: balanceRouter,
     reminder: reminderRouter,
     stats: statsRouter,
+    expense: expenseRouter,
     backup: backupRouter,
     migration: migrationRouter,
     release: releaseRouter,

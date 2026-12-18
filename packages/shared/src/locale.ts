@@ -249,26 +249,13 @@ export const COPY_AR = {
     '{arrow} {percent}% vs {point}': '{arrow} {percent}% مقابل {point}',
     '{percent}% vs {point}': '{percent}% مقابل {point}',
     'Collected · {period}': 'المحصّل · {period}',
-    'Profit, stacked by branch': 'الربح موزّعًا على الفروع',
     'Tap a bar to see its split.': 'اضغط على عمود لترى التوزيع.',
-    '{point}: only {branch} was open.': '{point}: كان {branch} وحده مفتوحًا.',
-    '{point}: {best} made {amount} more per working day than {other}.':
-        '{point}: حقق {best} {amount} أكثر من {other} في كل يوم عمل.',
-    '{point}: {percent}% above an average day.': '{point}: أعلى بنسبة {percent}% من اليوم المعتاد.',
-    '{point}: {percent}% below an average day.': '{point}: أقل بنسبة {percent}% من اليوم المعتاد.',
-    '{point}: {percent}% above an average week.': '{point}: أعلى بنسبة {percent}% من الأسبوع المعتاد.',
-    '{point}: {percent}% below an average week.': '{point}: أقل بنسبة {percent}% من الأسبوع المعتاد.',
-    '{point}: {percent}% above an average month.': '{point}: أعلى بنسبة {percent}% من الشهر المعتاد.',
-    '{point}: {percent}% below an average month.': '{point}: أقل بنسبة {percent}% من الشهر المعتاد.',
-    '{point}: {percent}% above an average year.': '{point}: أعلى بنسبة {percent}% من السنة المعتادة.',
-    '{point}: {percent}% below an average year.': '{point}: أقل بنسبة {percent}% من السنة المعتادة.',
     'Tap the bar again to go back to {period}.': 'اضغط على العمود مرة أخرى للرجوع إلى {period}.',
     'Tap a point for a closer look': 'اضغط على نقطة لتراها عن قرب',
     'Tap it again to go back to {period}': 'اضغط عليها مرة أخرى للرجوع إلى {period}',
     'last week': 'الأسبوع الماضي',
     'last month': 'الشهر الماضي',
     'last year': 'السنة الماضية',
-    '{point}: {branch} brought {percent}% of the profit.': '{point}: جاء {percent}% من الربح من {branch}.',
     Recent: 'الأحدث',
     Alphabetical: 'أبجديًا',
     'Who owes': 'المدينون',
@@ -1712,6 +1699,70 @@ export const COPY_AR = {
     'License extended': 'تم تمديد الترخيص',
     'Active until {date}. Every phone in the clinic picks it up by itself.':
         'ساري حتى {date}. تحصل عليه كل هواتف العيادة تلقائيًا.',
+    'A category already has that name.': 'هناك فئة بهذا الاسم بالفعل.',
+    'Add category': 'إضافة فئة',
+    'Add expense': 'إضافة مصروف',
+    'Add the lab bill and any other monthly cost, so Stats can take it off the profit.':
+        'أضف فاتورة المعمل وأي تكلفة شهرية أخرى، لتخصمها الإحصائيات من الربح.',
+    'That amount is too large.': 'هذا المبلغ كبير جدًا.',
+    CATEGORY: 'الفئة',
+    'Clinic-wide': 'العيادة كلها',
+    'Clinic-wide costs stay on their own line and are not split between branches.':
+        'تكاليف العيادة كلها تبقى في سطر مستقل ولا تُقسَّم على الفروع.',
+    'Cost · {period}': 'التكلفة · {period}',
+    'Deleting a category keeps it on the expenses already filed under it.':
+        'حذف الفئة لا يزيلها من المصروفات المسجلة تحتها بالفعل.',
+    'Delete this category?': 'حذف هذه الفئة؟',
+    Delete: 'حذف',
+    'It leaves the category list. Expenses already filed under it keep it and still count in Stats.':
+        'ستختفي من قائمة الفئات. المصروفات المسجلة تحتها تحتفظ بها وتظل محسوبة في الإحصائيات.',
+    'Delete {name}': 'حذف {name}',
+    'Deactivate expense': 'إيقاف المصروف',
+    'Deactivate this expense?': 'إيقاف هذا المصروف؟',
+    'Edit expense': 'تعديل المصروف',
+    'Enter the amount.': 'أدخل المبلغ.',
+    'No categories left. Add one below to save this expense.':
+        'لا توجد فئات. أضف فئة بالأسفل لحفظ هذا المصروف.',
+    Expenses: 'المصروفات',
+    'Expenses are never deleted. A deactivated one stops counting in Stats.':
+        'المصروفات لا تُحذف أبدًا. المصروف الموقوف لا يُحسب في الإحصائيات.',
+    'Expenses count in Stats for This month, This year and All time.':
+        'تُحسب المصروفات في الإحصائيات في هذا الشهر وهذه السنة وكل الوقت.',
+    'Expenses not tagged to a branch. Not split.': 'مصروفات غير مرتبطة بفرع، ولا تُقسَّم.',
+    'Expense added': 'تمت إضافة المصروف',
+    'Expense saved': 'تم حفظ المصروف',
+    'It counts in Stats again.': 'سيُحسب في الإحصائيات مرة أخرى.',
+    'It stops counting in Stats. You can reactivate it from this month’s expenses.':
+        'لن يُحسب في الإحصائيات. يمكنك إعادة تفعيله من مصروفات هذا الشهر.',
+    Lab: 'المعمل',
+    MONTH: 'الشهر',
+    'Monthly expenses, like the lab bill, are counted in This month, This year and All time.':
+        'المصروفات الشهرية، مثل فاتورة المعمل، تُحسب في هذا الشهر وهذه السنة وكل الوقت.',
+    'No expenses this month': 'لا مصروفات هذا الشهر',
+    OFF: 'موقوف',
+    'Procedure costs': 'تكاليف الإجراءات',
+    'Reactivate expense': 'إعادة تفعيل المصروف',
+    'Reactivate this expense?': 'إعادة تفعيل هذا المصروف؟',
+    Rent: 'الإيجار',
+    'Save expense': 'حفظ المصروف',
+    'Which lab, what it covered': 'أي معمل، وماذا شمل',
+    'How do I add the lab bill, rent or another monthly cost?':
+        'كيف أضيف فاتورة المعمل أو الإيجار أو أي تكلفة شهرية أخرى؟',
+    'On the Stats tab, tap Add expense on the Cost card. Pick the category, the month and the amount, and a branch if the cost belongs to one. Expenses come off the profit in This month, This year and All time. Today and This week leave them out, because a monthly bill can’t be split into days. A cost with no branch stays on its own Clinic-wide line and is not split between branches.':
+        'في تبويب الإحصائيات، اضغط إضافة مصروف في بطاقة التكلفة. اختر الفئة والشهر والمبلغ، والفرع إن كانت التكلفة تخصه. تُخصم المصروفات من الربح في هذا الشهر وهذه السنة وكل الوقت. اليوم وهذا الأسبوع لا يحسبانها، لأن الفاتورة الشهرية لا تُقسَّم على الأيام. التكلفة بلا فرع تبقى في سطر العيادة كلها ولا تُقسَّم على الفروع.',
+    'How do I see which branch makes more?': 'كيف أعرف أي فرع يربح أكثر؟',
+    'The Branches card on the Stats tab has a bar for each branch, side by side, for every day, week, month or year in the period. Clinic-wide costs hang below the line. Under the chart, each branch is listed with its profit, how many days it worked and its profit per working day, then the clinic-wide costs and the total. Tap a bar to see that one, and tap it again to go back. When branches work a different number of days, compare the profit per working day.':
+        'بطاقة الفروع في تبويب الإحصائيات فيها عمود لكل فرع، جنبًا إلى جنب، لكل يوم أو أسبوع أو شهر أو سنة في الفترة. تكاليف العيادة كلها تظهر تحت الخط. تحت الرسم يظهر كل فرع بربحه وعدد أيام عمله وربحه في كل يوم عمل، ثم تكاليف العيادة كلها والإجمالي. اضغط على عمود لتراه، واضغط عليه مرة أخرى للرجوع. إذا اختلف عدد أيام عمل الفروع، قارن الربح في كل يوم عمل.',
+    'Expenses and branches in Stats': 'المصروفات والفروع في الإحصائيات',
+    'On Stats, tap Add expense on the Cost card to enter the lab bill, rent or any monthly cost.':
+        'في الإحصائيات، اضغط إضافة مصروف في بطاقة التكلفة لتسجيل فاتورة المعمل أو الإيجار أو أي تكلفة شهرية.',
+    'Expenses come off the profit in This month, This year and All time.':
+        'تُخصم المصروفات من الربح في هذا الشهر وهذه السنة وكل الوقت.',
+    'The Branches card shows each branch’s profit, with a bar for every point. Tap a bar to see it.':
+        'بطاقة الفروع تعرض ربح كل فرع، مع عمود لكل فترة. اضغط على عمود لتراه.',
+    '{amount} profit a day': 'ربح {amount} في اليوم',
+    '{count} working day': 'يوم عمل واحد',
+    '{count} working days': '{count} أيام عمل',
 } as const;
 
 export type CopyKey = keyof typeof COPY_AR;
@@ -1734,6 +1785,13 @@ function fill(copy: string, vars: CopyVars, isolate: boolean): string {
 type ArabicForms = { one: string; two: string; few: string; many: string; other: string };
 
 const PLURAL_AR: Partial<Record<CopyKey, ArabicForms>> = {
+    '{count} working days': {
+        one: 'يوم عمل واحد',
+        two: 'يوما عمل',
+        few: '{count} أيام عمل',
+        many: '{count} يوم عمل',
+        other: '{count} يوم عمل',
+    },
     '{count} days': {
         one: 'يوم واحد',
         two: 'يومان',
