@@ -13,13 +13,15 @@ import {
 } from './drive';
 import { noteDriveLink } from './exported';
 import {
+    clearDriveDirtyIf,
+    clinicEpoch,
+    driveDirtyStamp,
     noteDriveDirty,
     type PickedClinic,
     pickedFromSnapshot,
     readDriveMeta,
     storeHasRecords,
     storeSnapshot,
-    takeDriveDirty,
     writeDriveBackupAt,
 } from './local';
 
@@ -127,13 +129,20 @@ function upload(): Promise<Date> {
 
 async function uploadNow(): Promise<Date> {
     const at = new Date();
+    const epoch = clinicEpoch();
+    const stamp = driveDirtyStamp();
     const snapshot = storeSnapshot(at);
-    takeDriveDirty();
     try {
         const send = fetcher();
         const token = await accessToken();
-        await uploadBackup(send, token, `lustre-clinic-${todayKey(at.getTime())}.db.gz`, snapshot);
+        const id = await uploadBackup(send, token, `lustre-clinic-${todayKey(at.getTime())}.db.gz`, snapshot);
+        if (clinicEpoch() !== epoch) {
+            // The phone opened another clinic while this one uploaded; the file must not pass for its backup.
+            if (id) await deleteBackup(send, token, id).catch(() => undefined);
+            throw new DriveError('failed', 'the clinic was replaced during the upload');
+        }
         writeDriveBackupAt(at);
+        clearDriveDirtyIf(stamp);
         try {
             const past = backupsPastKept(await listBackups(send, token));
             for (const old of past) await deleteBackup(send, token, old.id);

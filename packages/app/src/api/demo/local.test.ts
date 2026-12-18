@@ -123,6 +123,7 @@ const drive = {
     offline: false,
     grantRevoked: false,
     revoked: [] as string[],
+    gate: null as Promise<void> | null,
 };
 
 function reply(status: number, body: unknown = {}, bytes?: Uint8Array) {
@@ -138,8 +139,12 @@ function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {
     return Buffer.from(haystack).indexOf(Buffer.from(needle));
 }
 
-mock.module('expo/fetch', () => ({
-    fetch: (url: string, init?: { method?: string; body?: Uint8Array | string }) => {
+type FetchInit = { method?: string; body?: Uint8Array | string };
+
+mock.module('expo/fetch', () => ({ fetch: (url: string, init?: FetchInit) => fetchMock(url, init) }));
+
+function fetchMock(url: string, init?: FetchInit): ReturnType<typeof reply> {
+    {
         if (drive.offline) return Promise.reject(new Error('no network'));
         if (url.endsWith('/token')) {
             if (drive.grantRevoked) return reply(400, { error: 'invalid_grant' });
@@ -151,6 +156,11 @@ mock.module('expo/fetch', () => ({
         }
         if (drive.down) return reply(503);
         if (url.includes('/about')) return reply(200, { user: { emailAddress: 'clinic@example.com' } });
+        if (url.includes('/upload/') && drive.gate) {
+            const gate = drive.gate;
+            drive.gate = null;
+            return gate.then(() => fetchMock(url, init));
+        }
         if (url.includes('/upload/')) {
             const body = init?.body as Uint8Array;
             const start = indexOfBytes(body, new Uint8Array([0x1f, 0x8b]));
@@ -175,8 +185,8 @@ mock.module('expo/fetch', () => ({
         return reply(200, {
             files: [...drive.files].sort((a, b) => b.createdTime.localeCompare(a.createdTime)),
         });
-    },
-}));
+    }
+}
 
 const { createTRPCClient } = await import('@trpc/client');
 const { demoLink } = await import('./link');
@@ -652,6 +662,54 @@ describe('backups to Google Drive', () => {
 
         drive.down = false;
         expect(await backUpIfDue()).toBe(true);
+    });
+
+    it('keeps owing the backup until Drive has it, and after an edit made meanwhile', async () => {
+        const flag = () =>
+            (
+                sqlite.query("SELECT value FROM clinic_meta WHERE key = 'driveDirty'").get() as {
+                    value: string;
+                }
+            ).value;
+        await linkedClinicWithAPatient();
+        await client.branch.create.mutate({ name: 'Before' });
+        const gated = () => {
+            let release = () => {};
+            drive.gate = new Promise((resolve) => {
+                release = resolve;
+            });
+            return () => release();
+        };
+
+        let release = gated();
+        let pending = backUpToDrive();
+        await Promise.resolve();
+        expect(flag()).not.toBe('0');
+        release();
+        await pending;
+        expect(flag()).toBe('0');
+
+        release = gated();
+        pending = backUpToDrive();
+        await client.branch.create.mutate({ name: 'Mid-upload' });
+        release();
+        await pending;
+        expect(flag()).not.toBe('0');
+    });
+
+    it('drops an upload that finishes after another clinic was opened', async () => {
+        await linkedClinicWithAPatient();
+        let release = () => {};
+        drive.gate = new Promise((resolve) => {
+            release = resolve;
+        });
+        const pending = backUpToDrive();
+        await startLocalModeFrom(await pickedFromSnapshot(clinicSnapshot(freshLocalDb(), EXPORTED_AT)));
+        release();
+
+        await expect(pending).rejects.toThrow();
+        expect(drive.files).toEqual([]);
+        expect((await client.backup.status.query()).lastSuccessAt).toBe(EXPORTED_AT.toISOString());
     });
 
     it('does not put an empty clinic over the backups, but will if asked', async () => {

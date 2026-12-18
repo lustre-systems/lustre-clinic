@@ -23,6 +23,8 @@ listed.
 
 - Stats has a Cost card that splits procedure costs from monthly expenses, with "Add expense" to enter the lab bill (or rent, salaries, any category the clinic adds) for a month: category, month, amount, an optional branch and a note. Two bills in the same category and month are fine. Expenses are never deleted, only deactivated. They come off the profit in This month, This year and All time; Today and This week leave them out and say so, because a monthly bill can't be split into days. An expense tagged to a branch counts for that branch; one without a branch stays a separate "Clinic-wide" line and is not split. The form warns to put a lab fee either in the monthly bill or in the procedure's cost, not both.
 
+- A clinic kept on one phone no longer skips its next Google Drive backup if the app is closed while a backup is uploading, and opening another clinic during an upload no longer leaves the old clinic's copy looking like the newest backup.
+
 - Stats' Branches card now lists each branch's own figures for the selected point under the bars: profit, revenue, cost, working days and profit per working day, leading with whichever figure is on the chart.
 
 ## [1.12.0] - 2026-11-30
