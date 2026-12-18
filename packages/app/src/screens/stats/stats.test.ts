@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { LAB_EXPENSE_CATEGORY_ID } from '@lustre/shared';
-import { categoryLabel, countsExpenses, monthName, monthTotal, shiftMonth } from './expenses';
+import {
+    categoryAfterDelete,
+    categoryLabel,
+    countsExpenses,
+    monthName,
+    monthTotal,
+    shiftMonth,
+} from './expenses';
 import {
     branchLines,
     branchOrder,
@@ -223,6 +230,25 @@ describe('how people pay', () => {
         });
         expect(shown.byMethod.map((row) => row.method)).toEqual(['cash', 'visa']);
         expect(shown.total).toBe(900);
+    });
+});
+
+describe('deleting the category an expense form has selected', () => {
+    it('keeps a saved expense on its own category', () => {
+        expect(categoryAfterDelete('lab', 'lab', 'lab', 'rent')).toBe('lab');
+    });
+
+    it('moves a new expense to the next category, or to none when none is left', () => {
+        expect(categoryAfterDelete('lab', 'lab', null, 'rent')).toBe('rent');
+        expect(categoryAfterDelete('lab', 'lab', null, null)).toBeNull();
+    });
+
+    it('moves a saved expense off a category picked in this form', () => {
+        expect(categoryAfterDelete('rent', 'rent', 'lab', 'water')).toBe('water');
+    });
+
+    it('leaves the selection alone when another category is deleted', () => {
+        expect(categoryAfterDelete('lab', 'rent', null, 'water')).toBe('lab');
     });
 });
 

@@ -37,7 +37,7 @@ import { Pane } from '../settings/components/Pane';
 import { ErrorState, SkeletonRows } from '../settings/components/QueryStates';
 import { errorText } from '../settings/data/errors';
 import { TrashIcon } from './components/icons';
-import { categoryLabel, monthName, monthTotal, shiftMonth } from './expenses';
+import { categoryAfterDelete, categoryLabel, monthName, monthTotal, shiftMonth } from './expenses';
 import { MoneyValue } from './MoneyValue';
 
 export type Expense = RouterOutput['expense']['list'][number];
@@ -335,7 +335,7 @@ export function ExpenseEditor({
                 </Callout>
             ) : null}
 
-            <CategoryPicker value={categoryId} onChange={setCategoryId} />
+            <CategoryPicker value={categoryId} saved={expense?.categoryId ?? null} onChange={setCategoryId} />
 
             <View style={styles.section}>
                 <SectionLabel inset={false}>MONTH</SectionLabel>
@@ -426,7 +426,15 @@ function defaultCategory(rows: readonly { id: string; active: boolean }[]): stri
     return (active.find((row) => row.id === LAB_EXPENSE_CATEGORY_ID) ?? active[0])?.id ?? null;
 }
 
-function CategoryPicker({ value, onChange }: { value: string | null; onChange: (id: string) => void }) {
+function CategoryPicker({
+    value,
+    saved,
+    onChange,
+}: {
+    value: string | null;
+    saved: string | null;
+    onChange: (id: string | null) => void;
+}) {
     const t = useT();
     const trpc = useTRPC();
     const written = useExpenseWritten();
@@ -450,7 +458,7 @@ function CategoryPicker({ value, onChange }: { value: string | null; onChange: (
             await removeCategory.mutateAsync({ id: target.id, active: false });
             setDeleting(null);
             const next = live.find((row) => row.id !== target.id);
-            if (target.id === value && next) onChange(next.id);
+            onChange(categoryAfterDelete(value, target.id, saved, next?.id ?? null));
         });
     }
 

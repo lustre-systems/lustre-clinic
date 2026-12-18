@@ -36,3 +36,15 @@ export function categoryLabel(category: { id: string; name: string }, locale: Lo
 export function monthTotal(rows: readonly { amount: number; active: boolean }[]): number {
     return rows.reduce((sum, row) => (row.active ? sum + row.amount : sum), 0);
 }
+
+// An expense keeps the category it was saved with even once that category is deleted, so only a
+// selection the user made in this form moves on.
+export function categoryAfterDelete(
+    selected: string | null,
+    deleted: string,
+    saved: string | null,
+    next: string | null,
+): string | null {
+    if (selected !== deleted || deleted === saved) return selected;
+    return next;
+}
