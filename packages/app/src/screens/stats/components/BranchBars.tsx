@@ -14,11 +14,11 @@ import {
     type Metric,
 } from '../stats';
 
-const STRIP_HEIGHT = 28;
+const STRIP_HEIGHT = 34;
 const TOTAL_HEIGHT = 56;
 const LOSS_HEIGHT = 8;
 const MIN_BAR = 3;
-const BAR_MAX_WIDTH = 24;
+const BAR_SHARE = '74%';
 const SHADES = [color.accent, color.muted, color.inkFaint, color.line] as const;
 
 export type BranchBarsProps = {
@@ -58,7 +58,6 @@ export function BranchBars({
     const scale = Math.min(STRIP_HEIGHT / branchMax, TOTAL_HEIGHT / totalMax);
     const stripHeight = Math.max(MIN_BAR, Math.ceil(branchMax * scale));
     const totalHeight = Math.max(MIN_BAR, Math.ceil(totalMax * scale));
-    const gap = points.length > 6 ? space[1.5] : space[2.5];
 
     const focus = selected >= 0 ? points[selected] : total;
     const shareOf = selected >= 0 ? (names[selected] ?? '') : periodName;
@@ -67,7 +66,7 @@ export function BranchBars({
     );
     const clinicWide = focus && lead !== 'revenue' ? focus.clinicWideExpenses : 0;
 
-    const strip = { selected, gap, scale, onSelect };
+    const strip = { selected, scale, onSelect };
 
     return (
         <View style={styles.card} testID="stats-branches">
@@ -88,7 +87,7 @@ export function BranchBars({
                 {branches.map((branch, index) => (
                     <View
                         key={branch.branchId}
-                        style={[styles.row, styles.divided]}
+                        style={styles.row}
                         testID={`stats-branch-row-${branch.branchId}`}
                     >
                         <BranchHead
@@ -193,7 +192,7 @@ function BranchHead({ name, line, shade }: { name: string; line: BranchLine | un
 function ClinicWideRow({ amount }: { amount: number }) {
     const t = useT();
     return (
-        <View style={[styles.row, styles.divided]} testID="stats-branch-clinic-wide">
+        <View style={styles.row} testID="stats-branch-clinic-wide">
             <View style={styles.rowHead}>
                 <View style={[styles.dot, styles.hollow]} />
                 <View style={styles.rowName}>
@@ -221,16 +220,16 @@ type StripProps = {
     height: number;
     shade: string;
     scale: number;
-    gap: number;
     selected: number;
     onSelect: (index: number) => void;
     labels?: readonly string[];
 };
 
-function Strip({ values, height, shade, scale, gap, selected, onSelect, labels }: StripProps) {
+function Strip({ values, height, shade, scale, selected, onSelect, labels }: StripProps) {
     const loss = values.some((value) => (value ?? 0) < 0);
     return (
-        <View style={[styles.strip, { gap }]}>
+        <View style={styles.strip}>
+            <View style={[styles.baseline, { top: height }]} />
             {values.map((value, i) => {
                 const on = i === selected;
                 return (
@@ -314,23 +313,28 @@ const styles = StyleSheet.create({
         backgroundColor: color.surface,
     },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
-    rows: { gap: space[2.5] },
+    rows: { gap: space[4] },
     row: { gap: space[2] },
-    divided: { paddingBottom: space[2.5], borderBottomWidth: 1, borderBottomColor: color.hair },
     total: { paddingTop: space[3], borderTopWidth: 1.5, borderTopColor: color.ink },
     rowHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
     rowName: { flex: 1, minWidth: 0 },
     dot: { width: 8, height: 8, borderRadius: radius.full },
     hollow: { borderWidth: 1.5, borderColor: color.muted, backgroundColor: color.transparent },
     strip: { flexDirection: 'row' },
+    baseline: { position: 'absolute', start: 0, end: 0, height: 1, backgroundColor: color.line },
     column: { flex: 1, alignItems: 'center', gap: space[1] },
     faded: { opacity: 0.35 },
     pressed: { transform: [{ scale: 0.94 }] },
     gain: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' },
-    bar: { width: '100%', maxWidth: BAR_MAX_WIDTH, borderRadius: 4 },
-    stub: { width: '100%', maxWidth: BAR_MAX_WIDTH, height: 2, borderRadius: 1, backgroundColor: color.line },
+    bar: { width: BAR_SHARE, borderTopStartRadius: 3, borderTopEndRadius: 3 },
+    stub: { height: 0 },
     bars: { alignSelf: 'stretch' },
     lossRoom: { alignSelf: 'stretch', alignItems: 'center', height: LOSS_HEIGHT },
-    loss: { width: '100%', maxWidth: BAR_MAX_WIDTH, borderRadius: 2, backgroundColor: color.due },
+    loss: {
+        width: BAR_SHARE,
+        borderBottomStartRadius: 2,
+        borderBottomEndRadius: 2,
+        backgroundColor: color.due,
+    },
     label: { alignSelf: 'stretch', textAlign: 'center' },
 });
