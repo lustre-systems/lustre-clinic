@@ -10,6 +10,7 @@ import {
     branchOrder,
     hasSplit,
     leadOf,
+    ledgerRoster,
     METRIC_LABEL,
     type Metric,
     scaleTicks,
@@ -52,8 +53,9 @@ export function BranchBars({
 
     const focus = selected >= 0 ? points[selected] : total;
     const shareOf = selected >= 0 ? (names[selected] ?? '') : periodName;
+    const roster = ledgerRoster(branches, focus?.branches ?? []);
     const lines = new Map(
-        (focus ? branchLines(focus, branches, metric) : []).map((line) => [line.branchId, line]),
+        (focus ? branchLines(focus, roster, metric) : []).map((line) => [line.branchId, line]),
     );
     const clinicWide = focus && lead !== 'revenue' ? focus.clinicWideExpenses : 0;
 
@@ -82,7 +84,7 @@ export function BranchBars({
                 <Text variant="footnote" tone="muted">
                     {shareOf}
                 </Text>
-                {branches.map((branch, index) => (
+                {roster.map((branch, index) => (
                     <BranchRow
                         key={branch.branchId}
                         branchId={branch.branchId}

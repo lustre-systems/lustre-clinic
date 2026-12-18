@@ -231,6 +231,17 @@ export function scaleTicks(max: number): number[] {
     return ticks;
 }
 
+export function ledgerRoster(
+    order: readonly { branchId: string; name: string }[],
+    focus: readonly { branchId: string; name: string }[],
+): { branchId: string; name: string }[] {
+    const known = new Set(order.map((row) => row.branchId));
+    const extra = focus
+        .filter((row) => !known.has(row.branchId))
+        .map(({ branchId, name }) => ({ branchId, name }));
+    return [...order, ...extra];
+}
+
 export function hasSplit(points: readonly BranchPoint[]): boolean {
     return points.some((point) => point.branches.length > 1);
 }

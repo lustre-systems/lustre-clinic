@@ -10,6 +10,7 @@ import {
     emptyLead,
     hasSplit,
     leadOf,
+    ledgerRoster,
     scaleTicks,
     shownTakings,
     trendSlots,
@@ -157,6 +158,16 @@ describe('branches', () => {
 
     it('stack the biggest earner at the bottom, in one order across the chart', () => {
         expect(branchOrder([point(60, 40), point(50, 30)]).map((b) => b.name)).toEqual(['Maadi', 'Zamalek']);
+    });
+
+    it('keep a branch that only shows up outside the charted points in the list', () => {
+        const order = [{ branchId: 'm', name: 'Maadi' }];
+        const focus = [
+            { branchId: 'old', name: 'Heliopolis' },
+            { branchId: 'm', name: 'Maadi' },
+        ];
+        expect(ledgerRoster(order, focus).map((row) => row.branchId)).toEqual(['m', 'old']);
+        expect(ledgerRoster(order, [])).toEqual(order);
     });
 
     it('have no split to tap for when only one branch was open', () => {
