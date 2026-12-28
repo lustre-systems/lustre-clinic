@@ -355,7 +355,8 @@ function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: D
 const styles = StyleSheet.create({
     stack: { gap: space[4] },
     beside: { flexDirection: 'row', alignItems: 'flex-start', gap: space[4] },
-    half: { flex: 1, minWidth: 0 },
+    // A width, not a flex: turning a stack into a row, Yoga keeps the height it had measured as the flex basis.
+    half: { width: '50%', flexShrink: 1, minWidth: 0 },
     editor: { gap: space[4] },
     times: { flexDirection: 'row', gap: space[3] },
     row: {

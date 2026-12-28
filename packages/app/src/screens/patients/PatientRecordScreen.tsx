@@ -728,7 +728,8 @@ const styles = StyleSheet.create({
     owesText: { gap: space[0.5] },
     stack: { gap: space[4], paddingTop: space[4] },
     columns: { flexDirection: 'row', paddingTop: space[4] },
-    column: { flex: 1, minWidth: 0 },
+    // A width, not a flex: turning a stack into a row, Yoga keeps the height it had measured as the flex basis.
+    column: { width: '50%', flexShrink: 1, minWidth: 0 },
     second: { borderStartWidth: border.hair, borderStartColor: color.line },
     openers: { flexDirection: 'row', gap: space[2], marginTop: space[4] },
     opener: { flex: 1, minHeight: size.button },

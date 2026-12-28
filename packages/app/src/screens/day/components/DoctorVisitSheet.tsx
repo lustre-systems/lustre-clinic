@@ -151,7 +151,7 @@ function DoctorCard({ appointment }: { appointment: Appointment }) {
     );
     return (
         <View style={roomy ? styles.columns : styles.column}>
-            <View style={[styles.column, roomy && styles.half]}>
+            <View style={[styles.column, roomy && styles.side]}>
                 <PlanTiles procedures={appointment.procedures} minutes={appointment.durationMinutes} />
                 {appointment.note ? (
                     <View>
@@ -166,7 +166,7 @@ function DoctorCard({ appointment }: { appointment: Appointment }) {
                 {tall ? <AboutPatient patientId={appointment.patient.id} /> : null}
                 {roomy ? null : past}
             </View>
-            {roomy ? <View style={[styles.half, styles.second]}>{past}</View> : null}
+            {roomy ? <View style={[styles.side, styles.second]}>{past}</View> : null}
         </View>
     );
 }
@@ -210,6 +210,8 @@ const styles = StyleSheet.create({
     pair: { flexDirection: 'row', gap: space[2] },
     half: { flex: 1, minWidth: 0 },
     columns: { flexDirection: 'row', gap: space[7] },
+    // A width, not a flex: turning a stack into a row, Yoga keeps the height it had measured as the flex basis.
+    side: { width: '50%', flexShrink: 1, minWidth: 0 },
     column: { gap: space[4] },
     second: { paddingStart: space[7], borderStartWidth: border.hair, borderStartColor: color.line },
     identity: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3.5] },
