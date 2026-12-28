@@ -17,6 +17,7 @@ export const color = {
     onDarkHair: 'rgba(255,255,255,0.09)',
     onDarkTrack: 'rgba(255,255,255,0.14)',
     onDarkMuted: 'rgba(255,255,255,0.4)',
+    onDarkSoft: 'rgba(255,255,255,0.8)',
     successOnDark: '#8bf0b8',
     dueOnDark: '#ffb3b3',
     accentOnDark: '#a9bbff',
@@ -78,6 +79,10 @@ export const size = {
     button: 52,
     nav: 84,
     dock: 12,
+    wide: 600,
+    column: 640,
+    broad: 980,
+    sheet: 560,
 } as const;
 
 export const radius = {
@@ -144,6 +149,8 @@ export const shadow = {
     hero: '0 16px 40px -10px rgba(0,0,0,0.45)',
     dock: '0 1px 2px rgba(17,17,20,0.05), 0 10px 28px -8px rgba(17,17,20,0.22)',
     fab: '0 8px 20px rgba(47,91,255,0.35)',
+    float: '0 10px 28px -8px rgba(17,17,20,0.45)',
+    detail: '0 1px 2px rgba(17,17,20,0.04), 0 12px 32px -16px rgba(17,17,20,0.16)',
     tileProfit: '0 8px 20px -8px #12a150',
     tileRevenue: '0 8px 20px -8px #111114',
     tileCost: '0 8px 20px -8px #ef5f28',
@@ -169,6 +176,7 @@ function glow(rgb: string): string {
 
 export const gradient = {
     hero: 'linear-gradient(135deg, rgba(22,201,100,0.12) 0%, rgba(10,12,16,0) 45%, rgba(255,179,179,0.08) 100%)',
+    float: 'linear-gradient(160deg, #41414b 0%, #1b1b20 55%, #0b0b0d 100%)',
     glowProfit: glow('139,240,184'),
     glowRevenue: glow('255,255,255'),
     glowCost: glow('255,179,179'),

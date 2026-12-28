@@ -147,6 +147,7 @@ function MethodRow({ row, total, split }: { row: MethodTaking; total: number; sp
 
 const styles = StyleSheet.create({
     card: {
+        flexGrow: 1,
         alignSelf: 'stretch',
         padding: space[4.5],
         borderRadius: radius.xl3,

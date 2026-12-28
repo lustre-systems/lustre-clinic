@@ -16,11 +16,19 @@ export type PatientRowProps = {
     patient: PatientSummary;
     balance?: number;
     branch?: string;
+    selected?: boolean;
     onPress?: () => void;
     testID?: string;
 };
 
-export function PatientRow({ patient, balance = 0, branch, onPress, testID }: PatientRowProps) {
+export function PatientRow({
+    patient,
+    balance = 0,
+    branch,
+    selected = false,
+    onPress,
+    testID,
+}: PatientRowProps) {
     const { id, name, phone, age, gender } = patient;
     const t = useT();
 
@@ -47,8 +55,9 @@ export function PatientRow({ patient, balance = 0, branch, onPress, testID }: Pa
             onPress={onPress}
             disabled={!onPress}
             accessibilityRole={onPress ? 'button' : undefined}
+            accessibilityState={{ selected }}
             accessibilityLabel={spoken}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.row, selected && styles.selected, pressed && styles.pressed]}
             testID={testID ?? (id ? `patient-row-${id}` : undefined)}
         >
             <View style={styles.text}>
@@ -95,6 +104,7 @@ const styles = StyleSheet.create({
         borderTopWidth: border.hair,
         borderTopColor: color.hair,
     },
+    selected: { backgroundColor: color.surface },
     pressed: { backgroundColor: color.surface2 },
     text: { flex: 1, minWidth: 0, gap: space[0.5], alignItems: 'flex-start' },
     due: { flexDirection: 'row', alignItems: 'center', gap: space[1] },

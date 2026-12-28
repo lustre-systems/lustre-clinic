@@ -24,6 +24,7 @@ import {
 } from '../../components/ui';
 import { useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
+import { useUnsaved } from '../../shell/unsaved';
 import { useBackHandler } from '../../shell/useBackHandler';
 import { color, radius, space, Text } from '../../theme';
 import { InfoIcon, PlusIcon, PowerIcon } from './components/icons';
@@ -199,6 +200,7 @@ function BranchEditor({ branch, onClose, onSaved }: BranchEditorProps) {
     const nameError = submitted && name.trim() === '' ? 'A branch needs a name.' : undefined;
     const saving = write.pending && !confirming;
     const busy = write.pending;
+    useUnsaved([name, address, whatsApp], { busy });
     const failure = create.error ?? update.error;
 
     function onSave() {

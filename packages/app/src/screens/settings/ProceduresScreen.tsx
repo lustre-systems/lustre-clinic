@@ -31,6 +31,7 @@ import {
 } from '../../components/ui';
 import { useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
+import { useUnsaved } from '../../shell/unsaved';
 import { useBackHandler } from '../../shell/useBackHandler';
 import { useRole } from '../../shell/useRole';
 import { color, radius, size, space, Text } from '../../theme';
@@ -454,6 +455,7 @@ function ProcedureEditor({
     const nameError = submitted && name.trim() === '' ? 'A procedure needs a name.' : undefined;
     const saving = write.pending && !confirming;
     const busy = write.pending;
+    useUnsaved([name, price, cost, parentId, toothSpecific, hasQuantity, isCheckup], { busy });
     const failure = create.error ?? createCategory.error ?? update.error;
 
     function onSave() {

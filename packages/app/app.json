@@ -33,6 +33,7 @@
             "./plugins/withBuildTuning",
             "./plugins/withCleartextTraffic",
             "./plugins/withDevIdentity",
+            "./plugins/withLargeScreenRotation",
             "./plugins/withNavigationBarContrast",
             "./plugins/withReleaseSigning",
             "./plugins/withReleaseVersionCode",

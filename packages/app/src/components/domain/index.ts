@@ -14,6 +14,8 @@ export {
     minutesOfDay,
     time12,
 } from './clock';
+export type { FloatingTabsProps } from './FloatingTabs';
+export { FloatingTabs } from './FloatingTabs';
 export type { Glyph, IconProps } from './icons';
 export { GLYPH, icon, MethodIcon } from './icons';
 export type { MoneyValueProps } from './MoneyValue';
@@ -33,3 +35,4 @@ export type { TimeValueProps } from './TimeValue';
 export { TimeValue } from './TimeValue';
 export type { ToothGroupCardProps, ToothGroupLine } from './ToothGroupCard';
 export { ToothGroupCard } from './ToothGroupCard';
+export { ToothMark } from './ToothMark';

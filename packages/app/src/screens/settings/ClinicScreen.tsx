@@ -16,6 +16,7 @@ import {
     usePendingAction,
 } from '../../components/ui';
 import { useT } from '../../i18n';
+import { useUnsaved } from '../../shell/unsaved';
 import { space, Text } from '../../theme';
 import { Pane } from './components/Pane';
 import { ErrorState, SkeletonRows } from './components/QueryStates';
@@ -57,6 +58,8 @@ export function ClinicScreen({ onBack }: { onBack: () => void }) {
     const patientNumberIssue = patientNumberError(patientNumberValue);
 
     const write = usePendingAction((job: () => Promise<unknown>) => job());
+
+    useUnsaved([name, phone, patientNumber, clinicType], { busy: write.pending });
 
     function onSave() {
         setSubmitted(true);

@@ -11,6 +11,7 @@ import {
 } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { getLocale } from '../../../i18n/runtime';
+import { useHideTabs } from '../../../shell/tabsHidden';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import {
     type Appointment,
@@ -64,6 +65,7 @@ export function VisitViewScreen({
     onPaymentDeleted,
 }: VisitViewScreenProps) {
     const t = useT();
+    useHideTabs();
     const [panel, setPanel] = useState<Panel>('treatment');
     const [menuOpen, setMenuOpen] = useState(false);
     const more = useRef<View>(null);

@@ -12,6 +12,8 @@ import {
     useKeyboardHeight,
 } from '../../components/ui';
 import { useLocale, useT } from '../../i18n';
+import { useHideTabs } from '../../shell/tabsHidden';
+import { useUnsaved } from '../../shell/unsaved';
 import { useRole } from '../../shell/useRole';
 import { border, color, radius, size, space, Text } from '../../theme';
 import { scheduledBranch, usePickedBranch } from '../day/currentBranch';
@@ -155,6 +157,8 @@ export function PatientEditScreen({
     const baseline = fill?.base ?? initial;
 
     const [savedRef, setSavedRef] = useState<string | null>(null);
+    useHideTabs();
+    useUnsaved([form, fill?.stage], { ready: form !== null, busy: saving });
     const refBaseline = refBaselineOf(initial, seededRef, savedRef);
 
     const loading =

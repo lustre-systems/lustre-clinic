@@ -35,6 +35,7 @@ export function Toast({
 }: ToastProps) {
     const t = useT();
     const { width } = useWindowDimensions();
+    const side = Math.max((width - size.sheet) / 2, size.gutter);
     const progress = useRef(new Animated.Value(0)).current;
     const drag = useRef(new Animated.ValueXY()).current;
     const [mounted, setMounted] = useState(visible);
@@ -154,7 +155,7 @@ export function Toast({
             {...pan.panHandlers}
             style={[
                 styles.toast,
-                { top: offset },
+                { top: offset, start: side, end: side },
                 {
                     opacity: Animated.multiply(
                         progress,
@@ -210,8 +211,6 @@ export function Toast({
 const styles = StyleSheet.create({
     toast: {
         position: 'absolute',
-        start: size.gutter,
-        end: size.gutter,
         zIndex: 10,
         flexDirection: 'row',
         alignItems: 'center',

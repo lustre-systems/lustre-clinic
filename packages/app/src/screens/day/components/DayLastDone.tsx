@@ -11,6 +11,9 @@ type Opened = Exclude<LastDoneTarget, { kind: 'patient' }>;
 export type DayLastDone = {
     button: ReactNode;
     layer: ReactNode;
+    /** The appointment its page is showing, if one is open. */
+    showing: string | null;
+    close: () => void;
 };
 
 export function useDayLastDone({
@@ -56,6 +59,7 @@ export function useDayLastDone({
             {rendered(routes.stack).map(({ id, route }, index) => (
                 <PushView
                     key={id}
+                    beside
                     visible={isOpen(routes.stack, index)}
                     onClosed={routes.settled}
                     testID={`last-done-${route.kind}`}
@@ -79,5 +83,5 @@ export function useDayLastDone({
         </>
     );
 
-    return { button, layer };
+    return { button, layer, showing: routes.current?.appointmentId ?? null, close: routes.popToRoot };
 }

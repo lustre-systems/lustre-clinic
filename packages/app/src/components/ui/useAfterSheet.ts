@@ -5,11 +5,15 @@ export type AfterSheet = {
     closed: () => void;
 };
 
-export function useAfterSheet(): AfterSheet {
+/** `now`: the panel is beside the list rather than a sheet, so there is no closing to wait for. */
+export function useAfterSheet(now = false): AfterSheet {
+    const immediate = useRef(now);
+    immediate.current = now;
     const pending = useRef<(() => void) | null>(null);
 
     const after = useCallback((run: () => void) => {
-        pending.current = run;
+        if (immediate.current) run();
+        else pending.current = run;
     }, []);
 
     const closed = useCallback(() => {

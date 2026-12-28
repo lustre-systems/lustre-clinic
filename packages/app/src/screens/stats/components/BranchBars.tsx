@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { usePanes } from '../../../components/ui';
 import { useLocale, useT } from '../../../i18n';
 import { color, radius, space, Text } from '../../../theme';
 import type { StatsFigures } from '../data';
@@ -281,6 +282,7 @@ function BranchRow({
 }) {
     const t = useT();
     const locale = useLocale();
+    const { wide } = usePanes();
     const days = line
         ? t(line.workingDays === 1 ? '{count} working day' : '{count} working days', {
               count: line.workingDays,
@@ -300,9 +302,11 @@ function BranchRow({
                 <Text variant="subhead" weight="semibold" numberOfLines={1}>
                     {name}
                 </Text>
-                <Text variant="footnote" tone="muted" numberOfLines={1}>
-                    {detail}
-                </Text>
+                {wide ? null : (
+                    <Text variant="footnote" tone="muted" numberOfLines={1}>
+                        {detail}
+                    </Text>
+                )}
             </View>
             {line ? (
                 <MoneyValue
@@ -341,6 +345,7 @@ function ClinicWideRow({ amount }: { amount: number }) {
 
 const styles = StyleSheet.create({
     card: {
+        flexGrow: 1,
         gap: space[3.5],
         padding: space[4.5],
         borderRadius: radius.xl3,

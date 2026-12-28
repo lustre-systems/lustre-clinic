@@ -18,6 +18,7 @@ import {
     usePullToRefresh,
 } from '../../components/ui';
 import { useT } from '../../i18n';
+import { useUnsaved } from '../../shell/unsaved';
 import { color, radius, size, space, Text } from '../../theme';
 import { CloseIcon, PlusIcon } from './components/icons';
 import { Pane } from './components/Pane';
@@ -52,6 +53,7 @@ export function AppointmentsScreen({ onBack }: { onBack: () => void }) {
     const data = settings.data;
     const durations = data?.durationOptions ?? [];
     const busy = write.pending;
+    useUnsaved(draft, { busy });
 
     const acting = useRef<'add' | 'row'>('add');
 

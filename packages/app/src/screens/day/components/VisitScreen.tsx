@@ -12,6 +12,8 @@ import {
     useKeyboardHeight,
 } from '../../../components/ui';
 import { useLocale, useT } from '../../../i18n';
+import { useHideTabs } from '../../../shell/tabsHidden';
+import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, font, radius, size, space, Text, type } from '../../../theme';
 import { type Standing, standingFor } from '../chair';
 import {
@@ -349,6 +351,8 @@ export function VisitScreen({
     const writeError = price.error ?? checkIn.error ?? sendToDesk.error;
     const failure = writeError ? describeError(writeError, 'check-out') : null;
     const writing = price.pending || checkIn.pending || sendToDesk.pending;
+    useHideTabs();
+    useUnsaved([lines, next, note], { busy: writing });
     const confirming = acting.current === 'confirm' && (price.pending || checkIn.pending);
     const handingOver = acting.current === 'desk' && (price.pending || sendToDesk.pending);
     const day = dateKey(appointment.startsAt);

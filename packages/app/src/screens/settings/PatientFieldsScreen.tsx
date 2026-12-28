@@ -27,6 +27,7 @@ import {
 } from '../../components/ui';
 import { useLocale, useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
+import { useUnsaved } from '../../shell/unsaved';
 import { useBackHandler } from '../../shell/useBackHandler';
 import { color, radius, size, space, Text } from '../../theme';
 import { PlusIcon, PowerIcon } from './components/icons';
@@ -478,6 +479,7 @@ function QuestionEditor({ question, nextSortOrder, onClose, onSaved }: QuestionE
 
     const saving = write.pending && !confirming;
     const busy = write.pending;
+    useUnsaved([label, labelAr, key, kind, options, required], { busy });
     const failure = create.error ?? update.error;
 
     function onChangeLabel(next: string) {

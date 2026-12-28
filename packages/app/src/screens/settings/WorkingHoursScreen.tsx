@@ -14,11 +14,14 @@ import {
     Switch,
     Tag,
     Toast,
+    usePanes,
     usePendingAction,
     usePullToRefresh,
 } from '../../components/ui';
 import { useLocale, useT } from '../../i18n';
+import { UNSAVED_COPY, useUnsaved, useUnsavedGuard } from '../../shell/unsaved';
 import { color, size, space, Text } from '../../theme';
+import { keyParts, todayKey } from '../day/time';
 import { Pane } from './components/Pane';
 import { ErrorState, SkeletonRows } from './components/QueryStates';
 import { TimePickerField } from './components/TimePickerField';
@@ -40,7 +43,11 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
 
     const schedule = useQuery(trpc.settings.schedule.queryOptions());
     const branches = useQuery(trpc.branch.list.queryOptions({ includeInactive: true }));
-    const [editing, setEditing] = useState<number | null>(null);
+    const { wide } = usePanes();
+    const unsaved = useUnsavedGuard();
+    const [picked, setEditing] = useState<number | null>(null);
+    // Beside the week the editor is always open, so it starts on today.
+    const editing = picked ?? (wide ? keyParts(todayKey()).weekday : null);
     const [toast, setToast] = useState<string | null>(null);
 
     const loading = schedule.isLoading || branches.isLoading;
@@ -75,41 +82,50 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
             ) : null}
 
             {schedule.data && branches.data ? (
-                <>
-                    <Card>
-                        {WEEKDAYS.map((name, weekday) => (
-                            <View key={name}>
-                                {weekday > 0 ? <CardDivider /> : null}
-                                <DayRow
-                                    name={t(name)}
-                                    day={byWeekday.get(weekday)}
-                                    branchName={branchName}
-                                    onPress={() => setEditing(weekday)}
-                                />
-                            </View>
-                        ))}
-                    </Card>
+                <View style={wide ? styles.beside : styles.stack}>
+                    <View style={[styles.stack, wide && styles.half]}>
+                        <Card>
+                            {WEEKDAYS.map((name, weekday) => (
+                                <View key={name}>
+                                    {weekday > 0 ? <CardDivider /> : null}
+                                    <DayRow
+                                        name={t(name)}
+                                        day={byWeekday.get(weekday)}
+                                        branchName={branchName}
+                                        selected={wide && weekday === editing}
+                                        onPress={() => {
+                                            if (weekday === editing) return;
+                                            if (unsaved()) setToast(UNSAVED_COPY);
+                                            else setEditing(weekday);
+                                        }}
+                                    />
+                                </View>
+                            ))}
+                        </Card>
 
-                    <Text variant="footnote" tone="muted" style={styles.note}>
-                        {t(
-                            'These are the hours the day view draws and the booking screen defaults to. Booking outside them is still allowed.',
-                        )}
-                    </Text>
-                </>
-            ) : null}
+                        <Text variant="footnote" tone="muted" style={styles.note}>
+                            {t(
+                                'These are the hours the day view draws and the booking screen defaults to. Booking outside them is still allowed.',
+                            )}
+                        </Text>
+                    </View>
 
-            {editing !== null && branches.data ? (
-                <DayEditor
-                    weekday={editing}
-                    name={t(WEEKDAYS[editing] ?? '')}
-                    day={byWeekday.get(editing)}
-                    branches={branches.data}
-                    onClose={() => setEditing(null)}
-                    onSaved={(message) => {
-                        setEditing(null);
-                        setToast(message);
-                    }}
-                />
+                    {editing !== null ? (
+                        <DayEditor
+                            key={`${editing}:${JSON.stringify(byWeekday.get(editing))}`}
+                            weekday={editing}
+                            name={t(WEEKDAYS[editing] ?? '')}
+                            day={byWeekday.get(editing)}
+                            branches={branches.data}
+                            inline={wide}
+                            onClose={() => setEditing(null)}
+                            onSaved={(message) => {
+                                setEditing(wide ? editing : null);
+                                setToast(message);
+                            }}
+                        />
+                    ) : null}
+                </View>
             ) : null}
         </Pane>
     );
@@ -119,18 +135,20 @@ type DayRowProps = {
     name: string;
     day: ClinicDay | undefined;
     branchName: (id: string) => string;
+    selected: boolean;
     onPress: () => void;
 };
 
-function DayRow({ name, day, branchName, onPress }: DayRowProps) {
+function DayRow({ name, day, branchName, selected, onPress }: DayRowProps) {
     const locale = useLocale();
     const t = useT();
     return (
         <Pressable
             accessibilityRole="button"
             accessibilityLabel={day ? `${name}, ${daySpan(day, locale)}` : `${name}, ${t('closed')}`}
+            accessibilityState={{ selected }}
             onPress={onPress}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.row, (pressed || selected) && styles.pressed]}
         >
             <View style={styles.rowText}>
                 <Text variant="body" weight="medium">
@@ -162,11 +180,13 @@ type DayEditorProps = {
     name: string;
     day: ClinicDay | undefined;
     branches: Branch[];
+    /** In a card beside the week, instead of a sheet over it. */
+    inline: boolean;
     onClose: () => void;
     onSaved: (message: string) => void;
 };
 
-function DayEditor({ weekday, name, day, branches, onClose, onSaved }: DayEditorProps) {
+function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: DayEditorProps) {
     const t = useT();
     const [open, setOpen] = useState(day !== undefined);
     const [branchId, setBranchId] = useState(day?.branchId ?? branches.find((b) => b.active)?.id ?? null);
@@ -194,6 +214,7 @@ function DayEditor({ weekday, name, day, branches, onClose, onSaved }: DayEditor
     const write = usePendingAction((job: () => Promise<unknown>) => job());
 
     const pending = write.pending;
+    useUnsaved({ open, branchId, opens, closes }, { busy: pending });
     const failure = setDay.error ?? clearDay.error;
 
     function onSave() {
@@ -216,15 +237,9 @@ function DayEditor({ weekday, name, day, branches, onClose, onSaved }: DayEditor
         });
     }
 
-    return (
-        <Sheet
-            visible
-            onClose={pending ? () => {} : onClose}
-            dismissable={!pending}
-            title={name}
-            subtitle={open ? 'Open this day' : 'Closed all day'}
-            footer={<Button label="Save" onPress={onSave} loading={pending} disabled={!canSave} block />}
-        >
+    const save = <Button label="Save" onPress={onSave} loading={pending} disabled={!canSave} block />;
+    const fields = (
+        <>
             {failure ? (
                 <Callout tone="warning" title="Not saved">
                     {errorText(failure, {
@@ -235,8 +250,8 @@ function DayEditor({ weekday, name, day, branches, onClose, onSaved }: DayEditor
 
             <View style={styles.switchRow}>
                 <View style={styles.rowText}>
-                    <Text variant="body" weight="medium">
-                        {openLabel}
+                    <Text variant={inline ? 'title3' : 'body'} weight={inline ? 'semibold' : 'medium'}>
+                        {inline ? name : openLabel}
                     </Text>
                     <Text variant="subhead" tone="muted">
                         {t('Off means closed all day.')}
@@ -256,15 +271,53 @@ function DayEditor({ weekday, name, day, branches, onClose, onSaved }: DayEditor
                         placeholder="Pick a branch"
                         sheetTitle="Branch"
                     />
-                    <TimePickerField label="Opens" value={opens} onChange={setOpens} />
-                    <TimePickerField label="Closes" value={closes} onChange={setCloses} error={orderError} />
+                    <View style={inline ? styles.times : styles.stack}>
+                        <View style={inline ? styles.half : undefined}>
+                            <TimePickerField label="Opens" value={opens} onChange={setOpens} />
+                        </View>
+                        <View style={inline ? styles.half : undefined}>
+                            <TimePickerField
+                                label="Closes"
+                                value={closes}
+                                onChange={setCloses}
+                                error={orderError}
+                            />
+                        </View>
+                    </View>
                 </>
             ) : null}
+        </>
+    );
+
+    if (inline) {
+        return (
+            <Card padded style={[styles.half, styles.editor]} testID="hours-editor">
+                {fields}
+                {save}
+            </Card>
+        );
+    }
+
+    return (
+        <Sheet
+            visible
+            onClose={pending ? () => {} : onClose}
+            dismissable={!pending}
+            title={name}
+            subtitle={open ? 'Open this day' : 'Closed all day'}
+            footer={save}
+        >
+            {fields}
         </Sheet>
     );
 }
 
 const styles = StyleSheet.create({
+    stack: { gap: space[4] },
+    beside: { flexDirection: 'row', alignItems: 'flex-start', gap: space[4] },
+    half: { flex: 1, minWidth: 0 },
+    editor: { gap: space[4] },
+    times: { flexDirection: 'row', gap: space[3] },
     row: {
         flexDirection: 'row',
         alignItems: 'center',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Sheet } from '../../../components/ui';
+import { Button, SidePanel } from '../../../components/ui';
 import { EMPTY_PATIENT_DRAFT, type PatientDraft, patientRefOf } from '../patientDraft';
 import { PatientPicker } from './PatientPicker';
 
@@ -14,7 +14,7 @@ export function BookPatientSheet({ visible, onClose, onPicked, onRegisterNew }: 
     const [draft, setDraft] = useState<PatientDraft>(EMPTY_PATIENT_DRAFT);
 
     return (
-        <Sheet
+        <SidePanel
             visible={visible}
             onClose={onClose}
             title="Who is it for?"
@@ -31,6 +31,6 @@ export function BookPatientSheet({ visible, onClose, onPicked, onRegisterNew }: 
             }
         >
             <PatientPicker value={draft} onChange={setDraft} active={visible} onRegisterNew={onRegisterNew} />
-        </Sheet>
+        </SidePanel>
     );
 }

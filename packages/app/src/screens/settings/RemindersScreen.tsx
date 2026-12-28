@@ -27,6 +27,7 @@ import {
     useNotificationsAllowed,
     useReminderAlarm,
 } from '../../notifications';
+import { useUnsaved } from '../../shell/unsaved';
 import { color, radius, space, Text } from '../../theme';
 import { PlusIcon, WhatsAppIcon } from './components/icons';
 import { Pane } from './components/Pane';
@@ -83,6 +84,7 @@ export function RemindersScreen({ onBack }: { onBack: () => void }) {
     const write = timing.run;
 
     const savingTemplate = templateWrite.pending || confirming;
+    useUnsaved(draft.dirty, { busy: savingTemplate });
 
     return (
         <Pane title="Reminders" onBack={onBack} pull={pull} testID="settings-reminders">

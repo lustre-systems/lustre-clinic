@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InteractionManager, StyleSheet, View } from 'react-native';
 import { useConnection, useCredential, useDeviceBackend } from '../api';
-import { BottomTabBar, GLYPH, showsStats, type TabKey } from '../components/domain';
-import { ErrorBoundary, Toast, useHardwareBack } from '../components/ui';
+import { BottomTabBar, FloatingTabs, GLYPH, showsStats, type TabKey } from '../components/domain';
+import { ErrorBoundary, Toast, useHardwareBack, usePanes } from '../components/ui';
 import { LicenseGateScreen, useLicenseShell } from '../license';
 import {
     useAlarmOpen,
@@ -38,6 +38,8 @@ import {
     type PatientTarget,
     type ShellRoute,
 } from './routes';
+import { TabsHiddenContext } from './tabsHidden';
+import { createUnsavedGuard, UnsavedContext } from './unsaved';
 import { BackStackContext } from './useBackHandler';
 import { useClinicClock } from './useClinicClock';
 import { useDailyDriveBackup } from './useDailyDriveBackup';
@@ -61,6 +63,10 @@ export function AppShell() {
     const [licenseAsked, setLicenseAsked] = useState(0);
     const [recoveryAsked, setRecoveryAsked] = useState(0);
 
+    const { bar } = usePanes();
+    const [bookingAsked, setBookingAsked] = useState(0);
+    const [tabsHidden, setTabsHidden] = useState(0);
+    const hideTabs = useCallback((by: 1 | -1) => setTabsHidden((count) => count + by), []);
     const local = useDeviceBackend().backend === 'local';
     useDailyDriveBackup(local);
     useReminderNudges(roleReady && role === 'secretary' && (granted !== 'admin' || local));
@@ -111,6 +117,11 @@ export function AppShell() {
         reveal(next);
     }
 
+    const askBooking = useCallback(() => {
+        reveal('day');
+        setBookingAsked((n) => n + 1);
+    }, [reveal]);
+
     const openReminders = useCallback(() => {
         setBooking(false);
         reveal('day');
@@ -160,6 +171,7 @@ export function AppShell() {
         setRecoveryAsked((n) => n + 1);
     }, [reveal]);
 
+    const openFromStats = useCallback((patientId: string) => openRecord(patientId, 'Stats'), [openRecord]);
     const openFromDoctorDay = useCallback((patientId: string) => openRecord(patientId, 'Day'), [openRecord]);
     const openFromDay = useCallback(
         (patientId: string, said?: string, backLabel?: string) =>
@@ -188,97 +200,115 @@ export function AppShell() {
     if (!roleReady) return <View style={styles.root} />;
 
     return (
-        <View style={styles.root}>
-            <View style={styles.body}>
-                <Pane
-                    tab="day"
-                    visible={!away && tab === 'day'}
-                    mounted={visited.includes('day')}
-                    back={stacks.day}
-                >
-                    <NotificationsBanner />
-                    {local ? <RecoveryCodeNudge onOpen={openRecoveryCode} /> : null}
-                    {local ? <BackupsNudge onOpen={() => setTab('settings')} snoozable /> : null}
-                    <ApkUpdateBanner />
-                    {role === 'doctor' ? (
-                        <DoctorDayScreen
-                            key="doctor"
-                            open={booked}
-                            goHome={home.day}
-                            onOpenRecord={openFromDoctorDay}
-                            onReturn={returnToRecord}
-                            onExtendLicense={openLicense}
+        <TabsHiddenContext.Provider value={hideTabs}>
+            <View style={styles.root}>
+                <View style={styles.body}>
+                    <Pane
+                        tab="day"
+                        visible={!away && tab === 'day'}
+                        mounted={visited.includes('day')}
+                        back={stacks.day}
+                    >
+                        <NotificationsBanner />
+                        {local ? <RecoveryCodeNudge onOpen={openRecoveryCode} /> : null}
+                        {local ? <BackupsNudge onOpen={() => setTab('settings')} snoozable /> : null}
+                        <ApkUpdateBanner />
+                        {role === 'doctor' ? (
+                            <DoctorDayScreen
+                                key="doctor"
+                                open={booked}
+                                goHome={home.day}
+                                onOpenRecord={openFromDoctorDay}
+                                onReturn={returnToRecord}
+                                onExtendLicense={openLicense}
+                            />
+                        ) : (
+                            <DayScreen
+                                key="secretary"
+                                open={booked}
+                                goHome={home.day}
+                                showReminders={remindersAsked}
+                                askBooking={bookingAsked}
+                                onBookingChange={setBooking}
+                                onOpenRecord={openFromDay}
+                                onReturn={returnToRecord}
+                                onExtendLicense={openLicense}
+                            />
+                        )}
+                    </Pane>
+
+                    <Pane
+                        tab="patients"
+                        visible={!away && tab === 'patients'}
+                        mounted={visited.includes('patients')}
+                        back={stacks.patients}
+                    >
+                        <PatientsCluster open={record} goHome={home.patients} onBook={bookLater} />
+                    </Pane>
+
+                    <Pane
+                        tab="stats"
+                        visible={!away && tab === 'stats'}
+                        mounted={stats && visited.includes('stats')}
+                        back={stacks.stats}
+                    >
+                        <StatsScreen
+                            goHome={home.stats}
+                            onScreen={!away && tab === 'stats'}
+                            onOpenRecord={openFromStats}
                         />
-                    ) : (
-                        <DayScreen
-                            key="secretary"
-                            open={booked}
-                            goHome={home.day}
-                            showReminders={remindersAsked}
-                            onBookingChange={setBooking}
-                            onOpenRecord={openFromDay}
-                            onReturn={returnToRecord}
-                            onExtendLicense={openLicense}
+                    </Pane>
+
+                    <Pane
+                        tab="settings"
+                        visible={!away && tab === 'settings'}
+                        mounted={visited.includes('settings')}
+                        back={stacks.settings}
+                    >
+                        <SettingsScreen
+                            goHome={home.settings}
+                            openLicense={licenseAsked}
+                            openRecoveryCode={recoveryAsked}
                         />
-                    )}
-                </Pane>
+                    </Pane>
 
-                <Pane
-                    tab="patients"
-                    visible={!away && tab === 'patients'}
-                    mounted={visited.includes('patients')}
-                    back={stacks.patients}
-                >
-                    <PatientsCluster open={record} goHome={home.patients} onBook={bookLater} />
-                </Pane>
-
-                <Pane
-                    tab="stats"
-                    visible={!away && tab === 'stats'}
-                    mounted={stats && visited.includes('stats')}
-                    back={stacks.stats}
-                >
-                    <StatsScreen goHome={home.stats} onScreen={!away && tab === 'stats'} />
-                </Pane>
-
-                <Pane
-                    tab="settings"
-                    visible={!away && tab === 'settings'}
-                    mounted={visited.includes('settings')}
-                    back={stacks.settings}
-                >
-                    <SettingsScreen
-                        goHome={home.settings}
-                        openLicense={licenseAsked}
-                        openRecoveryCode={recoveryAsked}
+                    <Toast
+                        visible={!disconnected && toast !== null}
+                        message={toast ?? ''}
+                        onDismiss={clearToast}
+                        testID="shell-toast"
                     />
-                </Pane>
 
-                <Toast
-                    visible={!disconnected && toast !== null}
-                    message={toast ?? ''}
-                    onDismiss={clearToast}
-                    testID="shell-toast"
-                />
+                    {disconnected ? <OfflineScreen /> : null}
+                    {refused ? <ProvisionScreen refusal={refusal} /> : null}
+                    {outdated || locked ? <LicenseGateScreen license={license} /> : null}
+                    {disconnected ? null : <JoinSheet onDone={setToast} />}
+                </View>
 
-                {disconnected ? <OfflineScreen /> : null}
-                {refused ? <ProvisionScreen refusal={refusal} /> : null}
-                {outdated || locked ? <LicenseGateScreen license={license} /> : null}
-                {disconnected ? null : <JoinSheet onDone={setToast} />}
+                {away || bar ? null : (
+                    <BottomTabBar
+                        active={booking && tab === 'day' ? 'patients' : tab}
+                        role={granted ?? role}
+                        granted={granted}
+                        solo={local}
+                        onChange={open}
+                    />
+                )}
+                {!away && bar && tabsHidden === 0 ? (
+                    <FloatingTabs
+                        place={bar}
+                        active={tab}
+                        role={granted ?? role}
+                        granted={granted}
+                        solo={local}
+                        onChange={open}
+                        onBook={role === 'doctor' ? undefined : askBooking}
+                    />
+                ) : null}
+
+                <WhatsNew slides={launchSlides} visible={launchShown} onDone={dismissLaunchWhatsNew} />
             </View>
-
-            {away ? null : (
-                <BottomTabBar
-                    active={booking && tab === 'day' ? 'patients' : tab}
-                    role={granted ?? role}
-                    granted={granted}
-                    solo={local}
-                    onChange={open}
-                />
-            )}
-
-            <WhatsNew slides={launchSlides} visible={launchShown} onDone={dismissLaunchWhatsNew} />
-        </View>
+        </TabsHiddenContext.Provider>
     );
 }
 
@@ -295,20 +325,23 @@ function Pane({
     back: BackStack;
     children: React.ReactNode;
 }) {
+    const [guard] = useState(createUnsavedGuard);
     if (!mounted) return null;
     return (
         <View style={[styles.pane, !visible && styles.hidden]} pointerEvents={visible ? 'auto' : 'none'}>
             <BackStackContext.Provider value={back}>
                 <PaneVisibleContext.Provider value={visible}>
-                    <ErrorBoundary
-                        title="This tab stopped"
-                        message="Something on this tab went wrong. The other tabs still work — reload this one to try again."
-                        icon={<GLYPH.problem size={22} color={color.ink2} strokeWidth={2} />}
-                        resetKey={visible}
-                        onError={renderErrorReporter(tab)}
-                    >
-                        {children}
-                    </ErrorBoundary>
+                    <UnsavedContext.Provider value={guard}>
+                        <ErrorBoundary
+                            title="This tab stopped"
+                            message="Something on this tab went wrong. The other tabs still work — reload this one to try again."
+                            icon={<GLYPH.problem size={22} color={color.ink2} strokeWidth={2} />}
+                            resetKey={visible}
+                            onError={renderErrorReporter(tab)}
+                        >
+                            {children}
+                        </ErrorBoundary>
+                    </UnsavedContext.Provider>
                 </PaneVisibleContext.Provider>
             </BackStackContext.Provider>
         </View>

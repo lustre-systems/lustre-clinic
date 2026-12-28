@@ -34,6 +34,9 @@ export type TrendSlot = {
 
 export const YEARS = 12;
 
+/** A wide screen has room for the whole year behind this month. */
+export const WIDE_MONTHS = 12;
+
 const DAYS = 7;
 const WEEKS = 8;
 const MONTHS = 6;
@@ -91,7 +94,12 @@ function monthEnd(key: string): string {
     return addDays(addMonths(`${key.slice(0, 7)}-01`, 1), -1);
 }
 
-export function trendSlots(period: Period, today: string, locale: Locale = getLocale()): TrendSlot[] {
+export function trendSlots(
+    period: Period,
+    today: string,
+    locale: Locale = getLocale(),
+    months: number = MONTHS,
+): TrendSlot[] {
     const say = (copy: string, vars?: Record<string, string | number>) => localizeCopy(locale, copy, vars);
     const month = (key: string) => say(MONTHS_SHORT[keyParts(key).month - 1] ?? '');
     const weekday = (key: string) => say(WEEKDAYS_SHORT[weekdayOf(key)] ?? '');
@@ -123,8 +131,8 @@ export function trendSlots(period: Period, today: string, locale: Locale = getLo
 
     if (period === 'month') {
         const thisMonth = `${today.slice(0, 7)}-01`;
-        return Array.from({ length: MONTHS }, (_, i) => {
-            const back = MONTHS - 1 - i;
+        return Array.from({ length: months }, (_, i) => {
+            const back = months - 1 - i;
             const start = addMonths(thisMonth, -back);
             const end = back === 0 ? today : addDays(addMonths(start, 1), -1);
             return {
@@ -177,6 +185,42 @@ export function comparisonRange(
         return { range: rangeOf(start, end, upTo), label: say('last year') };
     }
     return null;
+}
+
+/** What the tiles have put on the chart, in the order they were tapped. */
+export type Picks = readonly [Metric] | readonly [Metric, Metric];
+
+const OTHER: Partial<Record<Metric, Metric>> = { revenue: 'cost', cost: 'revenue' };
+
+/** Revenue and cost can share the chart: tapping the second adds it, tapping a lit one takes it off. */
+export function tapTile(picks: Picks, tapped: Metric): Picks {
+    if (picks.length === 2) {
+        const left = picks.find((metric) => metric !== tapped);
+        return picks.includes(tapped) && left ? [left] : [tapped];
+    }
+    return picks[0] === OTHER[tapped] ? [picks[0], tapped] : [tapped];
+}
+
+export function pairPoints(
+    top: readonly number[],
+    under: readonly number[],
+    box: { width: number; height: number; start: number; end: number; top: number; bottom: number },
+): { x: number; top: number; under: number }[] {
+    const all = [...top, ...under];
+    if (all.length === 0) return [];
+    const min = Math.min(...all);
+    const max = Math.max(...all);
+    const spread = max - min || Math.max(Math.abs(max), 1);
+    const lo = min - spread * 0.1;
+    const base = box.height - box.bottom;
+    const y = (value: number) => base - ((value - lo) / (max - lo || 1)) * (base - box.top);
+    const n = top.length;
+    const room = box.width - box.start - box.end;
+    return top.map((value, i) => ({
+        x: box.start + (n === 1 ? room / 2 : (i * room) / (n - 1)),
+        top: y(value),
+        under: y(under[i] ?? 0),
+    }));
 }
 
 type Point = Figures & { expenses: number; branches: readonly unknown[] };
