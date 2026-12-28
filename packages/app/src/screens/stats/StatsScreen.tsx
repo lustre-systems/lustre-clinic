@@ -287,6 +287,7 @@ function StatsScreenView({ goHome = 0, onScreen = true, onOpenRecord }: StatsScr
                                 names={shown.map((slot) => slot.name)}
                                 labels={labels}
                                 picks={picks}
+                                soFar={before ? comparison.data : undefined}
                             />
                         ) : current && figures && wide ? (
                             <>

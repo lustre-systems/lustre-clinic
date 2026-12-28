@@ -19,6 +19,8 @@ export type StatsTableProps = {
     /** The short form of each name, for the span a card covers. */
     labels: readonly string[];
     picks: Picks;
+    /** The same stretch of the period before the last point, which is still running. */
+    soFar?: StatsFigures;
 };
 
 type Column = { key: string; label: string; dot?: string; width: number };
@@ -28,7 +30,7 @@ type Column = { key: string; label: string; dot?: string; width: number };
  * cards, so the rows above the tabs keep the full width and both sets of bars
  * keep one scale.
  */
-export function StatsTable({ points, names, labels, picks }: StatsTableProps) {
+export function StatsTable({ points, names, labels, picks, soFar }: StatsTableProps) {
     const t = useT();
     const { bar } = usePanes();
     const paired = picks.length === 2;
@@ -38,7 +40,7 @@ export function StatsTable({ points, names, labels, picks }: StatsTableProps) {
             point,
             name: names[index] ?? '',
             label: labels[index] ?? '',
-            before: points[index - 1],
+            before: index === points.length - 1 ? soFar : points[index - 1],
         }))
         .reverse();
     const longest = Math.max(1, ...points.map((point) => lengthOf(point, picks)));
