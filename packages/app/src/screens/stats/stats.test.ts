@@ -17,6 +17,7 @@ import {
     deltaOf,
     emptyLead,
     hasSplit,
+    labelsApart,
     leadOf,
     ledgerRoster,
     pairPoints,
@@ -376,6 +377,18 @@ describe('pairPoints', () => {
         for (const point of pairPoints([0, 0], [0, 0], box)) {
             expect(Number.isFinite(point.top) && Number.isFinite(point.under)).toBe(true);
         }
+    });
+});
+
+describe('labelsApart', () => {
+    it('leaves labels level with lines that are far enough apart', () => {
+        expect(labelsApart(10, 80, 36, 120)).toEqual([10, 80]);
+        expect(labelsApart(80, 10, 36, 120)).toEqual([80, 10]);
+    });
+
+    it('separates them when the lines meet, without leaving the chart', () => {
+        expect(labelsApart(60, 60, 36, 120)).toEqual([42, 78]);
+        expect(labelsApart(120, 120, 36, 120)).toEqual([84, 120]);
     });
 });
 

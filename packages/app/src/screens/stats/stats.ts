@@ -223,6 +223,13 @@ export function pairPoints(
     }));
 }
 
+/** Where two labels sit beside their lines: level with them, or pushed apart when the lines nearly meet. */
+export function labelsApart(top: number, under: number, room: number, floor: number): [number, number] {
+    const gap = Math.max(Math.abs(under - top), room);
+    const lower = Math.min((top + under + gap) / 2, floor);
+    return under >= top ? [lower - gap, lower] : [lower, lower - gap];
+}
+
 type Point = Figures & { expenses: number; branches: readonly unknown[] };
 
 export function emptyLead(points: readonly Point[]): number {

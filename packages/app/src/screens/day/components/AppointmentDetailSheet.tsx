@@ -15,6 +15,7 @@ import {
     writesPausedNow,
 } from '../../../components/ui';
 import { useT } from '../../../i18n';
+import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import { PastVisits } from '../../patients/components/PatientGlimpse';
 import { bookingActions } from '../actions';
@@ -90,6 +91,7 @@ export function AppointmentDetailSheet({
 
     const labWriting = setNeedsLab.pending || labReady.pending;
     const writing = awaitPayment.pending || cancel.pending || noShow.pending || labWriting;
+    useUnsaved(false, { busy: writing });
     const writeError = awaitPayment.error ?? cancel.error ?? noShow.error;
     const labError = setNeedsLab.error ?? labReady.error;
 
@@ -231,6 +233,7 @@ export function AppointmentDetailSheet({
             onTitlePress={openRecord}
             heading={
                 <DetailHeading
+                    key={appointment.patient.id}
                     patient={appointment.patient}
                     line={`${relativeDayLabel(dateKey(appointment.startsAt))} · ${span}`}
                     onOpenRecord={openRecord}

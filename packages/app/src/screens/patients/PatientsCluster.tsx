@@ -56,7 +56,8 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
 
     if (open && open.seq !== seen) {
         setSeen(open.seq);
-        routes.resetTo({ name: 'record', patientId: open.patientId, backLabel: open.backLabel });
+        if (panes.wide && (saving || unsaved())) setRefused(true);
+        else routes.resetTo({ name: 'record', patientId: open.patientId, backLabel: open.backLabel });
     }
 
     if (goHome !== seenHome) {

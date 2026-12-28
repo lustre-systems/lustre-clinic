@@ -138,6 +138,9 @@ export function VisitScreen({
     const checkIn = useLocalMutation(arrive);
     const sendToDesk = useLocalMutation(api.awaitPayment);
 
+    const draft = JSON.stringify([lines, next, note]);
+    const [saved, setSaved] = useState(draft);
+
     const acting = useRef<'confirm' | 'desk'>('confirm');
 
     const prices = useMemo(() => {
@@ -306,6 +309,7 @@ export function VisitScreen({
             },
             {
                 onSuccess: (priced) => {
+                    setSaved(draft);
                     if (savedNote !== undefined) onNoteSaved?.(savedNote);
                     then(priced);
                 },
@@ -326,6 +330,7 @@ export function VisitScreen({
             { appointmentId: appointment.id, procedures: written(), edited, note: savedNote },
             {
                 onSuccess: (created) => {
+                    setSaved(draft);
                     if (savedNote !== undefined) onNoteSaved?.(savedNote);
                     onConfirm(created);
                 },
@@ -352,7 +357,7 @@ export function VisitScreen({
     const failure = writeError ? describeError(writeError, 'check-out') : null;
     const writing = price.pending || checkIn.pending || sendToDesk.pending;
     useHideTabs();
-    useUnsaved([lines, next, note], { busy: writing });
+    useUnsaved(draft !== saved, { busy: writing });
     const confirming = acting.current === 'confirm' && (price.pending || checkIn.pending);
     const handingOver = acting.current === 'desk' && (price.pending || sendToDesk.pending);
     const day = dateKey(appointment.startsAt);

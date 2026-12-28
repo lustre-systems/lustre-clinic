@@ -47,7 +47,13 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
     const unsaved = useUnsavedGuard();
     const [picked, setEditing] = useState<number | null>(null);
     // Beside the week the editor is always open, so it starts on today.
-    const editing = picked ?? (wide ? keyParts(todayKey()).weekday : null);
+    const [today] = useState(() => keyParts(todayKey()).weekday);
+    const editing = picked ?? (wide ? today : null);
+    const [wasWide, setWasWide] = useState(wide);
+    if (wasWide !== wide) {
+        setWasWide(wide);
+        if (picked === null && unsaved()) setEditing(today);
+    }
     const [toast, setToast] = useState<string | null>(null);
 
     const loading = schedule.isLoading || branches.isLoading;
@@ -112,7 +118,7 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
 
                     {editing !== null ? (
                         <DayEditor
-                            key={`${editing}:${JSON.stringify(byWeekday.get(editing))}`}
+                            key={editing}
                             weekday={editing}
                             name={t(WEEKDAYS[editing] ?? '')}
                             day={byWeekday.get(editing)}
@@ -175,6 +181,21 @@ function DayRow({ name, day, branchName, selected, onPress }: DayRowProps) {
     );
 }
 
+type Hours = { open: boolean; branchId: string | null; opens: number; closes: number };
+
+function hoursOf(day: ClinicDay | undefined, branches: Branch[]): Hours {
+    return {
+        open: day !== undefined,
+        branchId: day?.branchId ?? branches.find((b) => b.active)?.id ?? null,
+        opens: minutesFromTime(day?.opensAt ?? '10:00'),
+        closes: minutesFromTime(day?.closesAt ?? '18:00'),
+    };
+}
+
+function sameHours(a: Hours, b: Hours): boolean {
+    return a.open === b.open && a.branchId === b.branchId && a.opens === b.opens && a.closes === b.closes;
+}
+
 type DayEditorProps = {
     weekday: number;
     name: string;
@@ -188,11 +209,20 @@ type DayEditorProps = {
 
 function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: DayEditorProps) {
     const t = useT();
-    const [open, setOpen] = useState(day !== undefined);
-    const [branchId, setBranchId] = useState(day?.branchId ?? branches.find((b) => b.active)?.id ?? null);
+    const stored = hoursOf(day, branches);
+    const [draft, setDraft] = useState(stored);
+    const [saved, setSaved] = useState(stored);
+    const [seenDay, setSeenDay] = useState(day);
+    const { open, branchId, opens, closes } = draft;
+    const change = (part: Partial<Hours>) => setDraft((current) => ({ ...current, ...part }));
+    const dirty = !sameHours(draft, saved);
 
-    const [opens, setOpens] = useState(minutesFromTime(day?.opensAt ?? '10:00'));
-    const [closes, setCloses] = useState(minutesFromTime(day?.closesAt ?? '18:00'));
+    // Another device can change this day while it is open: follow it, unless something here is unsaved.
+    if (seenDay !== day) {
+        setSeenDay(day);
+        setSaved(stored);
+        if (!dirty) setDraft(stored);
+    }
     const openLabel = t('Open on {day}', { day: name });
 
     const options = branches
@@ -214,13 +244,14 @@ function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: D
     const write = usePendingAction((job: () => Promise<unknown>) => job());
 
     const pending = write.pending;
-    useUnsaved({ open, branchId, opens, closes }, { busy: pending });
+    useUnsaved(dirty, { busy: pending });
     const failure = setDay.error ?? clearDay.error;
 
     function onSave() {
         if (!open) {
             write.run(async () => {
                 await clearDay.mutateAsync({ weekday });
+                setSaved(draft);
                 onSaved(t('{day} marked closed', { day: name }));
             });
             return;
@@ -233,6 +264,7 @@ function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: D
                 opensAt: timeFromMinutes(opens),
                 closesAt: timeFromMinutes(closes),
             });
+            setSaved(draft);
             onSaved(t('{day} saved', { day: name }));
         });
     }
@@ -257,7 +289,11 @@ function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: D
                         {t('Off means closed all day.')}
                     </Text>
                 </View>
-                <Switch value={open} onValueChange={setOpen} accessibilityLabel={openLabel} />
+                <Switch
+                    value={open}
+                    onValueChange={(next) => change({ open: next })}
+                    accessibilityLabel={openLabel}
+                />
             </View>
 
             {open ? (
@@ -267,19 +303,23 @@ function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: D
                         required
                         options={options}
                         value={branchId}
-                        onChange={setBranchId}
+                        onChange={(next) => change({ branchId: next })}
                         placeholder="Pick a branch"
                         sheetTitle="Branch"
                     />
                     <View style={inline ? styles.times : styles.stack}>
                         <View style={inline ? styles.half : undefined}>
-                            <TimePickerField label="Opens" value={opens} onChange={setOpens} />
+                            <TimePickerField
+                                label="Opens"
+                                value={opens}
+                                onChange={(next) => change({ opens: next })}
+                            />
                         </View>
                         <View style={inline ? styles.half : undefined}>
                             <TimePickerField
                                 label="Closes"
                                 value={closes}
-                                onChange={setCloses}
+                                onChange={(next) => change({ closes: next })}
                                 error={orderError}
                             />
                         </View>

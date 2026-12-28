@@ -5,7 +5,7 @@ import { usePanes } from '../../../components/ui';
 import { useIsRTL, useLocale, useT } from '../../../i18n';
 import { color, gradient, radius, shadow, space, Text } from '../../../theme';
 import { currencyOf, formatEgp } from '../money';
-import { type Delta, METRIC_LABEL, pairPoints } from '../stats';
+import { type Delta, labelsApart, METRIC_LABEL, pairPoints } from '../stats';
 import { ChartHead } from './ChartHead';
 import { chartHeight } from './skin';
 
@@ -16,6 +16,7 @@ const BOTTOM = 30;
 const HIT = 44;
 const LABEL_LIFT = 15;
 const LABEL_GAP = 14;
+const LABEL_ROOM = 34;
 
 export type PairChartProps = {
     name: string;
@@ -54,10 +55,12 @@ export function PairChart({
         list.map((p) => `${drawX(p.x)},${p[key]}`).join(' L');
     const between = `M${path('top')} L${path('under', [...points].reverse())} Z`;
     const at = selected >= 0 ? selected : points.length - 1;
-    const focus = points[at];
     const figure = (amount: number) => formatEgp(amount, { showCurrency: false });
     const short = (amount: number) => formatEgp(amount, { compact: true, showCurrency: false });
     const last = points[points.length - 1];
+    const [topLabel, underLabel] = labelsApart(last?.top ?? 0, last?.under ?? 0, LABEL_ROOM, height - BOTTOM);
+    // The labels sit at the newest point, so they only carry its amounts. The tiles have the rest.
+    const onLast = selected === points.length - 1;
 
     return (
         <View style={styles.card} testID="stats-pair-chart">
@@ -109,11 +112,17 @@ export function PairChart({
                     </Svg>
                 ) : null}
 
-                {last && focus
+                {last
                     ? (['top', 'under'] as const).map((key) => (
                           <View
                               key={key}
-                              style={[styles.end, { start: last.x + LABEL_GAP, top: last[key] - LABEL_LIFT }]}
+                              style={[
+                                  styles.end,
+                                  {
+                                      start: last.x + LABEL_GAP,
+                                      top: (key === 'top' ? topLabel : underLabel) - LABEL_LIFT,
+                                  },
+                              ]}
                               pointerEvents="none"
                           >
                               <Text
@@ -124,13 +133,15 @@ export function PairChart({
                               >
                                   {t(METRIC_LABEL[key === 'top' ? 'revenue' : 'cost'])}
                               </Text>
-                              <Text
-                                  variant="footnote"
-                                  tone={key === 'top' ? 'successOnDark' : 'dueLight'}
-                                  numberOfLines={1}
-                              >
-                                  {short((key === 'top' ? revenue : cost)[at] ?? 0)}
-                              </Text>
+                              {onLast ? (
+                                  <Text
+                                      variant="footnote"
+                                      tone={key === 'top' ? 'successOnDark' : 'dueLight'}
+                                      numberOfLines={1}
+                                  >
+                                      {short((key === 'top' ? revenue : cost)[at] ?? 0)}
+                                  </Text>
+                              ) : null}
                           </View>
                       ))
                     : null}

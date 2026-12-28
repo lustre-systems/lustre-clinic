@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { serverNow } from '../../api/serverClock';
 import {
@@ -105,6 +105,7 @@ function DoctorDayScreenView({
     const panes = usePanes();
     const unsaved = useUnsavedGuard();
     const tabVisible = usePaneVisible();
+    const showingNow = useRef<string | null>(null);
     const sheetDone = useAfterSheet(panes.wide);
 
     function closePanel() {
@@ -252,8 +253,14 @@ function DoctorDayScreenView({
             closeFinishSheet();
             return;
         }
+        const from = showingNow.current;
         loadVisit.mutate(appointment.id, {
             onSuccess: (loaded) => {
+                const since = showingNow.current;
+                if ((since !== null && since !== from) || blocked()) {
+                    closeFinishSheet();
+                    return;
+                }
                 if (!loaded) {
                     closeFinishSheet();
                     setToast('This visit could not be found');
@@ -293,7 +300,7 @@ function DoctorDayScreenView({
         setFinishing(appointment.id);
         finish.mutate(appointment.id, {
             onSuccess: () => {
-                if (shownAppointment() === appointment.id) {
+                if (showingNow.current === appointment.id && !unsaved()) {
                     closePanel();
                     clearPane();
                 }
@@ -322,6 +329,7 @@ function DoctorDayScreenView({
     }
 
     const showing = shownAppointment();
+    showingNow.current = showing;
     const dayPane = (
         <SelectedAppointmentContext.Provider value={panes.wide ? showing : null}>
             <DayHeader

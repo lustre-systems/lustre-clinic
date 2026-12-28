@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Dot, type DotTone } from '../../../components/ui';
+import { Dot, type DotTone, Toast } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { color, radius, space, Text } from '../../../theme';
 import { PatientContact } from '../../patients/components/PatientContact';
@@ -34,11 +34,17 @@ export function DetailHeading({ patient, line, dot, onOpenRecord }: DetailHeadin
                 <View style={styles.line}>
                     {dot ? <Dot tone={dot} /> : null}
                     <Text variant="body" tone="muted" style={styles.lineText}>
-                        {problem ? t(problem) : line}
+                        {line}
                     </Text>
                 </View>
             </Pressable>
             <PatientContact patient={patient} onFailed={setProblem} />
+            <Toast
+                visible={problem !== null}
+                message={problem ?? ''}
+                onDismiss={() => setProblem(null)}
+                offset={0}
+            />
         </View>
     );
 }

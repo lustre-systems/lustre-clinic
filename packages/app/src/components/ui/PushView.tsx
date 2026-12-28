@@ -37,8 +37,8 @@ export function PushView({
     const inPane = beside && panes.wide;
     const card = useDetailCard();
 
-    const still = useRef(false);
-    still.current = reducedMotion || inPane;
+    const still = useRef(inPane);
+    still.current = inPane;
 
     const closed = useRef(onClosed);
     closed.current = onClosed;
@@ -47,7 +47,7 @@ export function PushView({
         if (visible) setMounted(true);
         const animation = Animated.timing(progress, {
             toValue: visible ? 1 : 0,
-            duration: still.current ? 0 : duration.push,
+            duration: reducedMotion || still.current ? 0 : duration.push,
             easing: easing.sheet,
             useNativeDriver: true,
         });
@@ -57,7 +57,7 @@ export function PushView({
             closed.current?.();
         });
         return () => animation.stop();
-    }, [visible, progress]);
+    }, [visible, progress, reducedMotion]);
 
     if (!mounted) return null;
 

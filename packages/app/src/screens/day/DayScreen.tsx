@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
     Banner,
@@ -140,12 +140,14 @@ function DayScreenView({
     const panes = usePanes();
     const unsaved = useUnsavedGuard();
     const tabVisible = usePaneVisible();
+    const showingNow = useRef<string | null>(null);
     const detailDone = useAfterSheet(panes.wide);
 
     const routes = useRouteStack<Route>({
         locked: registering || paying,
         atRoot: () => {
             if (!panes.wide || (!selected.open && !booking.open)) return false;
+            if (blocked()) return true;
             closeDetail();
             setBooking((current) => ({ ...current, open: false }));
             return true;
@@ -410,7 +412,7 @@ function DayScreenView({
         if (blocked()) return;
         noShow.mutate(appointment.id, {
             onSuccess: () => {
-                if (shownAppointment() === appointment.id) {
+                if (showingNow.current === appointment.id && !unsaved()) {
                     closeDetail();
                     clearPane();
                 }
@@ -430,6 +432,7 @@ function DayScreenView({
     }
 
     const showing = shownAppointment();
+    showingNow.current = showing;
     const dayPane = (
         <SelectedAppointmentContext.Provider value={panes.wide ? showing : null}>
             <DayHeader

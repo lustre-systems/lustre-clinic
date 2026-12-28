@@ -12,8 +12,8 @@ export function useAfterSheet(now = false): AfterSheet {
     const pending = useRef<(() => void) | null>(null);
 
     const after = useCallback((run: () => void) => {
+        pending.current = immediate.current ? null : run;
         if (immediate.current) run();
-        else pending.current = run;
     }, []);
 
     const closed = useCallback(() => {

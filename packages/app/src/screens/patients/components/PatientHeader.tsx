@@ -41,24 +41,19 @@ export function PatientHeader({ patient, branch, onFailed }: PatientHeaderProps)
             )}
         </View>
     );
-    const top = (
-        <View style={styles.header}>
-            <View style={styles.identity}>
-                <Text variant={wide ? 'title2' : 'title'} weight="semibold" style={styles.name}>
-                    {patient.name}
-                </Text>
-                {wide ? null : meta}
-            </View>
-            <PatientContact patient={patient} onFailed={onFailed} />
-        </View>
-    );
-
     // The card is narrower than a phone, so the details take a line of their own under the buttons.
-    if (!wide) return top;
     return (
         <View style={styles.stacked}>
-            {top}
-            {meta}
+            <View style={styles.header}>
+                <View style={styles.identity}>
+                    <Text variant={wide ? 'title2' : 'title'} weight="semibold" style={styles.name}>
+                        {patient.name}
+                    </Text>
+                    {wide ? null : meta}
+                </View>
+                <PatientContact patient={patient} onFailed={onFailed} />
+            </View>
+            {wide ? meta : null}
         </View>
     );
 }

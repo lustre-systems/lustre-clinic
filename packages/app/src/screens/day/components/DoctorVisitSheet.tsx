@@ -55,6 +55,7 @@ export function DoctorVisitSheet({
             heading={
                 appointment ? (
                     <DetailHeading
+                        key={appointment.patient.id}
                         patient={appointment.patient}
                         line={standingLine(appointment, inChair, minutesIn, t)}
                         dot={inChair ? 'success' : appointment.status === 'checked_in' ? 'due' : undefined}

@@ -2,12 +2,14 @@ import { resolveLabel } from '@lustre/shared';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GLYPH, MoneyValue, ToothMark } from '../../../components/domain';
+import { Tag } from '../../../components/ui';
 import { useLocale, useT } from '../../../i18n';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import { dateKey, formatDate, todayKey } from '../../day/time';
 import { patientsApi } from '../data/api';
 import { useQuery } from '../data/hooks';
 import type { PatientHistoryEntry } from '../data/types';
+import { GAP_LABEL } from './CustomAnswerRow';
 import { displayAnswer } from './customFields';
 
 const MARK = 40;
@@ -51,19 +53,21 @@ export function PastVisits({ patientId, except, count, money = false }: PastVisi
 export function AboutPatient({ patientId }: { patientId: string }) {
     const t = useT();
     const locale = useLocale();
-    const answers = useRecord(patientId)?.patient?.custom;
+    const record = useRecord(patientId);
+    const answers = record?.patient?.custom;
     const questions = useQuery(['questions'], () => patientsApi.listQuestions()).data ?? [];
     if (!answers) return null;
 
     const known = questions.flatMap((question) => {
         const answer = displayAnswer(question, answers[question.key]);
-        return answer === null ? [] : [{ question, answer }];
+        const gap = record?.questionnaireGaps.find((row) => row.key === question.key)?.reason;
+        return answer === null ? [] : [{ question, answer, gap: gap && GAP_LABEL[gap] }];
     });
     if (known.length === 0) return null;
 
     return (
         <Section title={t('About the patient')} testID="about-patient">
-            {known.map(({ question, answer }, index) => (
+            {known.map(({ question, answer, gap }, index) => (
                 <View key={question.key} style={[styles.fact, index > 0 && styles.divided]}>
                     <Text variant="body" tone="muted" style={styles.grow}>
                         {resolveLabel(question, locale)}
@@ -71,6 +75,11 @@ export function AboutPatient({ patientId }: { patientId: string }) {
                     <Text variant="body" weight="semibold" style={styles.answer}>
                         {question.kind === 'boolean' ? t(answer) : answer}
                     </Text>
+                    {gap ? (
+                        <Tag tone="muted" variant="filled">
+                            {gap}
+                        </Tag>
+                    ) : null}
                 </View>
             ))}
         </Section>

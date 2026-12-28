@@ -1,6 +1,6 @@
 // biome-ignore lint/style/noRestrictedImports: two of them, both external — the slide `Animated.timing` with its unmount callback, and the `setTimeout` that dismisses the toast
 import { useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useT } from '../../i18n';
 import { color, radius, size, space, Text } from '../../theme';
 import { easing, duration as motionDuration } from './motion';
@@ -35,7 +35,6 @@ export function Toast({
 }: ToastProps) {
     const t = useT();
     const { width } = useWindowDimensions();
-    const side = Math.max((width - size.sheet) / 2, size.gutter);
     const progress = useRef(new Animated.Value(0)).current;
     const drag = useRef(new Animated.ValueXY()).current;
     const [mounted, setMounted] = useState(visible);
@@ -148,70 +147,72 @@ export function Toast({
     if (!mounted) return null;
 
     return (
-        <Animated.View
-            accessibilityLiveRegion="polite"
-            pointerEvents={visible ? 'auto' : 'none'}
-            testID={testID}
-            {...pan.panHandlers}
-            style={[
-                styles.toast,
-                { top: offset, start: side, end: side },
-                {
-                    opacity: Animated.multiply(
-                        progress,
-                        Animated.multiply(
-                            drag.x.interpolate({
-                                inputRange: [-width * 0.6, 0, width * 0.6],
-                                outputRange: [0, 1, 0],
-                                extrapolate: 'clamp',
-                            }),
-                            drag.y.interpolate({
-                                inputRange: [-FADE_UP, 0],
-                                outputRange: [0, 1],
-                                extrapolate: 'clamp',
-                            }),
-                        ),
-                    ),
-                    transform: [
-                        {
-                            translateY: Animated.add(
-                                progress.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }),
-                                drag.y,
+        <View style={[styles.place, { top: offset }]} pointerEvents="box-none">
+            <Animated.View
+                accessibilityLiveRegion="polite"
+                pointerEvents={visible ? 'auto' : 'none'}
+                testID={testID}
+                {...pan.panHandlers}
+                style={[
+                    styles.toast,
+                    {
+                        opacity: Animated.multiply(
+                            progress,
+                            Animated.multiply(
+                                drag.x.interpolate({
+                                    inputRange: [-width * 0.6, 0, width * 0.6],
+                                    outputRange: [0, 1, 0],
+                                    extrapolate: 'clamp',
+                                }),
+                                drag.y.interpolate({
+                                    inputRange: [-FADE_UP, 0],
+                                    outputRange: [0, 1],
+                                    extrapolate: 'clamp',
+                                }),
                             ),
-                        },
-                        { translateX: drag.x },
-                    ],
-                },
-            ]}
-        >
-            <Text variant="callout" tone="inverse" style={styles.message}>
-                {t(message)}
-            </Text>
+                        ),
+                        transform: [
+                            {
+                                translateY: Animated.add(
+                                    progress.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }),
+                                    drag.y,
+                                ),
+                            },
+                            { translateX: drag.x },
+                        ],
+                    },
+                ]}
+            >
+                <Text variant="callout" tone="inverse" style={styles.message}>
+                    {t(message)}
+                </Text>
 
-            {actionLabel ? (
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t(actionLabel)}
-                    hitSlop={8}
-                    onPress={() => {
-                        onAction?.();
-                        onDismiss();
-                    }}
-                    style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-                >
-                    <Text variant="callout" weight="semibold" tone="inverse">
-                        {t(actionLabel)}
-                    </Text>
-                </Pressable>
-            ) : null}
-        </Animated.View>
+                {actionLabel ? (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t(actionLabel)}
+                        hitSlop={8}
+                        onPress={() => {
+                            onAction?.();
+                            onDismiss();
+                        }}
+                        style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+                    >
+                        <Text variant="callout" weight="semibold" tone="inverse">
+                            {t(actionLabel)}
+                        </Text>
+                    </Pressable>
+                ) : null}
+            </Animated.View>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
+    place: { position: 'absolute', zIndex: 10, start: size.gutter, end: size.gutter, alignItems: 'center' },
     toast: {
-        position: 'absolute',
-        zIndex: 10,
+        width: '100%',
+        maxWidth: size.sheet,
         flexDirection: 'row',
         alignItems: 'center',
         gap: space[3],
