@@ -1,0 +1,5 @@
+The wide-screen layout ships first, on Expo SDK 57. It is on main but not shipped yet.
+iOS work starts soon after that. The app and its four native modules are Android-only today.
+Go to Expo SDK 58 before iOS work starts, on its own branch. Skip 59 until it is stable.
+Risky in SDK 58: the bottom sheet library with gesture handler 3, File.write() becoming async where clinic data is sealed, Sentry 8, and R8 being on by default.
+Postgres stays on 17. Moving it is a planned migration.

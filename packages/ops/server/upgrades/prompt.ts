@@ -13,6 +13,7 @@ type AdviceItem = SavedAdvice['items'][number];
 const BATCHING = `How to work:
 - Pick the order. Give each update its own commit, so one can be reverted alone.
 - Use subagents if you think they help. The result is still yours: check their work, and test the whole batch together at the end.
+- Run \`bun audit\` before and after. Fix what newer versions inside the current ranges fix, in its own commit, and don't force the rest.
 - If one update fails or is not ready, take it out, finish the others and tell me why.`;
 
 const RULES = `Rules:

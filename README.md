@@ -205,10 +205,10 @@ the clinic tailnet, and the SSH key the deploys use.
   5 minutes while the dashboard runs. Backup, license and disk are read over SSH
   only when asked, because each SSH login posts to Discord. It does not replace
   the heartbeat: nothing is checked while it is closed.
-- **Dependencies:** Renovate's issue and pull requests, plus `bun audit`. "Open a
+- **Dependencies:** Renovate's issue and pull requests. "Open a
   PR" ticks that update's box in the issue.
 - **Advice:** "Sort updates" has Claude read the release notes and group the updates by
-  whether to ship them now, given `packages/ops/PLANS.md`. It uses your Claude Code sign-in.
+  whether to ship them now, given `packages/ops/PLANS.txt`. It uses your Claude Code sign-in.
 - **Agents:** "Upgrade and test" gives every ticked update to one T3 Code
   agent in its own worktree. It opens one draft PR; it never merges or ships.
 

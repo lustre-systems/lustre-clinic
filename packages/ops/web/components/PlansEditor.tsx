@@ -1,7 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { trpc } from '../trpc.ts';
-import { Button, Collapsed, ErrorNote } from './ui.tsx';
+import { Button, ErrorNote, Section } from './ui.tsx';
+
+function PlanList({ plans }: { plans: string }) {
+    const lines = plans.split('\n').filter((line) => line.trim() !== '');
+    return (
+        <ul className="list-disc space-y-1.5 py-3 pr-4 pl-8">
+            {lines.map((line) => (
+                <li key={line}>{line}</li>
+            ))}
+        </ul>
+    );
+}
 
 export function PlansEditor({ plans }: { plans: string }) {
     const cache = useQueryClient();
@@ -14,29 +25,41 @@ export function PlansEditor({ plans }: { plans: string }) {
             },
         }),
     );
-    const text = draft ?? plans;
+
+    if (draft === null) {
+        return (
+            <Section title="Your plans" aside={<Button onClick={() => setDraft(plans.trim())}>Edit</Button>}>
+                <PlanList plans={plans} />
+            </Section>
+        );
+    }
 
     return (
-        <Collapsed title="Your plans">
+        <Section title="Your plans">
             <div className="p-4">
-                <label htmlFor="plans" className="mb-2 block text-muted text-xs">
-                    What you are about to work on. Saved in packages/ops/PLANS.md.
+                <label htmlFor="plans" className="mb-2 block text-muted">
+                    One plan per line
                 </label>
                 <textarea
                     id="plans"
-                    rows={12}
-                    value={text}
+                    rows={10}
+                    value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     className="mb-3 block w-full rounded-lg border border-line bg-surface p-3"
                 />
-                <Button
-                    onClick={() => save.mutate({ plans: text })}
-                    disabled={draft === null || save.isPending || text.trim() === ''}
-                >
-                    {save.isPending ? 'Saving…' : 'Save plans'}
-                </Button>
+                <div className="flex gap-2">
+                    <Button
+                        onClick={() => save.mutate({ plans: draft })}
+                        disabled={save.isPending || draft.trim() === ''}
+                    >
+                        {save.isPending ? 'Saving…' : 'Save'}
+                    </Button>
+                    <Button onClick={() => setDraft(null)} disabled={save.isPending}>
+                        Cancel
+                    </Button>
+                </div>
             </div>
             {save.error && <ErrorNote message={save.error.message} />}
-        </Collapsed>
+        </Section>
     );
 }

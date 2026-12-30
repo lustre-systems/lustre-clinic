@@ -5,20 +5,13 @@ import {
     type UpdatePullRequest,
     writeIssueBody,
 } from './github.ts';
-import {
-    type Dependency,
-    parseDependencies,
-    parseWaitingUpdates,
-    tickBranch,
-    type WaitingUpdate,
-} from './renovate.ts';
+import { parseWaitingUpdates, tickBranch, type WaitingUpdate } from './renovate.ts';
 
 export interface Updates {
     issueUrl: DashboardIssue['url'];
     updatedAt: DashboardIssue['updatedAt'];
     pullRequests: UpdatePullRequest[];
     waiting: WaitingUpdate[];
-    dependencies: Dependency[];
 }
 
 export async function readUpdates(): Promise<Updates> {
@@ -28,7 +21,6 @@ export async function readUpdates(): Promise<Updates> {
         updatedAt: issue.updatedAt,
         pullRequests,
         waiting: parseWaitingUpdates(issue.body),
-        dependencies: parseDependencies(issue.body),
     };
 }
 

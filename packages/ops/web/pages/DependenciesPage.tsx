@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { AdviceBar } from '../components/AdviceBar.tsx';
-import { AuditSection } from '../components/AuditSection.tsx';
-import { OutdatedSection } from '../components/OutdatedSection.tsx';
 import { PlansEditor } from '../components/PlansEditor.tsx';
 import { UpdateGroups } from '../components/UpdateGroups.tsx';
 import { ErrorNote, Note } from '../components/ui.tsx';
@@ -28,8 +26,6 @@ export function DependenciesPage() {
             {!groups && !error && <Note>Reading GitHub…</Note>}
             {groups && <UpdateGroups groups={groups} />}
             {state && <PlansEditor plans={state.plans} />}
-            <AuditSection />
-            {updates.data && <OutdatedSection dependencies={updates.data.dependencies} />}
         </>
     );
 }
