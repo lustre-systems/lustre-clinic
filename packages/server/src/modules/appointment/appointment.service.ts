@@ -20,6 +20,8 @@ import {
     resolveProcedureLines,
 } from '../procedure/procedure.rules.ts';
 import { reminderService } from '../reminder/reminder.service.ts';
+import { addForProcedures, dropForProcedures } from '../requirement/requirement.plan.ts';
+import { type RequirementState, requirementsByAppointment } from '../requirement/requirement.service.ts';
 import { settingsService } from '../settings/settings.service.ts';
 import { takeNext } from '../visit/visit.next.ts';
 import { seatNextInChair } from '../visit/visit.service.ts';
@@ -47,6 +49,7 @@ interface AppointmentLine {
 interface AppointmentWithPatient extends AppointmentRow {
     patient: { id: string; ref: string; name: string; phone: string };
     procedures: AppointmentLine[];
+    requirements: RequirementState[];
 }
 
 const REF_ATTEMPTS = 5;
@@ -121,8 +124,13 @@ async function loadProcedures(ids: string[]): Promise<Map<string, AppointmentLin
 async function withProcedures(
     rows: (AppointmentRow & { patient: AppointmentWithPatient['patient'] })[],
 ): Promise<AppointmentWithPatient[]> {
-    const byAppointment = await loadProcedures(rows.map((r) => r.id));
-    return rows.map((row) => ({ ...row, procedures: byAppointment.get(row.id) ?? [] }));
+    const lines = await loadProcedures(rows.map((r) => r.id));
+    const needed = await requirementsByAppointment(db, rows);
+    return rows.map((row) => ({
+        ...row,
+        procedures: lines.get(row.id) ?? [],
+        requirements: needed.get(row.id) ?? [],
+    }));
 }
 
 type PlannedLine = ResolvedLine & { quotedPrice: number | null };
@@ -157,6 +165,33 @@ async function replaceProcedures(
             sortOrder: i,
         })),
     );
+}
+
+function procedureIdOf(line: PlannedLine): string {
+    return line.procedure.id;
+}
+
+/** Work added to a booking brings its requirements, and work taken off it takes its Pending ones. */
+async function changeProcedures(
+    tx: Executor,
+    appointment: AppointmentRow,
+    resolved: PlannedLine[],
+    by: string | null,
+): Promise<void> {
+    const rows = await tx
+        .select({ procedureId: appointmentProcedures.procedureId })
+        .from(appointmentProcedures)
+        .where(eq(appointmentProcedures.appointmentId, appointment.id));
+    const before = rows.map((row) => row.procedureId);
+    const after = resolved.map(procedureIdOf);
+    await replaceProcedures(tx, appointment.id, resolved);
+    if (appointment.status !== 'booked') return;
+
+    const added = after.filter((id) => !before.includes(id));
+    const removed = before.filter((id) => !after.includes(id));
+    const target = { appointmentId: appointment.id };
+    if (removed.length > 0) await dropForProcedures(tx, appointment.patientId, target, after);
+    await addForProcedures(tx, appointment.patientId, added, target, by);
 }
 
 export async function insertWithRef(
@@ -317,12 +352,9 @@ export const appointmentService = {
         const [row] = await selectWithPatient().where(eq(appointments.id, id)).limit(1);
 
         if (!row) throw AppError.notFound('appointment');
-        const byAppointment = await loadProcedures([row.appointment.id]);
-        return {
-            ...row.appointment,
-            patient: row.patient,
-            procedures: byAppointment.get(row.appointment.id) ?? [],
-        };
+        const [appointment] = await withProcedures([{ ...row.appointment, patient: row.patient }]);
+        if (!appointment) throw AppError.notFound('appointment');
+        return appointment;
     },
 
     async missed(input: MissedInput = { limit: 100 }): Promise<AppointmentWithPatient[]> {
@@ -340,7 +372,7 @@ export const appointmentService = {
         return withProcedures(rows.map((r) => ({ ...r.appointment, patient: r.patient })));
     },
 
-    async create(input: CreateAppointmentInput): Promise<AppointmentRow> {
+    async create(input: CreateAppointmentInput, by: string | null = null): Promise<AppointmentRow> {
         const durationMinutes = await resolveDuration(input.durationMinutes);
         const startsAt = new Date(input.startsAt);
         const resolved = await resolvePlan(input.procedures ?? []);
@@ -367,6 +399,13 @@ export const appointmentService = {
 
             await replaceProcedures(tx, appointment.id, resolved);
             await takeNext(tx, patientId, appointment.id);
+            await addForProcedures(
+                tx,
+                patientId,
+                resolved.map(procedureIdOf),
+                { appointmentId: appointment.id },
+                by,
+            );
 
             await reminderService.scheduleFor(tx, appointment, reminderLeadHours);
             return appointment;
@@ -378,6 +417,7 @@ export const appointmentService = {
 
     async walkIn(
         input: WalkInInput,
+        by: string | null = null,
     ): Promise<{ appointment: AppointmentRow; visitId: string; moved: Moved[] }> {
         const durationMinutes = await resolveDuration(input.durationMinutes);
         const arrivedAt = new Date();
@@ -411,6 +451,13 @@ export const appointmentService = {
 
                 await replaceProcedures(tx, appointment.id, resolved);
                 await takeNext(tx, patientId, appointment.id);
+                await addForProcedures(
+                    tx,
+                    patientId,
+                    resolved.map(procedureIdOf),
+                    { appointmentId: appointment.id },
+                    by,
+                );
 
                 await reminderService.scheduleFor(tx, appointment, reminderLeadHours);
                 await reminderService.skipFor(tx, appointment.id);
@@ -439,7 +486,7 @@ export const appointmentService = {
         return result;
     },
 
-    async update(input: UpdateAppointmentInput): Promise<AppointmentRow> {
+    async update(input: UpdateAppointmentInput, by: string | null = null): Promise<AppointmentRow> {
         const { id, startsAt: _startsAt, procedures, needsLab, ...patch } = input;
         const current = await requireRow(id);
 
@@ -507,12 +554,15 @@ export const appointmentService = {
             }
             if (!updated) throw AppError.notFound('appointment');
 
-            if (resolved) await replaceProcedures(tx, id, resolved);
+            if (resolved) await changeProcedures(tx, updated, resolved, by);
 
             if (startsAt && leadHours !== undefined) {
                 await reminderService.reschedule(tx, id, startsAt, leadHours);
             }
-            if (patch.status === 'no_show') await reminderService.skipFor(tx, id);
+            if (patch.status === 'no_show') {
+                await reminderService.skipFor(tx, id);
+                await dropForProcedures(tx, updated.patientId, { appointmentId: id }, []);
+            }
 
             return updated;
         });
@@ -555,6 +605,7 @@ export const appointmentService = {
             if (!updated) throw AppError.notFound('appointment');
 
             await reminderService.skipFor(tx, id);
+            await dropForProcedures(tx, updated.patientId, { appointmentId: id }, []);
             return updated;
         });
 

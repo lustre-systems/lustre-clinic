@@ -5,6 +5,9 @@ import { config } from '../src/config.ts';
 import { setupDatabase, sql } from './helpers/db.ts';
 
 const TRUNCATED_TABLES = [
+    'patient_requirements',
+    'procedure_requirements',
+    'requirements',
     'payments',
     'visit_procedures',
     'visit_next_procedures',

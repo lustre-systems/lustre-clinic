@@ -18,8 +18,10 @@ import {
     customQuestions,
     patients,
     payments,
+    procedureRequirements,
     procedureTypes,
     reminders,
+    requirements,
     settings,
     visitProcedures,
     visits,
@@ -1062,6 +1064,8 @@ await db.transaction(async (tx) => {
     await tx.delete(appointments);
     await tx.delete(clinicDays);
     await tx.delete(patients);
+    await tx.delete(procedureRequirements);
+    await tx.delete(requirements);
     await tx.delete(procedureTypes);
     await tx.delete(customQuestions);
     await tx.delete(branches);

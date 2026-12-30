@@ -8,6 +8,7 @@ import {
     DEFAULT_REMINDER_TEMPLATE,
     DEFAULT_REQUIRE_AGE,
     DEFAULT_REQUIRE_GENDER,
+    DEFAULT_REQUIREMENT_TEMPLATE,
     dateKey,
     instantAt,
     LAB_EXPENSE_CATEGORY_ID,
@@ -31,6 +32,8 @@ import {
     setDb,
 } from './db';
 import { appointmentHandlers } from './handlers/appointment';
+import { requirementHandlers } from './handlers/requirement';
+import { requirementNameOf, resolveChoices, setDefaults } from './handlers/requirementNames';
 import { visitHandlers } from './handlers/visit';
 import { buildPatientRef, buildRef, computeTotal, normalizePhone, uuidv7 } from './rules';
 
@@ -64,6 +67,7 @@ interface Catalogue {
     crownZirconia: ProcedureTypeRow;
     whitening: ProcedureTypeRow;
     xray: ProcedureTypeRow;
+    implant: ProcedureTypeRow;
     all: ProcedureTypeRow[];
 }
 
@@ -138,6 +142,7 @@ function buildCatalogue(): Catalogue {
 
     const whitening = procedure('Whitening', money(2500), 6);
     const xray = procedure('Periapical x-ray', money(120), 7, { hasQuantity: true });
+    const implant = procedure('Implant', money(18000), 8, { isToothSpecific: true });
 
     return {
         checkup,
@@ -151,6 +156,7 @@ function buildCatalogue(): Catalogue {
         crownZirconia,
         whitening,
         xray,
+        implant,
         all: [
             checkup,
             cleaning,
@@ -168,6 +174,7 @@ function buildCatalogue(): Catalogue {
             crownPfm,
             whitening,
             xray,
+            implant,
         ],
     };
 }
@@ -410,6 +417,9 @@ export function emptyDb(): DemoDb {
         devices: [],
         expenseCategories: [],
         expenses: [],
+        requirements: [],
+        procedureRequirements: [],
+        patientRequirements: [],
         settings: {
             clinicName: 'Nile Clinic',
             clinicPhone: '+20221234567',
@@ -420,6 +430,7 @@ export function emptyDb(): DemoDb {
             reminderRepeatMinutes: DEFAULT_REMINDER_REPEAT_MINUTES,
             reminderDismissedOn: null,
             reminderTemplate: DEFAULT_REMINDER_TEMPLATE,
+            requirementTemplate: DEFAULT_REQUIREMENT_TEMPLATE,
             patientRefNext: 1001,
             requireAge: DEFAULT_REQUIRE_AGE,
             requireGender: DEFAULT_REQUIRE_GENDER,
@@ -453,6 +464,7 @@ export function seedDemoDb(): DemoDb {
 
     const catalogue = buildCatalogue();
     db.procedureTypes.push(...catalogue.all);
+    seedRequirementNames(catalogue);
 
     db.customQuestions.push(...buildQuestions());
 
@@ -676,6 +688,8 @@ export function seedDemoDb(): DemoDb {
         }
     }
 
+    seedRequirements(db, catalogue, main, patient);
+
     const todayStamps = db.appointments
         .filter((row) => !row.isOpeningBalance && dateKey(row.startsAt) === dateKey(Date.now()))
         .map((row) => row.startsAt.getTime());
@@ -702,6 +716,57 @@ export function seedDemoDb(): DemoDb {
 
     backfillPatientBranches(db);
     return db;
+}
+
+function seedRequirementNames(catalogue: Catalogue): void {
+    setDefaults(catalogue.implant.id, [{ name: 'Vitamin D' }, { name: 'CBCT' }, { name: 'Consent form' }]);
+    setDefaults(catalogue.extractionSurgical.id, [
+        { name: 'Stop blood thinners' },
+        { name: 'Cardiologist clearance' },
+    ]);
+    resolveChoices([{ name: 'HbA1c' }, { name: 'CBC' }, { name: 'Fasting' }]);
+}
+
+const DEMO_DESK = 'Front desk';
+
+/** One of each on the lists: told and waiting, not told yet, and planned with nothing booked. */
+function seedRequirements(
+    db: DemoDb,
+    catalogue: Catalogue,
+    branch: BranchRow,
+    patient: (index: number) => PatientRow,
+): void {
+    const implantOn = (index: number, daysAhead: number) =>
+        appointmentHandlers.create({
+            patient: { kind: 'existing', patientId: patient(index).id },
+            branchId: branch.id,
+            startsAt: new Date(instantAt(addDays(dateKey(Date.now()), daysAhead), 15 * 60)).toISOString(),
+            durationMinutes: 45,
+            procedures: [{ procedureId: catalogue.implant.id, quantity: 1, tooth: 'LR6' }],
+            offsetMinutes: 0,
+        });
+    implantOn(1, 5);
+    implantOn(4, 6);
+    requirementHandlers.add({ patientId: patient(13).id, requirements: [{ name: 'HbA1c' }] });
+
+    const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
+    for (const row of db.patientRequirements) {
+        row.addedAt = daysAgo(4);
+        const told = row.patientId === patient(8).id || row.patientId === patient(4).id;
+        if (!told) continue;
+        row.status = 'requested';
+        row.requestedAt = daysAgo(3);
+        row.requestedBy = DEMO_DESK;
+        row.requestedVia = 'whatsapp';
+    }
+    const signed = db.patientRequirements.find(
+        (row) => row.patientId === patient(4).id && requirementNameOf(row.requirementId) === 'Consent form',
+    );
+    if (!signed) return;
+    signed.status = 'done';
+    signed.doneAt = daysAgo(1);
+    signed.doneBy = DEMO_DESK;
+    signed.note = 'Signed, paper copy in file';
 }
 
 const DEMO_MONTHS = 6;

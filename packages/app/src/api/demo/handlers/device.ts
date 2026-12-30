@@ -9,6 +9,7 @@ export interface DemoCaller {
     token: string | null;
     deviceId: string | null;
     role: Role | null;
+    label: string | null;
 }
 
 function deleteGrant(grantId: string): void {
@@ -33,11 +34,11 @@ export function authorizeDemo(token: string | null): DemoCaller {
         if (getDb().settings.requireProvisioning) {
             throw new DemoError(ERROR_CODE.DEVICE_NOT_PROVISIONED, 'this phone has no role', 401);
         }
-        return { token, deviceId: null, role: null };
+        return { token, deviceId: null, role: null, label: null };
     }
     const device = liveDevice(token);
     if (!device) throw new DemoError(ERROR_CODE.DEVICE_REVOKED, 'credential revoked or unknown', 401);
-    return { token, deviceId: device.id, role: device.role };
+    return { token, deviceId: device.id, role: device.role, label: device.label };
 }
 
 function issue(role: Role, label: string, issuedBy: string | null) {

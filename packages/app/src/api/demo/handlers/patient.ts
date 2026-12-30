@@ -358,6 +358,7 @@ export const patientHandlers = {
         db.reminders = db.reminders.filter((row) => !owned.has(row.appointmentId));
         db.appointmentProcedures = db.appointmentProcedures.filter((row) => !owned.has(row.appointmentId));
         db.appointments = db.appointments.filter((row) => !owned.has(row.id));
+        db.patientRequirements = db.patientRequirements.filter((row) => row.patientId !== input.id);
         db.patients = db.patients.filter((row) => row.id !== input.id);
 
         save();

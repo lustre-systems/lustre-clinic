@@ -38,7 +38,7 @@ export const visitRouter = router({
 
     setProcedures: clinicProcedure
         .input(setProceduresInput)
-        .mutation(({ input, ctx }) => visitService.setProcedures(input, ctx.caller.role)),
+        .mutation(({ input, ctx }) => visitService.setProcedures(input, ctx.caller.role, ctx.caller.label)),
 
     setPrice: clinicProcedure
         .input(setPriceInput)

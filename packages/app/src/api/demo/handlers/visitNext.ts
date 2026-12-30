@@ -1,6 +1,7 @@
 import type { Tooth } from '@lustre/shared';
 import { getDb, type VisitRow } from '../db';
 import { uuidv7 } from '../rules';
+import { addForProcedures, dropForProcedures } from './requirementPlan';
 
 interface NextLine {
     procedureId: string;
@@ -46,7 +47,12 @@ export function takeNext(patientId: string, appointmentId: string): void {
     if (visit) visit.nextAppointmentId = appointmentId;
 }
 
-export function setNext(visit: VisitRow, next: readonly NextLine[], now: Date): string | null {
+export function setNext(
+    visit: VisitRow,
+    next: readonly NextLine[],
+    now: Date,
+    by: string | null = null,
+): string | null {
     const same =
         visit.nextProcedures.length === next.length &&
         visit.nextProcedures.every(
@@ -55,13 +61,15 @@ export function setNext(visit: VisitRow, next: readonly NextLine[], now: Date): 
     if (same) return null;
 
     visit.nextProcedures = next.map((line) => ({ procedureId: line.procedureId, tooth: line.tooth }));
+    const db = getDb();
+    const own = db.appointments.find((row) => row.id === visit.appointmentId);
+    const planned = next.map((line) => line.procedureId);
+    if (own) dropForProcedures(own.patientId, { planVisitId: visit.id }, planned);
     if (next.length === 0) {
         visit.nextAppointmentId = null;
         return null;
     }
 
-    const db = getDb();
-    const own = db.appointments.find((row) => row.id === visit.appointmentId);
     const upcoming = db.appointments
         .filter(
             (row) =>
@@ -93,6 +101,9 @@ export function setNext(visit: VisitRow, next: readonly NextLine[], now: Date): 
             });
         }
     }
+
+    const target = upcoming ? { appointmentId: upcoming.id } : { planVisitId: visit.id };
+    if (own) addForProcedures(own.patientId, planned, target, by);
 
     visit.nextAppointmentId = upcoming?.id ?? null;
     return upcoming?.id ?? null;

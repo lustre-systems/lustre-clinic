@@ -756,7 +756,7 @@ describe('the dispatch table', () => {
         const report = resolve(
             'stats.summary',
             { from: today(), to: today(), offsetMinutes: offsetMinutes() },
-            { token: null, deviceId: null, role: null },
+            { token: null, deviceId: null, role: null, label: null },
         );
 
         expect(report).toMatchObject({ appointments: { total: expect.any(Number) } });
@@ -1044,7 +1044,11 @@ describe('roles', () => {
             payload: string;
         };
         const code = issued.payload.split(':').pop() ?? '';
-        const doctor = resolve('device.redeem', { code }, { token: null, deviceId: null, role: null }) as {
+        const doctor = resolve(
+            'device.redeem',
+            { code },
+            { token: null, deviceId: null, role: null, label: null },
+        ) as {
             token: string;
         };
         resolve('device.revoke', { grantId: issued.id }, admin);

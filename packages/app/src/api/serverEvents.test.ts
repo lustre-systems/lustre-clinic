@@ -142,6 +142,7 @@ describe('the refresh batch', () => {
             'balance',
             'patient',
             'reminder',
+            'requirement',
             'stats',
             'visit',
         ]);
@@ -164,7 +165,7 @@ describe('the refresh batch', () => {
         flush();
         expect(runs.map((areas) => (areas === 'all' ? 'all' : [...areas]))).toEqual([
             ['reminder'],
-            ['branch', 'procedure', 'customQuestion', 'expense'],
+            ['branch', 'procedure', 'customQuestion', 'expense', 'requirement'],
         ]);
     });
 });

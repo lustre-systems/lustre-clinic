@@ -23,11 +23,14 @@ import {
     customQuestions,
     expenseCategories,
     expenses,
+    patientRequirements,
     patients,
     payments,
+    procedureRequirements,
     procedureTypes,
     refEdits,
     reminders,
+    requirements,
     settings,
     visitNextProcedures,
     visitProcedures,
@@ -120,6 +123,8 @@ export async function importLocalClinic(file: LocalClinicFile): Promise<LocalImp
         await tx.delete(expenseCategories);
         await tx.delete(clinicDays);
         await tx.delete(branches);
+        await tx.delete(procedureRequirements);
+        await tx.delete(requirements);
         await tx.delete(procedureTypes);
         await tx.delete(customQuestions);
 
@@ -152,6 +157,9 @@ export async function importLocalClinic(file: LocalClinicFile): Promise<LocalImp
         await insertAll(tx, payments, clinic.payments);
         await insertAll(tx, reminders, clinic.reminders);
         await insertAll(tx, refEdits, clinic.refEdits);
+        await insertAll(tx, requirements, clinic.requirements);
+        await insertAll(tx, procedureRequirements, clinic.procedureRequirements);
+        await insertAll(tx, patientRequirements, clinic.patientRequirements);
         await insertAll(tx, expenseCategories, clinic.expenseCategories);
         await insertAll(
             tx,

@@ -1,5 +1,6 @@
 import { MAX_AMOUNT_PIASTRES, MAX_PROCEDURE_NAME, TEETH } from '@lustre/shared';
 import { z } from 'zod';
+import { requirementChoices } from '../requirement/requirement.schema.ts';
 
 const price = z.number().int().min(0).max(MAX_AMOUNT_PIASTRES);
 
@@ -12,6 +13,7 @@ export const createProcedureInput = z.object({
     isToothSpecific: z.boolean().default(false),
     isCheckup: z.boolean().default(false),
     sortOrder: z.number().int().min(0).max(9999).default(0),
+    requirements: requirementChoices.optional(),
 });
 
 export const updateProcedureInput = z.object({
@@ -25,6 +27,7 @@ export const updateProcedureInput = z.object({
     isCheckup: z.boolean().optional(),
     active: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(9999).optional(),
+    requirements: requirementChoices.optional(),
 });
 
 export const procedureTreeInput = z
@@ -43,6 +46,7 @@ export const createCategoryInput = z.object({
         hasQuantity: z.boolean().default(false),
         isToothSpecific: z.boolean().default(false),
         isCheckup: z.boolean().default(false),
+        requirements: requirementChoices.optional(),
     }),
 });
 

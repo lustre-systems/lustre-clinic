@@ -35,6 +35,9 @@ export async function setupDatabase(): Promise<void> {
 export async function truncateAll(): Promise<void> {
     await sql`
         TRUNCATE TABLE
+            patient_requirements,
+            procedure_requirements,
+            requirements,
             payments,
             visit_procedures,
             visit_next_procedures,

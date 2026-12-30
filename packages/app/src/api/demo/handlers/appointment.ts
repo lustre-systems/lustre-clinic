@@ -5,8 +5,11 @@ import { broadcast } from '../events';
 import { assignDefined, clinicDayOf, DemoError, dayRange, resolveProcedureLines, uuidv7 } from '../rules';
 import type { Dated } from '../wire';
 import { insertAppointment } from './appointmentRow';
+import type { DemoCaller } from './device';
 import { createMinimalPatient, requirePatient } from './patient';
 import { rescheduleReminder, scheduleReminderFor, skipReminderFor } from './reminder';
+import { requirementsOf } from './requirement';
+import { addForProcedures, dropForProcedures } from './requirementPlan';
 import { settingsHandlers } from './settings';
 import { seatNextInChair, visitHandlers } from './visit';
 import { takeNext } from './visitNext';
@@ -105,6 +108,33 @@ function replaceProcedures(
     }
 }
 
+function bookedProcedures(appointmentId: string): string[] {
+    const lines = getDb().appointmentProcedures.filter((line) => line.appointmentId === appointmentId);
+    return lines.map((line) => line.procedureId);
+}
+
+function addForBooking(row: AppointmentRow, caller: DemoCaller | undefined): void {
+    const booked = bookedProcedures(row.id);
+    addForProcedures(row.patientId, booked, { appointmentId: row.id }, caller?.label ?? null);
+}
+
+function changeProcedures(
+    row: AppointmentRow,
+    requested: NonNullable<RouterInput['appointment']['update']['procedures']>,
+    caller: DemoCaller | undefined,
+): void {
+    const before = bookedProcedures(row.id);
+    replaceProcedures(row.id, requested);
+    if (row.status !== 'booked') return;
+
+    const after = bookedProcedures(row.id);
+    const added = after.filter((id) => !before.includes(id));
+    const removed = before.filter((id) => !after.includes(id));
+    const target = { appointmentId: row.id };
+    if (removed.length > 0) dropForProcedures(row.patientId, target, after);
+    addForProcedures(row.patientId, added, target, caller?.label ?? null);
+}
+
 function linesFor(appointmentId: string): AppointmentLine[] {
     const db = getDb();
     return db.appointmentProcedures
@@ -123,6 +153,7 @@ function linesFor(appointmentId: string): AppointmentLine[] {
 
 function withPatient(row: AppointmentRow): AppointmentWithPatient {
     const patient = getDb().patients.find((candidate) => candidate.id === row.patientId);
+    const requirements = requirementsOf(row.patientId, row.id);
 
     return {
         ...row,
@@ -133,6 +164,7 @@ function withPatient(row: AppointmentRow): AppointmentWithPatient {
             phone: patient?.phone ?? '',
         },
         procedures: linesFor(row.id),
+        requirements,
     };
 }
 
@@ -212,7 +244,7 @@ export const appointmentHandlers = {
             .map(withPatient);
     },
 
-    create(input: RouterInput['appointment']['create']): AppointmentRow {
+    create(input: RouterInput['appointment']['create'], caller?: DemoCaller): AppointmentRow {
         const durationMinutes = resolveDuration(input.durationMinutes);
         const { reminderLeadHours } = settingsHandlers.get();
         const startsAt = new Date(input.startsAt);
@@ -241,6 +273,7 @@ export const appointmentHandlers = {
 
         replaceProcedures(row.id, input.procedures ?? []);
         takeNext(patientId, row.id);
+        addForBooking(row, caller);
         scheduleReminderFor(row, reminderLeadHours);
 
         save();
@@ -248,7 +281,10 @@ export const appointmentHandlers = {
         return row;
     },
 
-    walkIn(input: RouterInput['appointment']['walkIn']): Dated<RouterOutput['appointment']['walkIn']> {
+    walkIn(
+        input: RouterInput['appointment']['walkIn'],
+        caller?: DemoCaller,
+    ): Dated<RouterOutput['appointment']['walkIn']> {
         const durationMinutes = resolveDuration(input.durationMinutes);
         const { reminderLeadHours } = settingsHandlers.get();
         const offsetMinutes = input.offsetMinutes ?? 0;
@@ -277,6 +313,7 @@ export const appointmentHandlers = {
 
         replaceProcedures(appointment.id, input.procedures ?? []);
         takeNext(patientId, appointment.id);
+        addForBooking(appointment, caller);
         scheduleReminderFor(appointment, reminderLeadHours);
         skipReminderFor(appointment.id);
 
@@ -289,7 +326,7 @@ export const appointmentHandlers = {
         return { appointment, visitId: visit.id, moved };
     },
 
-    update(input: RouterInput['appointment']['update']): AppointmentRow {
+    update(input: RouterInput['appointment']['update'], caller?: DemoCaller): AppointmentRow {
         const { id, startsAt: requestedStart, procedures, needsLab, ...patch } = input;
         const current = requireRow(id);
 
@@ -335,9 +372,12 @@ export const appointmentHandlers = {
         });
         if (needsLab !== undefined) current.labStatus = needsLab ? (current.labStatus ?? 'pending') : null;
 
-        if (procedures !== undefined) replaceProcedures(id, procedures);
+        if (procedures !== undefined) changeProcedures(current, procedures, caller);
         if (startsAt) rescheduleReminder(id, startsAt);
-        if (patch.status === 'no_show') skipReminderFor(id);
+        if (patch.status === 'no_show') {
+            skipReminderFor(id);
+            dropForProcedures(current.patientId, { appointmentId: id }, []);
+        }
 
         save();
         broadcast(WS_EVENT.APPOINTMENT_UPDATED);
@@ -370,6 +410,7 @@ export const appointmentHandlers = {
         current.status = 'cancelled';
         current.updatedAt = new Date();
         skipReminderFor(current.id);
+        dropForProcedures(current.patientId, { appointmentId: current.id }, []);
 
         save();
         broadcast(WS_EVENT.APPOINTMENT_UPDATED);

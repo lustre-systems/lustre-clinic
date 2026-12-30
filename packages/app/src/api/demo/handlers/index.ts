@@ -13,6 +13,7 @@ import { patientHandlers } from './patient';
 import { procedureHandlers } from './procedure';
 import { releaseHandlers } from './release';
 import { reminderHandlers } from './reminder';
+import { requirementHandlers } from './requirement';
 import { settingsHandlers } from './settings';
 import { statsHandlers } from './stats';
 import { visitHandlers } from './visit';
@@ -101,6 +102,17 @@ const handlers = {
     'reminder.markSkipped': reminderHandlers.markSkipped,
     'reminder.dismissToday': reminderHandlers.dismissToday,
     'reminder.resumeToday': reminderHandlers.resumeToday,
+
+    'requirement.names': requirementHandlers.names,
+    'requirement.setNameActive': requirementHandlers.setNameActive,
+    'requirement.byPatient': requirementHandlers.byPatient,
+    'requirement.followUp': requirementHandlers.followUp,
+    'requirement.add': requirementHandlers.add,
+    'requirement.markRequested': requirementHandlers.markRequested,
+    'requirement.undoRequested': requirementHandlers.undoRequested,
+    'requirement.markDone': requirementHandlers.markDone,
+    'requirement.undoDone': requirementHandlers.undoDone,
+    'requirement.remove': requirementHandlers.remove,
 
     'stats.summary': statsHandlers.summary,
     'stats.overview': statsHandlers.overview,

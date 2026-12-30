@@ -21,13 +21,15 @@ export const appointmentRouter = router({
 
     create: clinicProcedure
         .input(createAppointmentInput)
-        .mutation(({ input }) => appointmentService.create(input)),
+        .mutation(({ input, ctx }) => appointmentService.create(input, ctx.caller.label)),
 
-    walkIn: clinicProcedure.input(walkInInput).mutation(({ input }) => appointmentService.walkIn(input)),
+    walkIn: clinicProcedure
+        .input(walkInInput)
+        .mutation(({ input, ctx }) => appointmentService.walkIn(input, ctx.caller.label)),
 
     update: clinicProcedure
         .input(updateAppointmentInput)
-        .mutation(({ input }) => appointmentService.update(input)),
+        .mutation(({ input, ctx }) => appointmentService.update(input, ctx.caller.label)),
 
     markLabReady: clinicProcedure
         .input(markLabReadyInput)

@@ -6,12 +6,17 @@ import type { Dated } from '../wire';
 import { insertAppointment } from './appointmentRow';
 import { branchHandlers } from './branch';
 import { requirePatient } from './patient';
+import { defaultsOf, setDefaults } from './requirementNames';
 
 type Procedure = Dated<RouterOutput['procedure']['list'][number]>;
 type ProcedureNode = Dated<RouterOutput['procedure']['tree'][number]>;
 
 function sorted(rows: readonly ProcedureTypeRow[]): ProcedureTypeRow[] {
     return [...rows].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+}
+
+function shown(row: ProcedureTypeRow): Procedure {
+    return { ...row, requirements: defaultsOf(row.id) };
 }
 
 function parentIds(rows: readonly ProcedureTypeRow[]): Set<string> {
@@ -50,8 +55,8 @@ export const procedureHandlers = {
         return visible
             .filter((row) => row.parentId === null)
             .map((root) => ({
-                ...root,
-                children: visible.filter((row) => row.parentId === root.id),
+                ...shown(root),
+                children: visible.filter((row) => row.parentId === root.id).map(shown),
                 selectable: !parents.has(root.id),
             }));
     },
@@ -59,14 +64,14 @@ export const procedureHandlers = {
     list(): Procedure[] {
         const rows = sorted(getDb().procedureTypes);
         const parents = parentIds(rows);
-        return rows.filter((row) => row.active && !parents.has(row.id));
+        return rows.filter((row) => row.active && !parents.has(row.id)).map(shown);
     },
 
     findCheckup(): ProcedureTypeRow | null {
         return sorted(getDb().procedureTypes).find((row) => row.isCheckup && row.active) ?? null;
     },
 
-    create(input: RouterInput['procedure']['create']): Procedure {
+    create(input: RouterInput['procedure']['create']): ProcedureTypeRow {
         if (input.parentId) assertUsableAsParent(input.parentId);
 
         const row: ProcedureTypeRow = {
@@ -84,6 +89,7 @@ export const procedureHandlers = {
 
         getDb().procedureTypes.push(row);
         if (row.isCheckup) clearOtherCheckups(row.id);
+        if (input.requirements) setDefaults(row.id, input.requirements);
 
         save();
         return row;
@@ -120,13 +126,14 @@ export const procedureHandlers = {
 
         getDb().procedureTypes.push(category, first);
         if (first.isCheckup) clearOtherCheckups(first.id);
+        if (input.first.requirements) setDefaults(first.id, input.first.requirements);
 
         save();
         return { category, first };
     },
 
-    update(input: RouterInput['procedure']['update']): Procedure {
-        const { id, ...patch } = input;
+    update(input: RouterInput['procedure']['update']): ProcedureTypeRow {
+        const { id, requirements, ...patch } = input;
         const current = requireRow(id);
 
         if (patch.parentId !== undefined && patch.parentId !== null) {
@@ -152,6 +159,7 @@ export const procedureHandlers = {
             parentId: patch.parentId === undefined ? current.parentId : patch.parentId,
         });
         if (patch.isCheckup) clearOtherCheckups(current.id);
+        if (requirements) setDefaults(current.id, requirements);
 
         save();
         return current;

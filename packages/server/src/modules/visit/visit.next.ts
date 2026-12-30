@@ -8,6 +8,7 @@ import {
     visitNextProcedures,
     visits,
 } from '../../db/schema.ts';
+import { addForProcedures, dropForProcedures } from '../requirement/requirement.plan.ts';
 
 export interface NextProcedure {
     procedureId: string;
@@ -95,11 +96,20 @@ export async function setNext(
     visit: typeof visits.$inferSelect,
     next: readonly NextLine[],
     now: Date,
+    by: string | null = null,
 ): Promise<string | null> {
     const current = await nextOf(tx, visit.id);
     if (sameLines(current, next)) return null;
 
     await tx.delete(visitNextProcedures).where(eq(visitNextProcedures.visitId, visit.id));
+
+    const [own] = await tx
+        .select({ patientId: appointments.patientId })
+        .from(appointments)
+        .where(eq(appointments.id, visit.appointmentId))
+        .limit(1);
+    const planned = next.map((line) => line.procedureId);
+    if (own) await dropForProcedures(tx, own.patientId, { planVisitId: visit.id }, planned);
 
     if (next.length === 0) {
         await tx.update(visits).set({ nextAppointmentId: null }).where(eq(visits.id, visit.id));
@@ -115,12 +125,6 @@ export async function setNext(
             sortOrder: i,
         })),
     );
-
-    const [own] = await tx
-        .select({ patientId: appointments.patientId })
-        .from(appointments)
-        .where(eq(appointments.id, visit.appointmentId))
-        .limit(1);
 
     const [upcoming] = own
         ? await tx
@@ -141,6 +145,8 @@ export async function setNext(
         : [];
 
     if (upcoming) await addLines(tx, upcoming.id, next);
+    const target = upcoming ? { appointmentId: upcoming.id } : { planVisitId: visit.id };
+    if (own) await addForProcedures(tx, own.patientId, planned, target, by);
 
     await tx
         .update(visits)

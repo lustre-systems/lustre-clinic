@@ -2,6 +2,7 @@ import {
     clinicTypeSchema,
     MAX_DURATION_MINUTES,
     MAX_PATIENT_REF,
+    MAX_REQUIREMENT_TEMPLATE,
     MIN_DURATION_MINUTES,
 } from '@lustre/shared';
 import { z } from 'zod';
@@ -28,6 +29,7 @@ export const updateSettingsInput = z
             .min(1)
             .max(24 * 60),
         reminderTemplate: z.string().trim().min(1).max(1000),
+        requirementTemplate: z.string().trim().min(1).max(MAX_REQUIREMENT_TEMPLATE),
         patientRefNext: z.number().int().min(1).max(MAX_PATIENT_REF),
         requireAge: z.boolean(),
         requireGender: z.boolean(),

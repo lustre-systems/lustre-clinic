@@ -41,6 +41,7 @@ const SETUP = new Set([
     'customQuestion.update',
     'customQuestion.reorder',
     'backup.linkDrive',
+    'requirement.setNameActive',
 ]);
 
 const CLINIC_FIELDS = [
@@ -50,6 +51,7 @@ const CLINIC_FIELDS = [
     'requireAge',
     'requireGender',
     'clinicType',
+    'requirementTemplate',
 ];
 
 const ADMIN = new Set(['device.grants', 'device.issue', 'device.revoke', 'device.setRequireProvisioning']);
@@ -68,7 +70,7 @@ function forbidden(what: string): DemoError {
 }
 
 export function admit(path: string, token: string | null, input?: unknown): DemoCaller {
-    if (PUBLIC.has(path)) return { token, deviceId: null, role: null };
+    if (PUBLIC.has(path)) return { token, deviceId: null, role: null, label: null };
     const caller = authorizeDemo(token);
     if (PAYMENT.has(path) && !seesPayments(caller.role)) throw forbidden('see payments');
     if (STATS.has(path) && !seesStats(caller.role)) throw forbidden("see the clinic's figures");
