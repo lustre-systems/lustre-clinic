@@ -20,6 +20,7 @@ listed.
 - Folding and unfolding fades to the new layout instead of showing the old one stretched, and words no longer lose their ending afterwards.
 - "Which tooth?" is now a drawing of the mouth instead of a grid of codes. Tap a tooth, or slide a finger across them, and the code and its full name show in the middle; "Continue with UL6" confirms it. An Adult / Baby switch changes to the baby teeth. The patient's right is always on the left of the screen, in Arabic too.
 - Finished actions now answer back: a check draws itself in the message, or on the sheet that closes a visit, with a short soft sound. Something that fails gets a different mark and a lower sound. The sounds follow the phone: on silent or vibrate, there are none. The sounds need the new APK.
+- The phone's back button works again on Android 13, 14 and 15. It did nothing there: not on a sheet, a patient's record or any other page. This needs the new APK.
 
 ## [1.13.1] - 2026-12-18
 

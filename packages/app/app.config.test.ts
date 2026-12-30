@@ -24,6 +24,13 @@ import {
     DEV_STRINGS_XML,
 } from './plugins/withDevIdentity';
 
+describe('the back button', () => {
+    // React Native only hears predictive back from Android 16. With it on, Android 13 to 15 drop every back press.
+    test('stays off predictive back', () => {
+        expect(appJson.expo.android.predictiveBackGestureEnabled).toBe(false);
+    });
+});
+
 describe('updatesConfig', () => {
     test('asks the path and channel the server answers', () => {
         expect(MANIFEST_PATH).toBe(UPDATES_MANIFEST_PATH);

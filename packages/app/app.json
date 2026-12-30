@@ -21,7 +21,7 @@
                 "monochromeImage": "./assets/android-icon-monochrome.png"
             },
             "allowBackup": false,
-            "predictiveBackGestureEnabled": true,
+            "predictiveBackGestureEnabled": false,
             "softwareKeyboardLayoutMode": "resize"
         },
         "plugins": [
