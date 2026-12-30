@@ -13,6 +13,7 @@ listed.
 - On those screens, Settings and the page you open from it use the whole screen, and working hours are edited next to the week. On a tablet the doctor also sees the patient's answers to the clinic's questions.
 - Folding or unfolding keeps what is open and anything half-filled, and tapping another row while something is unsaved says so instead of losing it. Tablets can be used in landscape. Phones stay in portrait and look the same as before.
 - Folding and unfolding fades to the new layout instead of showing the old one stretched, and words no longer lose their ending afterwards.
+- "Which tooth?" is now a drawing of the mouth instead of a grid of codes. Tap a tooth, or slide a finger across them, and the code and its full name show in the middle; "Continue with UL6" confirms it. An Adult / Baby switch changes to the baby teeth. The patient's right is always on the left of the screen, in Arabic too.
 
 ## [1.13.1] - 2026-12-18
 

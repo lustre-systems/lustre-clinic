@@ -52,6 +52,19 @@ export const color = {
     transparent: 'transparent',
 } as const;
 
+// The tooth chart: porcelain teeth, seen from the biting side.
+export const toothColor = {
+    enamel: '#f4f6fa',
+    enamelRim: '#ccd3e0',
+    edge: '#aab4c6',
+    shade: '#7c88a0',
+    pit: '#64748f',
+    groove: 'rgba(76,90,116,0.5)',
+    pickedLight: '#6d8cff',
+    pickedGroove: 'rgba(255,255,255,0.75)',
+    number: '#5f5f67',
+} as const;
+
 export const space = {
     0: 0,
     0.5: 2,

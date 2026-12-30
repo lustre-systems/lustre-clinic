@@ -53,10 +53,9 @@ import {
     offeredFor,
     type PlannedProcedure,
     planFrom,
-    QUADRANTS,
-    quadrantsMatching,
     repriced,
     samePlan,
+    toothGroupsOf,
     toothPosition,
     totalOf,
     withoutTeeth,
@@ -1213,23 +1212,19 @@ describe('the procedure plan', () => {
         expect(toothPosition('UL6', true)).toBe('Upper left · 6');
     });
 
-    it('offers the child teeth after the permanent ones in every quadrant', () => {
-        const upperRight = QUADRANTS.find((quadrant) => quadrant.key === 'UR');
+    it('orders teeth around the mouth, with the child teeth after the permanent ones', () => {
+        const lines = [...TEETH].sort().map((tooth) => ({ tooth }));
+        const ordered = toothGroupsOf(lines).map((group) => group.tooth);
+        const upperRight = ordered.slice(0, 13);
 
-        expect(upperRight?.codes[0]).toBe('UR8');
-        expect(upperRight?.codes[7]).toBe('UR1');
-        expect(upperRight?.codes.slice(8)).toEqual(['URA', 'URB', 'URC', 'URD', 'URE']);
-    });
-
-    it('browses every tooth that a search can find', () => {
-        const browsed = quadrantsMatching('').flatMap((quadrant) => quadrant.codes);
-
-        expect([...browsed].sort()).toEqual([...TEETH].sort());
-        for (const tooth of TEETH) {
-            expect(quadrantsMatching(tooth.toLowerCase()).flatMap((quadrant) => quadrant.codes)).toContain(
-                tooth,
-            );
-        }
+        expect(ordered).toHaveLength(TEETH.length);
+        // biome-ignore format: one line per quadrant reads as a dental chart
+        expect(upperRight).toEqual([
+            'UR8', 'UR7', 'UR6', 'UR5', 'UR4', 'UR3', 'UR2', 'UR1', 'URA', 'URB', 'URC', 'URD', 'URE',
+        ]);
+        expect(ordered[13]).toBe('UL1');
+        expect(ordered[26]).toBe('LL1');
+        expect(ordered[39]).toBe('LR8');
     });
 
     it('totals the plan', () => {
