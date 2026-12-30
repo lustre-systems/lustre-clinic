@@ -6,9 +6,16 @@ export interface RunResult {
     stderr: string;
 }
 
-export async function run(command: string[], stdin = '', timeoutMs = 30_000): Promise<RunResult> {
+interface RunOptions {
+    stdin?: string;
+    timeoutMs?: number;
+    cwd?: string;
+}
+
+export async function run(command: string[], options: RunOptions = {}): Promise<RunResult> {
+    const { stdin = '', timeoutMs = 30_000, cwd = REPO_ROOT } = options;
     const child = Bun.spawn(command, {
-        cwd: REPO_ROOT,
+        cwd,
         stdin: new Blob([stdin]),
         stdout: 'pipe',
         stderr: 'pipe',

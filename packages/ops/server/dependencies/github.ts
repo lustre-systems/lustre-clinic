@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { NotFoundError, UpstreamError } from '../errors.ts';
 import { run } from '../run.ts';
+import { parsePullRequestChanges } from './renovate.ts';
+import type { VersionChange } from './versions.ts';
 
 // Set in renovate.json.
 const DASHBOARD_TITLE = 'Dependency dashboard';
@@ -25,6 +27,8 @@ const pullRequestSchema = z.object({
     number: z.number(),
     title: z.string(),
     url: z.string(),
+    headRefName: z.string(),
+    body: z.string(),
     mergeable: z.string(),
     labels: z.array(z.object({ name: z.string() })),
     statusCheckRollup: z.array(checkSchema),
@@ -38,6 +42,8 @@ export interface UpdatePullRequest {
     number: number;
     title: string;
     url: string;
+    branch: string;
+    changes: VersionChange[];
     ci: CiState;
     conflicts: boolean;
     security: boolean;
@@ -55,7 +61,7 @@ export function ciState(checks: Check[]): CiState {
 }
 
 async function gh(args: string[], stdin = ''): Promise<string> {
-    const result = await run(['gh', ...args], stdin);
+    const result = await run(['gh', ...args], { stdin });
     if (result.exitCode !== 0) {
         throw new UpstreamError(`GitHub request failed: ${result.stderr.trim() || 'timed out'}`);
     }
@@ -76,13 +82,15 @@ export async function writeIssueBody(number: number, body: string): Promise<void
 }
 
 export async function readUpdatePullRequests(): Promise<UpdatePullRequest[]> {
-    const fields = 'number,title,url,mergeable,labels,statusCheckRollup';
+    const fields = 'number,title,url,headRefName,body,mergeable,labels,statusCheckRollup';
     const output = await gh(['pr', 'list', '--author', RENOVATE, '--state', 'open', '--json', fields]);
     const pullRequests = z.array(pullRequestSchema).parse(JSON.parse(output));
     return pullRequests.map((pr) => ({
         number: pr.number,
         title: pr.title.replace(/^chore\(deps\): /, ''),
         url: pr.url,
+        branch: pr.headRefName,
+        changes: parsePullRequestChanges(pr.body),
         ci: ciState(pr.statusCheckRollup),
         conflicts: pr.mergeable === 'CONFLICTING',
         security: pr.labels.some((label) => label.name === 'security'),

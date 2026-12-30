@@ -6,6 +6,7 @@ export const WEB_DEV_PORT = 4701;
 export const TRPC_ENDPOINT = '/trpc';
 
 export const REPO_ROOT = resolve(import.meta.dirname, '../../..');
+export const PLANS_PATH = resolve(import.meta.dirname, '../PLANS.md');
 export const WEB_DIST = resolve(import.meta.dirname, '../dist');
 
 const dataHome = process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share');

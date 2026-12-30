@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { AdviceSection } from '../components/AdviceSection.tsx';
 import { AuditSection } from '../components/AuditSection.tsx';
 import { OutdatedSection } from '../components/OutdatedSection.tsx';
 import { PullRequestSection } from '../components/PullRequestSection.tsx';
@@ -9,7 +10,13 @@ import { trpc } from '../trpc.ts';
 
 export function DependenciesPage() {
     const updates = useQuery(trpc.dependencies.updates.queryOptions());
+    const adviceState = useQuery(
+        trpc.advice.state.queryOptions(undefined, {
+            refetchInterval: (query) => (query.state.data?.running ? 3_000 : false),
+        }),
+    );
     const { data } = updates;
+    const advice = adviceState.data?.advice ?? null;
 
     return (
         <>
@@ -29,8 +36,10 @@ export function DependenciesPage() {
             </div>
             {updates.error && <ErrorNote message={updates.error.message} />}
             {updates.isPending && <Note>Reading GitHub…</Note>}
-            {data && <PullRequestSection pullRequests={data.pullRequests} />}
-            {data && <WaitingSection waiting={data.waiting} />}
+            {adviceState.error && <ErrorNote message={adviceState.error.message} />}
+            {adviceState.data && <AdviceSection state={adviceState.data} />}
+            {data && <PullRequestSection pullRequests={data.pullRequests} advice={advice} />}
+            {data && <WaitingSection waiting={data.waiting} advice={advice} />}
             <AuditSection />
             {data && <OutdatedSection dependencies={data.dependencies} />}
         </>

@@ -1,6 +1,5 @@
-import { Database } from 'bun:sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import type { Database } from 'bun:sqlite';
+import { openDatabase } from '../database.ts';
 import { type ClinicDetails, detailsSchema } from './details.ts';
 import type { HealthCheck } from './health.ts';
 
@@ -25,10 +24,7 @@ export class ClinicStore {
     private readonly db: Database;
 
     constructor(path: string) {
-        if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-        this.db = new Database(path);
-        this.db.run('PRAGMA journal_mode = WAL');
-        this.db.run(SCHEMA);
+        this.db = openDatabase(path, SCHEMA);
     }
 
     addCheck(clinic: string, check: HealthCheck): void {

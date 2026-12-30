@@ -1,5 +1,6 @@
 import type { Dependency } from '../../server/dependencies/renovate.ts';
 import { Note, Section } from './ui.tsx';
+import { VersionArrow } from './VersionChanges.tsx';
 
 const CELL = 'px-4 py-2.5 text-left';
 
@@ -17,8 +18,7 @@ export function OutdatedSection({ dependencies }: { dependencies: Dependency[] }
                         <thead className="border-line border-b text-muted text-xs">
                             <tr>
                                 <th className={CELL}>Package</th>
-                                <th className={CELL}>Current</th>
-                                <th className={CELL}>Available</th>
+                                <th className={CELL}>Update</th>
                                 <th className={CELL}>Used in</th>
                             </tr>
                         </thead>
@@ -26,8 +26,13 @@ export function OutdatedSection({ dependencies }: { dependencies: Dependency[] }
                             {outdated.map((dependency) => (
                                 <tr key={`${dependency.file} ${dependency.name}`}>
                                     <th className={`${CELL} font-medium`}>{dependency.name}</th>
-                                    <td className={CELL}>{dependency.current}</td>
-                                    <td className={CELL}>{dependency.updates.join(', ')}</td>
+                                    <td className={CELL}>
+                                        {dependency.updates.map((change) => (
+                                            <div key={change.to} className="py-0.5">
+                                                <VersionArrow change={change} />
+                                            </div>
+                                        ))}
+                                    </td>
                                     <td className={`${CELL} text-muted`}>{dependency.file}</td>
                                 </tr>
                             ))}

@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { parseAudit } from '../server/dependencies/audit.ts';
 import { ciState } from '../server/dependencies/github.ts';
-import { parseDependencies, parseWaitingUpdates, tickBranch } from '../server/dependencies/renovate.ts';
+import {
+    parseDependencies,
+    parsePullRequestChanges,
+    parseWaitingUpdates,
+    tickBranch,
+} from '../server/dependencies/renovate.ts';
+import { versionChange } from '../server/dependencies/versions.ts';
 
 // Lines copied from the issue Renovate writes.
 const BODY = `## Pending Approval
@@ -29,6 +35,7 @@ const BODY = `## Pending Approval
 <details><summary>packages/shared/package.json (1)</summary>
 
  - \`zod ^4.1.13\`
+ - \`fallow ^3.25.0\` → [Updates: \`^4.0.0\`]
 
 </details>
 
@@ -42,24 +49,21 @@ describe('renovate dashboard issue', () => {
             {
                 branch: 'renovate/docker-images',
                 title: 'update docker images',
-                packages: ['alpine', 'glitchtip/glitchtip'],
-                major: false,
+                changes: [versionChange('glitchtip/glitchtip', 'v4.2.2', 'v4.2.10')],
                 needsApproval: true,
                 requested: false,
             },
             {
                 branch: 'renovate/major-docker-images',
                 title: 'update docker images (major)',
-                packages: ['redis'],
-                major: true,
+                changes: [versionChange('redis', '7-alpine', '8-alpine')],
                 needsApproval: true,
                 requested: false,
             },
             {
                 branch: 'renovate/fallow-4.x',
                 title: 'update dependency fallow to v4',
-                packages: [],
-                major: true,
+                changes: [versionChange('fallow', '^3.25.0', '^4.0.0')],
                 needsApproval: false,
                 requested: true,
             },
@@ -68,14 +72,28 @@ describe('renovate dashboard issue', () => {
 
     test('lists each package once per file', () => {
         expect(parseDependencies(BODY)).toEqual([
-            { file: 'compose.yaml', name: 'redis', current: '7-alpine', updates: ['8-alpine'] },
+            {
+                file: 'compose.yaml',
+                name: 'redis',
+                current: '7-alpine',
+                updates: [versionChange('redis', '7-alpine', '8-alpine')],
+            },
             {
                 file: 'compose.yaml',
                 name: 'glitchtip/glitchtip',
                 current: 'v4.2.2',
-                updates: ['v4.2.10', '7.0.3'],
+                updates: [
+                    versionChange('glitchtip/glitchtip', 'v4.2.2', 'v4.2.10'),
+                    versionChange('glitchtip/glitchtip', 'v4.2.2', '7.0.3'),
+                ],
             },
             { file: 'packages/shared/package.json', name: 'zod', current: '^4.1.13', updates: [] },
+            {
+                file: 'packages/shared/package.json',
+                name: 'fallow',
+                current: '^3.25.0',
+                updates: [versionChange('fallow', '^3.25.0', '^4.0.0')],
+            },
         ]);
     });
 
@@ -114,5 +132,40 @@ test('parseAudit puts the worst package first and drops repeated advisories', ()
     expect(packages.map((entry) => [entry.name, entry.severity, entry.advisories.length])).toEqual([
         ['b', 'critical', 2],
         ['a', 'low', 1],
+    ]);
+});
+
+describe('versionChange', () => {
+    const cases = [
+        ['~57.0.34', '~58.1.0', 'major', true],
+        ['~57.0.33', '~57.0.34', 'patch', false],
+        ['9.1.0', '9.3.1', 'minor', false],
+        ['0.86.3', '0.89.1', 'minor', true],
+        ['7-alpine', '8-alpine', 'major', true],
+        ['v4.2.2', 'v4.2.10', 'patch', false],
+        ['latest', '1.0.0', 'other', false],
+    ] as const;
+
+    test.each(cases)('%s to %s is %s', (from, to, bump, canBreak) => {
+        const change = versionChange('x', from, to);
+        expect([change.bump, change.canBreak]).toEqual([bump, canBreak]);
+    });
+
+    test('drops the range prefix', () => {
+        const change = versionChange('expo', '~57.0.34', '~58.1.0');
+        expect([change.from, change.to]).toEqual(['57.0.34', '58.1.0']);
+    });
+});
+
+test('parsePullRequestChanges reads the version table', () => {
+    const body = [
+        '| Package | Change | Age |',
+        '|---|---|---|',
+        '| [@trpc/client](https://trpc.io) ([source](https://x.test)) | [`11.36.14` → `11.37.2`](https://y.test) | ![age](z) |',
+        '| alpine | final | minor | `3.22` → `3.25` |',
+    ].join('\n');
+    expect(parsePullRequestChanges(body)).toEqual([
+        versionChange('@trpc/client', '11.36.14', '11.37.2'),
+        versionChange('alpine', '3.22', '3.25'),
     ]);
 });
