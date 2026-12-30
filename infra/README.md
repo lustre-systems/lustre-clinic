@@ -203,6 +203,25 @@ hidden, and such a clinic has no backup at all. Only clients in the same Google
 Cloud project can read existing backups, so keep every build's client in one
 project.
 
+## Backups
+
+```sh
+bun backup                              # dump, verify by restoring, prune
+bun restore backups/lustre-....dump      # restore into a scratch db and drop it
+bun restore backups/lustre-....dump.enc --key <base64>
+```
+
+`pg_dump` and `pg_restore` must be on PATH and must be version 17. The server
+image installs them (see `Dockerfile`); on a dev machine install your
+distribution's `postgresql-client`, or set `PG_BIN_DIR`. Without them the backup
+job fails loudly.
+
+Every run is verified by restoring the dump into a scratch database and
+comparing row counts: an unverified dump is not a backup (SPEC §16). Retention is
+14/8/12, the same locally and off-site, and a file whose name does not parse as
+a dump is never touched. Off-site upload is skipped when no destination is
+configured.
+
 ## Google Drive backups
 
 The production stack can push each verified, encrypted dump into a folder in
@@ -226,7 +245,8 @@ needs renewing.
    ```
 
    The loopback callback listens only on `127.0.0.1`, verifies OAuth state, and
-   uses PKCE. Sign in as the doctor. The command creates **Lustre Clinic
+   uses PKCE. Sign in as the doctor; set `BACKUP_DRIVE_LOGIN_HINT` first if
+   account selection could be ambiguous. The command creates **Lustre Clinic
    Backups** itself so `drive.file` is sufficient.
 3. Securely copy the four printed values into the production stack, together
    with `BACKUP_ENCRYPTION_KEY` (32 bytes, hex or base64 — `.env.example` shows
@@ -594,7 +614,7 @@ talk to the clinic server say which stack they touch.
 | `bun db:migrate` | Applies pending migrations. |
 | `bun db:seed` | Replaces every row with the development seed. Destructive; refuses a production database, and a non-local one without `--force`. |
 | `bun db:repair-refs` | Reports migrated patients whose paper-file number was lost; `--apply` writes the fix. |
-| `bun backup` | Dump, verify by restoring, prune (root README, Backups). |
+| `bun backup` | Dump, verify by restoring, prune (Backups, above). |
 | `bun restore <file> [--key <base64>]` | Restores a dump into a scratch database, checks it and drops it. |
 | `bun drive:authorize` | The one-time Google Drive sign-in; prints the refresh token (Google Drive backups, above). |
 

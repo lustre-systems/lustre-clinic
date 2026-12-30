@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build/run the app on a USB-connected Android phone as a *development build*.
 #
-# Expo Go runs this project too (`bun start`, then scan the QR code; see the
+# Expo Go runs this project too (`bun app:go`, then scan the QR code; see the
 # root README). This script is the other route: a real APK built from the
 # native project that `expo prebuild` generates from app.json, embedding
 # expo-dev-client for the same reload/dev-menu loop. It is what a native change
