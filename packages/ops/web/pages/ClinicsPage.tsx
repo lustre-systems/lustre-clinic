@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import logo from '../brand/lustre-clinics-colour.svg';
+import logoReverse from '../brand/lustre-clinics-reverse.svg';
 import { ClinicCard } from '../components/ClinicCard.tsx';
 import { Button, ErrorNote, Note } from '../components/ui.tsx';
+import { Wordmark } from '../components/Wordmark.tsx';
 import { trpc } from '../trpc.ts';
 
 export function ClinicsPage() {
@@ -16,7 +19,9 @@ export function ClinicsPage() {
     return (
         <>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-semibold text-3xl tracking-tight">Clinics</h1>
+                <h1>
+                    <Wordmark name="Lustre Clinics" light={logo} dark={logoReverse} />
+                </h1>
                 <Button onClick={() => checkAll.mutate()} disabled={checkAll.isPending}>
                     {checkAll.isPending ? 'Checking…' : 'Check now'}
                 </Button>

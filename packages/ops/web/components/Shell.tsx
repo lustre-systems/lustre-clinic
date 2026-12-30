@@ -3,6 +3,7 @@ import icon from '../brand/lustre-systems-icon.svg';
 import wordmark from '../brand/lustre-systems-mono.svg';
 import wordmarkReverse from '../brand/lustre-systems-reverse.svg';
 import { toggleTheme } from '../theme.ts';
+import { Wordmark } from './Wordmark.tsx';
 
 const LINK =
     'rounded-full px-4 py-2 font-medium text-muted transition-colors hover:text-ink aria-[current=page]:bg-primary aria-[current=page]:text-on-primary';
@@ -22,14 +23,10 @@ function ThemeButton() {
     );
 }
 
-// The approved files keep empty space to the right of the letters, which the crop leaves out.
-const WORDMARK = 'h-[78px] w-[166px] object-cover object-left';
-
 function Footer() {
     return (
         <footer className="mx-auto flex max-w-4xl justify-center px-4 pt-6 pb-12">
-            <img src={wordmark} alt="Lustre Systems" className={`theme-light ${WORDMARK}`} />
-            <img src={wordmarkReverse} alt="Lustre Systems" className={`theme-dark ${WORDMARK}`} />
+            <Wordmark name="Lustre Systems" light={wordmark} dark={wordmarkReverse} />
         </footer>
     );
 }
