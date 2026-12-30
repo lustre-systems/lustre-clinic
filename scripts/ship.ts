@@ -20,25 +20,24 @@ const dryRun = args.includes('--dry-run');
 const fast = args.includes('--fast');
 const keepServer = args.includes('--keep-server');
 const withApk = args.includes('--with-apk');
+const BUMPS = ['--patch', '--minor', '--major'];
+const versionFlags = args.filter((arg) => BUMPS.includes(arg) || arg.startsWith('--version='));
 const known = [
     'deploy',
     '--dev',
     '--apk',
-    '--major',
-    '--minor',
-    '--screen',
+    ...BUMPS,
+    '--force',
     '--dry-run',
     '--fast',
     '--keep-server',
     '--with-apk',
 ];
-const unknown = args.filter((arg) => !known.includes(arg));
+const unknown = args.filter((arg) => !known.includes(arg) && !versionFlags.includes(arg));
 if (unknown.length) fail(`unknown ${unknown.join(' ')}. See the top of scripts/ship.ts.`);
-if (args.includes('--major') && !apk) fail('--major is for an APK: bun ship --apk --major');
-if (args.includes('--minor') && apk) fail('--minor is for an update. An APK is always at least a minor.');
+if (versionFlags.length > 1) fail(`${versionFlags.join(' and ')} are different versions. Pick one.`);
 if (keepServer && !fast) fail('--keep-server goes with --fast: bun ship:dev:fast --keep-server');
 if (fast && !args.includes('--dev')) fail('--fast is for the dev track: bun ship:dev --fast');
-if (args.includes('--screen') && apk) fail('--screen is for an update. An APK shows its own install banner.');
 if (withApk && apk) fail('--with-apk is for an update. --apk builds the APK anyway.');
 
 const stack = dev ? 'dev' : 'prod';
@@ -116,8 +115,7 @@ async function releaseTagAt(ref: string): Promise<string | null> {
 }
 
 async function nextVersion(): Promise<string> {
-    const flags = args.filter((arg) => arg === '--major' || arg === '--minor');
-    const result = await $`bun ${RELEASE} next ${apk ? 'apk' : 'update'} ${flags}`
+    const result = await $`bun ${RELEASE} next ${apk ? 'apk' : 'update'} ${versionFlags}`
         .cwd(ROOT)
         .env(trackEnv)
         .quiet()
@@ -257,7 +255,8 @@ if (dryRun) {
 
 const releaseArgs = [
     apk ? 'apk' : 'update',
-    ...args.filter((arg) => ['--major', '--minor', '--screen', '--with-apk'].includes(arg)),
+    ...versionFlags,
+    ...args.filter((arg) => arg === '--force' || arg === '--with-apk'),
 ];
 const built = await timed('app build', () =>
     run(['bun', RELEASE, ...releaseArgs], { ...trackEnv, LUSTRE_EXPECT_VERSION: version }),

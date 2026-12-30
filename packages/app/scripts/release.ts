@@ -4,9 +4,10 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { $ } from 'bun';
 import {
+    type Bump,
     formatVersion,
-    nextApkVersion,
-    nextUpdateVersion,
+    isAboveAll,
+    nextVersion,
     parseVersion,
     tagFor,
     type Version,
@@ -165,6 +166,8 @@ interface StagedApk {
     versionCode?: number;
     version?: string;
     runtimeVersion?: string;
+    /** Phones on an older app are locked until they install this APK. */
+    minApp?: string;
 }
 
 async function stagedApk(): Promise<StagedApk | null> {
@@ -278,8 +281,10 @@ async function buildApk(version: string): Promise<BuiltApk> {
     };
 }
 
-async function stageApk(built: BuiltApk, url: string): Promise<void> {
+async function stageApk(built: BuiltApk, url: string, force = false): Promise<void> {
     const { bytes } = built;
+    // Kept from the last APK, so a later ordinary one does not let the old app back in.
+    const minApp = force ? built.version : (await stagedApk())?.minApp;
     await atomicWrite(join(OUT_DIR, 'android/lustre.apk'), bytes);
     await atomicWrite(
         join(OUT_DIR, 'android/latest.json'),
@@ -288,6 +293,7 @@ async function stageApk(built: BuiltApk, url: string): Promise<void> {
                 versionCode: built.versionCode,
                 version: built.version,
                 runtimeVersion: built.runtimeVersion,
+                minApp,
                 sha256: createHash('sha256').update(bytes).digest('hex'),
                 size: bytes.length,
                 updatesUrl: url,
@@ -308,39 +314,48 @@ function assertExpected(next: Version): void {
     }
 }
 
-async function nextApk(major: boolean): Promise<Version> {
-    const staged = await stagedApk();
-    return nextApkVersion([...(await taggedVersions()), staged?.version], major);
+/** What goes up, or the exact version to use. */
+type Wanted = Bump | Version;
+
+function numberFor(released: (string | undefined)[], wanted: Wanted): Version {
+    if (typeof wanted === 'string') return nextVersion(released, wanted);
+    if (!isAboveAll(wanted, released)) {
+        fail(`${formatVersion(wanted)} is not above every release so far. Pick a higher one.`);
+    }
+    return wanted;
 }
 
-async function nextUpdate(minor: boolean): Promise<{ next: Version; runtimeVersion: string }> {
+async function nextApk(wanted: Wanted): Promise<Version> {
+    const staged = await stagedApk();
+    return numberFor([...(await taggedVersions()), staged?.version], wanted);
+}
+
+async function nextUpdate(wanted: Wanted): Promise<{ next: Version; runtimeVersion: string }> {
     const runtimeVersion = await resolvedRuntimeVersion();
     const apk = await stagedApk();
-    const apkVersion = apk?.version ? parseVersion(apk.version) : null;
-    if (!apk || !apkVersion) fail('no numbered APK is staged. Ship one with `bun ship --apk` first.');
+    if (!apk?.version || !parseVersion(apk.version))
+        fail('no numbered APK is staged. Ship one with `bun ship --apk` first.');
     if (apk.runtimeVersion !== runtimeVersion) {
         fail(
             `this code is runtime ${runtimeVersion}, but the staged APK (${apk.version}, build ${apk.versionCode}) is runtime ${apk.runtimeVersion}. No phone would take the update: something native changed, so ship an APK with \`bun ship --apk\`.`,
         );
     }
-    const next = nextUpdateVersion(
-        apkVersion,
-        [...(await taggedVersions()), ...(await publishedUpdateVersions(runtimeVersion))],
-        minor,
-    );
+    const published = await publishedUpdateVersions(runtimeVersion);
+    const next = numberFor([apk.version, ...(await taggedVersions()), ...published], wanted);
     return { next, runtimeVersion };
 }
 
-async function releaseApk(major: boolean): Promise<void> {
+async function releaseApk(wanted: Wanted, force: boolean): Promise<void> {
     const url = updatesUrl();
     const dsn = await glitchtipDsn(url);
     await driveClientId();
     await assertCleanTree();
 
-    const next = await nextApk(major);
+    const next = await nextApk(wanted);
     assertExpected(next);
     const built = await buildApk(formatVersion(next));
-    await stageApk(built, url);
+    await stageApk(built, url, force);
+    if (force) say(`Phones on anything older than ${built.version} are locked until they install it.`);
 
     say(`Runtime version ${built.runtimeVersion}. Updates from ${url}`);
     say(
@@ -351,7 +366,7 @@ async function releaseApk(major: boolean): Promise<void> {
     await tagRelease(next, `Lustre ${built.version}, APK build ${built.versionCode}`);
 }
 
-async function publishUpdate(minor: boolean, screen: boolean, withApk: boolean): Promise<void> {
+async function publishUpdate(wanted: Wanted, force: boolean, withApk: boolean): Promise<void> {
     const url = updatesUrl();
     await glitchtipDsn(url);
     await driveClientId();
@@ -366,11 +381,11 @@ async function publishUpdate(minor: boolean, screen: boolean, withApk: boolean):
     );
     await assertCleanTree();
 
-    const { next, runtimeVersion } = await nextUpdate(minor);
+    const { next, runtimeVersion } = await nextUpdate(wanted);
     assertExpected(next);
     const version = formatVersion(next);
     const env = { ...process.env, LUSTRE_VERSION: version };
-    say(`Publishing Lustre ${version}${screen ? ', behind the download screen' : ''}`);
+    say(`Publishing Lustre ${version}${force ? ', behind the download screen' : ''}`);
 
     const built = withApk ? await buildApk(version) : null;
     if (built && built.runtimeVersion !== runtimeVersion) {
@@ -405,7 +420,7 @@ async function publishUpdate(minor: boolean, screen: boolean, withApk: boolean):
             createdAt,
             runtimeVersion,
             version,
-            screen,
+            screen: force,
             serverUrl: url,
             bundle,
             assets,
@@ -435,15 +450,25 @@ async function publishUpdate(minor: boolean, screen: boolean, withApk: boolean):
 }
 
 const [command, kind] = process.argv.slice(2);
-const major = process.argv.includes('--major');
-const minor = process.argv.includes('--minor');
-const screen = process.argv.includes('--screen');
+const force = process.argv.includes('--force');
 const withApk = process.argv.includes('--with-apk');
-if (command === 'apk') await releaseApk(major);
-else if (command === 'update') await publishUpdate(minor, screen, withApk);
-else if (command === 'next' && kind === 'apk') say(formatVersion(await nextApk(major)));
-else if (command === 'next' && kind === 'update') say(formatVersion((await nextUpdate(minor)).next));
+
+function wantedOr(usual: Bump): Wanted {
+    const exact = process.argv.find((arg) => arg.startsWith('--version='));
+    if (exact) {
+        const text = exact.slice('--version='.length);
+        return parseVersion(text) ?? fail(`"${text}" is not a version. Use three numbers, like 1.20.0.`);
+    }
+    const bumps: Bump[] = ['patch', 'minor', 'major'];
+    return bumps.find((bump) => process.argv.includes(`--${bump}`)) ?? usual;
+}
+
+if (command === 'apk') await releaseApk(wantedOr('minor'), force);
+else if (command === 'update') await publishUpdate(wantedOr('patch'), force, withApk);
+else if (command === 'next' && kind === 'apk') say(formatVersion(await nextApk(wantedOr('minor'))));
+else if (command === 'next' && kind === 'update')
+    say(formatVersion((await nextUpdate(wantedOr('patch'))).next));
 else
     fail(
-        'usage: bun packages/app/scripts/release.ts [next] apk [--major] | [next] update [--minor] [--screen] [--with-apk]',
+        'usage: bun packages/app/scripts/release.ts [next] apk|update [--patch|--minor|--major|--version=X.Y.Z] [--force] [--with-apk]',
     );

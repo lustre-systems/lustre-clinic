@@ -1,4 +1,5 @@
 import { startBackupJob } from './background/backup.job.ts';
+import { startMinAppJob } from './background/minApp.job.ts';
 import { config } from './config.ts';
 import { runMigrations } from './db/migrate.ts';
 import { logger } from './logger.ts';
@@ -30,6 +31,7 @@ if (config.MIGRATE_ON_BOOT) {
 await settingsService.ensureSeeded();
 
 const backupJob = startBackupJob();
+const minAppJob = startMinAppJob();
 
 const server = createServer();
 
@@ -45,6 +47,7 @@ async function shutdown(signal: string) {
     stopping = true;
     logger.info({ signal }, 'shutting down');
     backupJob.stop();
+    minAppJob.stop();
     stopMonitoring();
     // Phones hold their socket open indefinitely, and server.stop() waits on
     // them too, so they are told to go first. They reconnect once it is back.

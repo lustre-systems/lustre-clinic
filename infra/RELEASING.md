@@ -14,17 +14,24 @@ button for the same command, for the user only.
 
 ## Commands
 
+Three separate choices, in any combination:
+
+- **Version:** `--patch`, `--minor`, `--major`, or an exact one above the last release with `--version=1.20.0`. Only the number changes. Without one, an update is a patch and an APK is a minor.
+- **Force:** `--force` makes phones take it now. An update shows a download screen and restarts; an APK locks the app until it is installed.
+- **APK:** `--apk`, when something native changed. `bun ship` says so when it is needed, and the Deploy tab adds it by itself.
+
 | The user wants | They run |
 |---|---|
 | to release what's on `main` (the usual) | `bun run patch` or `bun ship` (plain `bun patch` is Bun's own package-patching command) |
-| a release the phones take right away (download screen, restart) | `bun minor` (same as `bun ship --minor`) |
-| a patch the phones take right away, without moving to a minor | `bun ship --screen` |
-| an update that fresh installs should start on, not take on first launch (rare: rebuilds and sends the APK too) | `bun ship --with-apk` (adds to any of the three above) |
+| the same, numbered as a minor or a major | `bun minor` or `bun major` (same as `bun ship --minor`, `bun ship --major`) |
+| a release the phones take right away | add `--force`: `bun ship --force`, `bun minor --force`, … |
+| an update that fresh installs should start on, not take on first launch (rare: rebuilds and sends the APK too) | `bun ship --with-apk` (adds to any update above) |
 | a new APK: native dependency, `app.json`, config plugin, a baked-in env var | `bun ship --apk` |
-| a breaking change the server and app must ship together | `bun major` (same as `bun ship --apk --major`) |
+| an APK nobody can work without, like a security fix | `bun ship --apk --force` |
+| a change the server and app must take together | `bun major --force` (add `--apk` if something native changed) |
 | to see the next number without changing anything | `bun ship --dry-run` |
 | to retry only the deploy, after `bun ship` failed at the sudo prompt or the play | `bun ship deploy` |
-| a test build on the dev stack (any branch, no changelog, no push) | `bun ship:dev` (`--apk` for a new dev APK, `--screen` or `--minor` to test the download screen) |
+| a test build on the dev stack (any branch, no changelog, no push) | `bun ship:dev` (`--apk` for a new dev APK, `--force` to test the download screen or the lock) |
 | the same, quickly, when only the app changed (copies the new releases, leaves the dev server as it is) | `bun ship:dev:fast` |
 
 If `bun ship` needs an APK (it says "something native changed"), use `bun ship --apk`.
@@ -44,14 +51,14 @@ At the end it prints how long each step took and how long the API did not answer
 
 Running it again after a failure picks up where it stopped. A changelog already cut for the number is kept.
 
-## Patch, minor, APK
+## Quiet, forced, APK
 
-- **Patch** (`bun ship`): no screen. Phones download it quietly (every 15 minutes while open, and on each return to the app) and switch to it the next time the app comes back on screen: from WhatsApp, the lock screen, or reopened after a swipe away. Phones on 1.6.2 or older still need two trips of 5+ minutes away, or a cold start (restart the phone).
-- **Minor** (`bun ship --minor`): phones on 1.6.0 or later show a download screen and restart into it.
-- **Patch with the screen** (`bun ship --screen`): the same download screen and restart, keeping the patch number. Only phones already running a release that knows the flag honour it; older ones take it as a quiet patch.
+- **Update** (`bun ship`): no screen, whatever its version. Phones download it quietly (every 15 minutes while open, and on each return to the app) and switch to it the next time the app comes back on screen: from WhatsApp, the lock screen, or reopened after a swipe away. Phones on 1.6.2 or older still need two trips of 5+ minutes away, or a cold start (restart the phone).
+- **Forced update** (`bun ship --force`): phones show a download screen and restart into it. Phones on 1.13.1 or older also do this for any minor or major, forced or not.
 - **APK** (`bun ship --apk`): phones show an install banner on the home screen and in Settings.
+- **Forced APK** (`bun ship --apk --force`): every older app shows "Update the app to keep going" and nothing else until the APK is installed. Open phones lock within about 15 seconds of the APK reaching the server. The minimum is `minApp` in `android/latest.json`, so it arrives with the APK, and later APKs keep it. The app does the locking: the server does not refuse calls from an old app, so a hole in the API itself needs fixing on the server. A phone-only clinic has no server to ask and is never locked.
 
-A phone installing fresh gets the staged APK, which is usually older than the latest update: it starts on the APK's own bundle, downloads the latest update on its first launch and switches to it like any other phone (behind the download screen for a minor or `--screen`). `bun ship --with-apk` rebuilds the APK with the update so it starts on it, at the cost of a Gradle build and a 56 MB APK to send. Phones already on the APK's runtime are never offered it.
+A phone installing fresh gets the staged APK, which is usually older than the latest update: it starts on the APK's own bundle, downloads the latest update on its first launch and switches to it like any other phone (behind the download screen if it was forced). `bun ship --with-apk` rebuilds the APK with the update so it starts on it, at the cost of a Gradle build and a 56 MB APK to send. Phones already on the APK's runtime are never offered it.
 
 ## Environment
 

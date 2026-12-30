@@ -31,27 +31,23 @@ function highest(texts: readonly (string | null | undefined)[]): Version | null 
 
 export const FIRST_VERSION: Version = { major: 1, minor: 0, patch: 0 };
 
-export function nextApkVersion(released: readonly (string | null | undefined)[], major = false): Version {
-    const last = highest(released);
-    if (!last) return FIRST_VERSION;
-    return major
-        ? { major: last.major + 1, minor: 0, patch: 0 }
-        : { major: last.major, minor: last.minor + 1, patch: 0 };
+export type Bump = 'patch' | 'minor' | 'major';
+
+export function bumpVersion({ major, minor, patch }: Version, bump: Bump): Version {
+    if (bump === 'major') return { major: major + 1, minor: 0, patch: 0 };
+    if (bump === 'minor') return { major, minor: minor + 1, patch: 0 };
+    return { major, minor, patch: patch + 1 };
 }
 
-export function nextUpdateVersion(
-    apk: Version,
-    released: readonly (string | null | undefined)[],
-    minor = false,
-): Version {
-    const since = released.filter((text) => {
-        const version = text ? parseVersion(text) : null;
-        return version !== null && version.major === apk.major && compareVersions(version, apk) >= 0;
-    });
-    const last = highest([formatVersion(apk), ...since]) ?? apk;
-    return minor
-        ? { major: last.major, minor: last.minor + 1, patch: 0 }
-        : { ...last, patch: last.patch + 1 };
+/** APKs and updates share one line of numbers. */
+export function nextVersion(released: readonly (string | null | undefined)[], bump: Bump): Version {
+    const last = highest(released);
+    return last ? bumpVersion(last, bump) : FIRST_VERSION;
+}
+
+export function isAboveAll(version: Version, released: readonly (string | null | undefined)[]): boolean {
+    const last = highest(released);
+    return !last || compareVersions(version, last) > 0;
 }
 
 export function tagFor(version: Version): string {

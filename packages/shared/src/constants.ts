@@ -68,6 +68,7 @@ export const WS_EVENT = {
     DEVICES_UPDATED: 'devices:updated',
     EXPENSES_UPDATED: 'expenses:updated',
     REQUIREMENTS_UPDATED: 'requirements:updated',
+    APP_REQUIRED: 'app:required',
 } as const;
 
 export type WsEvent = (typeof WS_EVENT)[keyof typeof WS_EVENT];

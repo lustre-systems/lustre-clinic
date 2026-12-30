@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 // biome-ignore lint/style/noRestrictedImports: follows the native updater, and AppState for the return to the app
 import { useEffect, useRef } from 'react';
@@ -8,7 +7,6 @@ import { useT } from '../i18n';
 import { color, radius, space, Text } from '../theme';
 import {
     CHECK_EVERY_MS,
-    isMinorUpdate,
     manifestVersion,
     manifestWantsScreen,
     reloadOnReturn,
@@ -30,7 +28,7 @@ export function UpdateScreen() {
 
     const manifest = (downloadedUpdate ?? availableUpdate)?.manifest;
     const incoming = manifestVersion(manifest);
-    const screen = isMinorUpdate(Constants.expoConfig?.version, incoming) || manifestWantsScreen(manifest);
+    const screen = manifestWantsScreen(manifest);
     const restarting = screen && isUpdatePending;
 
     useEffect(() => {

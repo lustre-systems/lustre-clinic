@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { DeployKind } from '../../server/deploy/kinds.ts';
+import { customRefusal } from '../../server/deploy/customVersion.ts';
+import type { Release } from '../../server/deploy/kinds.ts';
 import { ChangelogSection } from '../components/ChangelogSection.tsx';
 import { DeployHero } from '../components/DeployHero.tsx';
 import { DeployProgress } from '../components/DeployProgress.tsx';
@@ -10,7 +11,9 @@ import { deployPlanQuery } from '../deployPlanQuery.ts';
 import { trpc } from '../trpc.ts';
 
 export function DeployPage() {
-    const [picked, setPicked] = useState<DeployKind | null>(null);
+    const [picked, setPicked] = useState<Release['bump'] | null>(null);
+    const [typed, setTyped] = useState('');
+    const [force, setForce] = useState(false);
     const current = useQuery(
         trpc.deploy.current.queryOptions(undefined, {
             refetchInterval: (query) => (query.state.data?.status === 'running' ? 2_000 : 30_000),
@@ -22,9 +25,16 @@ export function DeployPage() {
 
     const error = plan.error ?? current.error ?? clinics.error;
     const possible = plan.data?.options.filter((option) => option.version !== null) ?? [];
-    const option = possible.find((entry) => entry.kind === picked) ?? possible[0];
+    // An APK is a bigger step for the clinic, so it starts on a minor, like `bun ship --apk`.
+    const wanted = picked ?? (plan.data?.apk ? 'minor' : 'patch');
+    const option = possible.find((entry) => entry.bump === wanted) ?? possible[0];
+    const isCustom = picked === 'custom' && Boolean(plan.data?.custom.lowest);
+    const bump = isCustom ? 'custom' : option?.bump;
+    const release: Release | null = plan.data && bump ? { bump, apk: plan.data.apk, force } : null;
+    const customVersion = plan.data && !customRefusal(typed, plan.data.custom) ? typed : null;
+    const nextVersion = isCustom ? customVersion : (option?.version ?? null);
     const checkout = plan.data?.checkout;
-    const version = checkout?.released ? checkout.lastRelease : (option?.version ?? null);
+    const version = checkout?.released ? checkout.lastRelease : nextVersion;
 
     return (
         <>
@@ -34,9 +44,12 @@ export function DeployPage() {
                 <DeployHero
                     plan={plan.data}
                     clinics={clinics.data.clinics}
-                    kind={option?.kind ?? null}
+                    release={release}
                     version={version}
-                    onSelect={setPicked}
+                    typed={typed}
+                    onType={setTyped}
+                    onBump={setPicked}
+                    onForce={setForce}
                     running={run?.status === 'running'}
                 />
             )}

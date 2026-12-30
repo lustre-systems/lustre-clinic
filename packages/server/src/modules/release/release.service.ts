@@ -11,7 +11,13 @@ const apkMetadata = z.object({
     version: z.string().min(1),
     runtimeVersion: z.string().min(1).optional(),
     size: z.number().int().positive().optional(),
+    minApp: z
+        .string()
+        .regex(/^\d+\.\d+\.\d+$/)
+        .optional(),
 });
+
+type ApkMetadata = z.infer<typeof apkMetadata>;
 
 const updatePointer = z.object({ id: z.uuid() });
 
@@ -63,19 +69,29 @@ async function allFilesPresent(updateDir: string, prefix: string, manifest: unkn
     return found.every(Boolean);
 }
 
+/** Null unless the APK it describes is there to download. */
+async function stagedApk(): Promise<ApkMetadata | null> {
+    const android = join(releasesDir(), 'android');
+    const metadata = apkMetadata.safeParse(await readJson(join(android, 'latest.json')));
+    if (!metadata.success) return null;
+
+    const apk = await existing(join(android, APK_FILE));
+    if (!apk || (metadata.data.size !== undefined && apk.size !== metadata.data.size)) return null;
+    return metadata.data;
+}
+
 export const releaseService = {
     async latestApk(): Promise<LatestApk | null> {
-        const android = join(releasesDir(), 'android');
-        const metadata = apkMetadata.safeParse(await readJson(join(android, 'latest.json')));
-        if (!metadata.success) return null;
+        const staged = await stagedApk();
+        if (!staged) return null;
+        const { versionCode, version, runtimeVersion } = staged;
+        return { versionCode, version, runtimeVersion: runtimeVersion ?? null };
+    },
 
-        const apk = await existing(join(android, APK_FILE));
-        if (!apk || (metadata.data.size !== undefined && apk.size !== metadata.data.size)) return null;
-        return {
-            versionCode: metadata.data.versionCode,
-            version: metadata.data.version,
-            runtimeVersion: metadata.data.runtimeVersion ?? null,
-        };
+    /** The oldest app version the published APK still lets in. */
+    async requiredApp(): Promise<string | null> {
+        const staged = await stagedApk();
+        return staged?.minApp ?? null;
     },
 
     async apk(): Promise<{ file: BunFile; metadata: LatestApk } | null> {

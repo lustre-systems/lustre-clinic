@@ -1,9 +1,8 @@
 # Changelog
 
 What changed for the clinic in each release. Versions match the release tags
-(`vX.Y.Z`). A patch is an over-the-air update that applies the next time the
-app opens. A minor version is a new APK, or an over-the-air update the phones
-download and restart into straight away. Dev-track tags (`dev-v*`) are not
+(`vX.Y.Z`). The number says how big the change is. Any of them can be a new APK
+or an over-the-air update. Dev-track tags (`dev-v*`) are not
 listed.
 
 ## [Unreleased]
@@ -21,6 +20,7 @@ listed.
 - "Which tooth?" is now a drawing of the mouth instead of a grid of codes. Tap a tooth, or slide a finger across them, and the code and its full name show in the middle; "Continue with UL6" confirms it. An Adult / Baby switch changes to the baby teeth. The patient's right is always on the left of the screen, in Arabic too.
 - Finished actions now answer back: a check draws itself in the message, or on the sheet that closes a visit, with a short soft sound. Something that fails gets a different mark and a lower sound. The sounds follow the phone: on silent or vibrate, there are none. The sounds need the new APK.
 - The phone's back button works again on Android 13, 14 and 15. It did nothing there: not on a sheet, a patient's record or any other page. This needs the new APK.
+- An urgent update, such as a security fix, can now be required: the app stops on "Update the app to keep going" until it is installed.
 
 ## [1.13.1] - 2026-12-18
 

@@ -1,13 +1,19 @@
 import type { Database } from 'bun:sqlite';
 import { z } from 'zod';
 import { openDatabase } from '../database.ts';
-import { DEPLOY_KINDS } from './kinds.ts';
+import { BUMPS } from './kinds.ts';
 
 const SCHEMA =
     'CREATE TABLE IF NOT EXISTS deploy (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)';
 
+export const releaseSchema = z.object({
+    bump: z.enum([...BUMPS, 'custom']),
+    apk: z.boolean(),
+    force: z.boolean(),
+});
+
 const deploySchema = z.object({
-    action: z.enum([...DEPLOY_KINDS, 'retry']),
+    release: releaseSchema.nullable(),
     version: z.string(),
     startedAt: z.number(),
     pid: z.number(),

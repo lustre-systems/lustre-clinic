@@ -332,12 +332,12 @@ Tailscale, with nothing hosted anywhere else:
 - **A JavaScript update (OTA)** covers any change that is only JavaScript. A
   release build asks the server on every launch and downloads in the
   background. It never waits on the network at launch, so a power cut starts the
-  app on the last bundle it had. What happens next depends on the number:
-  - a **patch** runs when the app is brought back after being away 5 minutes
+  app on the last bundle it had. What happens next depends on whether it was forced, not on the number:
+  - a **quiet** one runs when the app is brought back after being away 5 minutes
     or more (from 1.6.1), or on a cold start, and never reloads mid-screen.
     Coming back after 5 minutes also checks for new updates: Android keeps the
     app alive for days, and expo-updates otherwise only checks on a cold start;
-  - a **minor** covers the screen with its download progress and restarts into
+  - a **forced** one (`--force`) covers the screen with its download progress and restarts into
     the update as soon as it lands (`packages/app/src/shell/UpdateScreen.tsx`,
     rule in `updateGate.ts`). Only phones already running 1.6.0 or later have
     that screen.
@@ -372,15 +372,17 @@ nothing is bumped by hand.
 
 | Part | Means | Set by |
 |---|---|---|
-| MAJOR | a change the server and the app must ship together | `bun ship --apk --major` |
-| MINOR | a new APK, or an OTA update the phones stop and take now; PATCH goes back to 0 | `bun ship --apk`, `bun ship --minor` |
-| PATCH | a quiet OTA update on that APK's runtime: 1.4.1, 1.4.2, … | `bun ship` |
+| MAJOR | a big change; MINOR and PATCH go back to 0 | `--major` |
+| MINOR | new features; PATCH goes back to 0 | `--minor`, or an APK without a version flag |
+| PATCH | fixes and small changes | `--patch`, or an update without a version flag |
+
+The number says nothing about how phones get a release: any of them can be an APK
+(`--apk`) or an update, and quiet or forced (`--force`).
 
 The next number is one above the higher of the `vX.Y.Z` git tags and what is
 already staged in `dist/releases`, so a lost tag or a wiped staging directory
-cannot make a number repeat (`packages/app/scripts/releaseVersion.ts`). An
-update counts on from everything released since the staged APK, so the patch
-after an OTA 1.6.0 is 1.6.1. It needs a staged APK with its runtime version and
+cannot make a number repeat (`packages/app/scripts/releaseVersion.ts`). The
+patch after 1.6.0 is 1.6.1, whichever of them is an APK. An update needs a staged APK with its runtime version and
 is refused without one, because no phone would take it.
 
 An update leaves the staged APK as it is, so a phone installing fresh starts on
@@ -488,7 +490,7 @@ app and need it unchanged when they come back. Swiping the app away does not
 end it (the listener service keeps the process), so the app notices the reopen
 itself. Phones on 1.6.2 or older only check after 5 minutes away and switch on
 the next such return: two trips, or a cold start (restarting the phone). A
-minor shows the download screen and restarts by itself. Settings → App →
+forced update shows the download screen and restarts by itself. Settings → App →
 Version shows the new number, and Update shows the update's short id.
 
 - **An update that crashes before its first screen draws** rolls itself back:
@@ -530,7 +532,7 @@ build also refuses to connect to any server that does not report
 
 The dev stack serves only the `development` update channel; production serves
 only `production`. Both check on launch and download in the background, and
-follow the same patch and minor rules. The development APK and its OTA updates are
+follow the same version and `--force` rules. The development APK and its OTA updates are
 signed, and only a matching native runtime accepts an update. To publish one:
 
 ```sh
@@ -640,7 +642,7 @@ those with `bun run --cwd packages/app <name>`.
 
 | Script | Does |
 |---|---|
-| `bun ship [--minor \| --apk [--major]]` | The whole release: changelog, build, tag, push, then `play app` on prod |
+| `bun ship [--patch \| --minor \| --major] [--apk] [--force]` | The whole release: changelog, build, tag, push, then `play app` on prod |
 | `bun ship deploy` | Only the deploy, for the release at HEAD |
 | `bun ship:dev [--apk]` | The same on the dev track and dev stack. No changelog, no push |
 | `bun play [tags] [--stack=prod\|dev]` | The ansible play (Running it, above). Builds the server first when it deploys `app`. `app` and `releases` act on both stacks unless `--stack` is given |

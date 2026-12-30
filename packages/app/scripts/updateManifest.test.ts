@@ -52,7 +52,7 @@ describe('manifestFor', () => {
         });
     });
 
-    test('marks a --screen patch, and leaves every other update unmarked', () => {
+    test('marks a --force update, and leaves every other update unmarked', () => {
         expect(manifest.metadata).toEqual({ version: '1.0.1' });
         const screen = manifestFor({
             id: ID,

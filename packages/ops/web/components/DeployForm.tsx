@@ -1,18 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { DeployAction } from '../../server/deploy/kinds.ts';
+import type { Release } from '../../server/deploy/kinds.ts';
 import { trpc } from '../trpc.ts';
 import { Button, ErrorNote } from './ui.tsx';
 
 interface DeployFormProps {
-    action: DeployAction;
+    /** Null sends the newest release again. */
+    release: Release | null;
     version: string;
     clinics: string[];
     passwordNeeded: boolean;
     disabled: boolean;
 }
 
-export function DeployForm({ action, version, clinics, passwordNeeded, disabled }: DeployFormProps) {
+export function DeployForm({ release, version, clinics, passwordNeeded, disabled }: DeployFormProps) {
     const cache = useQueryClient();
     const [confirming, setConfirming] = useState(false);
     const [password, setPassword] = useState('');
@@ -25,7 +26,8 @@ export function DeployForm({ action, version, clinics, passwordNeeded, disabled 
             },
         }),
     );
-    const label = action === 'retry' ? `Send ${version} again` : `Deploy ${version} to all clinics`;
+    const locksPhones = release?.apk && release.force;
+    const label = !release ? `Send ${version} again` : `Deploy ${version} to all clinics`;
 
     if (!confirming || disabled) {
         return (
@@ -39,16 +41,21 @@ export function DeployForm({ action, version, clinics, passwordNeeded, disabled 
         <form
             onSubmit={(event) => {
                 event.preventDefault();
-                start.mutate({ action, version, password: passwordNeeded ? password : null });
+                start.mutate({ release, version, password: passwordNeeded ? password : null });
             }}
         >
             <p className="mb-4 max-w-prose">
-                {action === 'retry'
+                {!release
                     ? `This sends ${version} again without tagging or pushing,`
                     : `This tags ${version}, pushes main`}{' '}
                 and restarts the live server at {clinics.join(', ')}. The clinic’s server is down for about a
                 second.
             </p>
+            {locksPhones && (
+                <p className="mb-4 max-w-prose text-due-text">
+                    Every phone on an older version is locked until someone installs {version} on it.
+                </p>
+            )}
             {passwordNeeded && (
                 <div className="mb-4">
                     <label htmlFor="sudo" className="mb-2 block text-muted">

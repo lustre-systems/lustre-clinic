@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { procedure, router } from '../trpc.ts';
 import { deployService } from './deploy.service.ts';
-import { DEPLOY_KINDS } from './kinds.ts';
+import { releaseSchema } from './store.ts';
 
 const startInput = z.object({
-    action: z.enum([...DEPLOY_KINDS, 'retry']),
+    release: releaseSchema.nullable(),
     version: z.string(),
     password: z.string().min(1).nullable(),
 });

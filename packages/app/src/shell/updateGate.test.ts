@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import {
-    isMinorUpdate,
     manifestVersion,
     manifestWantsScreen,
     RELOAD_WINDOW_MS,
@@ -8,29 +7,6 @@ import {
     updatesHeld,
     withUpdatesHeld,
 } from './updateGate';
-
-describe('isMinorUpdate', () => {
-    it('stops the phone for a new minor or major', () => {
-        expect(isMinorUpdate('1.5.2', '1.6.0')).toBe(true);
-        expect(isMinorUpdate('1.5.2', '2.0.0')).toBe(true);
-    });
-
-    it('leaves a patch to the next launch', () => {
-        expect(isMinorUpdate('1.5.1', '1.5.2')).toBe(false);
-        expect(isMinorUpdate('1.6.0', '1.6.3')).toBe(false);
-    });
-
-    it('never stops for an update that is not newer', () => {
-        expect(isMinorUpdate('1.6.0', '1.5.9')).toBe(false);
-        expect(isMinorUpdate('2.0.0', '1.9.0')).toBe(false);
-    });
-
-    it('treats a number it cannot read as a patch', () => {
-        expect(isMinorUpdate(null, '1.6.0')).toBe(false);
-        expect(isMinorUpdate('1.5.2', null)).toBe(false);
-        expect(isMinorUpdate('0.0.0-dev', '1.6.0')).toBe(false);
-    });
-});
 
 describe('manifestVersion', () => {
     it('reads the number the update was published as', () => {
@@ -45,11 +21,12 @@ describe('manifestVersion', () => {
 });
 
 describe('manifestWantsScreen', () => {
-    it('takes the screen for a patch shipped with --screen', () => {
+    it('takes the screen for any version shipped with --force', () => {
         expect(manifestWantsScreen({ metadata: { version: '1.7.1', screen: 'true' } })).toBe(true);
     });
 
-    it('stays quiet for any other manifest', () => {
+    it('stays quiet for any other manifest, whatever its version', () => {
+        expect(manifestWantsScreen({ metadata: { version: '2.0.0' } })).toBe(false);
         expect(manifestWantsScreen({ metadata: { version: '1.7.1' } })).toBe(false);
         expect(manifestWantsScreen({ metadata: { screen: true } })).toBe(false);
         expect(manifestWantsScreen(undefined)).toBe(false);

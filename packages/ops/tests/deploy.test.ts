@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deployBlockers, retryBlockers } from '../server/deploy/blockers.ts';
 import { cutVersion, parseChangelog, pendingSections } from '../server/deploy/changelog.ts';
+import { customRefusal } from '../server/deploy/customVersion.ts';
 import { jobStatus, readableLog, readLog, startJob } from '../server/deploy/job.ts';
+import { shipArgs } from '../server/deploy/kinds.ts';
 import { writePasswordFile } from '../server/deploy/password.ts';
-import { onlyCutVersion, parseNext } from '../server/deploy/versions.ts';
+import { onlyCutVersion, optionsFrom, parseNext } from '../server/deploy/versions.ts';
 
 const CHECKOUT = { commit: 'abc', branch: 'main', dirty: false, lastRelease: '1.0.0', released: false };
 
@@ -36,8 +38,8 @@ describe('what the next deploy brings', () => {
     });
 
     test('a changelog cut for one version ships only as that version', () => {
-        const patch = { kind: 'patch' as const, version: '1.0.1', refusal: null };
-        const major = { kind: 'major' as const, version: '2.0.0', refusal: null };
+        const patch = { bump: 'patch' as const, version: '1.0.1', refusal: null };
+        const major = { bump: 'major' as const, version: '2.0.0', refusal: null };
         expect(onlyCutVersion(patch, '1.0.1')).toEqual(patch);
         expect(onlyCutVersion(major, '1.0.1').version).toBeNull();
         expect(onlyCutVersion(major, null)).toEqual(major);
@@ -67,11 +69,40 @@ describe('blockers', () => {
 });
 
 test('parseNext reads the number, or why there is none', () => {
-    expect(parseNext('patch', '1.13.2\n', '')).toEqual({ kind: 'patch', version: '1.13.2', refusal: null });
-    const native = parseNext('patch', '', 'release: this code is runtime a: something native changed, so …');
-    expect(native.version).toBeNull();
-    expect(native.refusal).toContain('new APK');
-    expect(parseNext('apk', '', 'release: broken\n').refusal).toBe('broken');
+    expect(parseNext('1.13.2\n', '')).toEqual({ version: '1.13.2', refusal: null, needsApk: false });
+    const native = parseNext('', 'release: this code is runtime a: something native changed, so …');
+    expect(native).toMatchObject({ version: null, needsApk: true });
+    expect(parseNext('', 'release: broken\n')).toEqual({ version: null, refusal: 'broken', needsApk: false });
+});
+
+test('every version is on offer, counted from the next patch', () => {
+    const versions = optionsFrom({ version: '1.13.2', refusal: null }).map((option) => option.version);
+    expect(versions).toEqual(['1.13.2', '1.14.0', '2.0.0']);
+    const refused = optionsFrom({ version: null, refusal: 'broken' });
+    expect(refused.map((option) => option.refusal)).toEqual(['broken', 'broken', 'broken']);
+});
+
+test('a custom version is a plain number no lower than the next patch', () => {
+    const limits = { lowest: '1.13.2', cut: null };
+    expect(customRefusal('1.20.0', limits)).toBeNull();
+    expect(customRefusal('1.13.2', limits)).toBeNull();
+    expect(customRefusal('1.13.1', limits)).toContain('1.13.2 or higher');
+    expect(customRefusal('v1.20.0', limits)).toContain('three numbers');
+    expect(customRefusal('1.20', limits)).toContain('three numbers');
+    expect(customRefusal('1.20.0', { ...limits, cut: '1.14.0' })).toContain('already cut');
+    expect(customRefusal('1.20.0', { lowest: null, cut: null })).not.toBeNull();
+});
+
+test('the version, the APK and force are separate flags of bun ship', () => {
+    expect(shipArgs({ bump: 'patch', apk: true, force: true }, '1.13.2')).toEqual([
+        '--patch',
+        '--apk',
+        '--force',
+    ]);
+    expect(shipArgs({ bump: 'major', apk: false, force: false }, '2.0.0')).toEqual(['--major']);
+    const custom = { bump: 'custom' as const, apk: false, force: false };
+    expect(shipArgs(custom, '1.20.0')).toEqual(['--version=1.20.0']);
+    expect(shipArgs(null, '1.13.1')).toEqual(['deploy']);
 });
 
 test('readableLog drops colors and keeps the last write to a line', () => {
@@ -84,7 +115,7 @@ describe('a deploy job', () => {
         const secretPath = await writePasswordFile('hunter2');
         const env = { ...process.env, SECRET: secretPath };
         const { ended, ...job } = startJob({ command, directory, env, secretPath });
-        const saved = { ...job, secretPath, action: 'patch' as const, version: '1.0.1', startedAt: 0 };
+        const saved = { ...job, secretPath, release: null, version: '1.0.1', startedAt: 0 };
         const during = await jobStatus(saved);
         await ended;
         const status = await jobStatus(saved);
@@ -108,7 +139,7 @@ describe('a deploy job', () => {
         const { ended, ...job } = startJob({ command, directory, env: process.env, secretPath: null });
         process.kill(-job.pid, 'SIGKILL');
         await ended;
-        const base = { secretPath: null, action: 'patch' as const, version: '1.0.1', startedAt: 0 };
+        const base = { secretPath: null, release: null, version: '1.0.1', startedAt: 0 };
         const saved = { ...job, ...base };
         expect(await jobStatus(saved)).toBe('interrupted');
     });

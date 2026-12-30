@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { APK_PATH, UPDATES_ASSETS_PATH, UPDATES_MANIFEST_PATH } from '@lustre/shared';
+import { APK_PATH, UPDATES_ASSETS_PATH, UPDATES_MANIFEST_PATH, WS_EVENT, WS_PATH } from '@lustre/shared';
+import { startMinAppJob } from '../src/background/minApp.job.ts';
 import { config } from '../src/config.ts';
 import { startTestServer, type TestServer } from './helpers/trpc.ts';
 
@@ -111,6 +112,60 @@ describe('release.latestApk', () => {
         await publishApk();
         await put('android/lustre.apk', 'PK-the-previous-apk-which-is-longer');
         expect(await server.client.release.latestApk.query()).toBeNull();
+    });
+});
+
+describe('the required app version', () => {
+    async function publishRequired(minApp: string): Promise<void> {
+        const metadata = { versionCode: 2, version: '1.10.0', size: APK_BYTES.length, minApp };
+        await put('android/latest.json', JSON.stringify(metadata));
+    }
+
+    async function minApp(): Promise<string> {
+        const info = await server.client.version.query();
+        return info.minApp;
+    }
+
+    test('comes from the published APK, once it can be downloaded', async () => {
+        await publishRequired('1.10.0');
+        expect(await minApp()).toBe('0.0.0');
+        await put('android/lustre.apk', APK_BYTES);
+        expect(await minApp()).toBe('1.10.0');
+    });
+
+    test('never lowers the one in the config', async () => {
+        const previous = config.MIN_APP_VERSION;
+        config.MIN_APP_VERSION = '1.9.0';
+        await publishApk();
+        expect(await minApp()).toBe('1.9.0');
+        await publishRequired('1.8.0');
+        expect(await minApp()).toBe('1.9.0');
+        await publishRequired('1.10.0');
+        expect(await minApp()).toBe('1.10.0');
+        config.MIN_APP_VERSION = previous;
+    });
+
+    test('is announced to open phones when it changes, and only then', async () => {
+        const events: string[] = [];
+        const socket = new WebSocket(`${server.baseUrl.replace('http', 'ws')}${WS_PATH}`);
+        socket.onmessage = (message) => {
+            const frame = JSON.parse(String(message.data));
+            if (frame.type === 'event') events.push(frame.event);
+        };
+        await new Promise((resolve) => {
+            socket.onopen = resolve;
+        });
+
+        await publishApk();
+        const job = startMinAppJob();
+        await job.check();
+        await publishRequired('1.10.0');
+        await job.check();
+        await job.check();
+        await Bun.sleep(50);
+        job.stop();
+        socket.close();
+        expect(events).toEqual([WS_EVENT.APP_REQUIRED]);
     });
 });
 

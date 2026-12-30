@@ -5,26 +5,32 @@ import { DATA_DIR, DATABASE_PATH, REPO_ROOT } from '../config.ts';
 import { ConflictError } from '../errors.ts';
 import { deployBlockers, retryBlockers } from './blockers.ts';
 import { type ChangelogSection, cutVersion, parseChangelog, pendingSections } from './changelog.ts';
+import { type CustomLimits, customRefusal } from './customVersion.ts';
 import { type Checkout, readCheckout } from './git.ts';
 import { type DeployStatus, jobStatus, readLog, startJob, stopJob } from './job.ts';
-import { type DeployAction, SHIP_ARGS } from './kinds.ts';
+import { type Release, shipArgs } from './kinds.ts';
 import { hasPasswordFile, PASSWORD_VARIABLE, removePasswordFile, writePasswordFile } from './password.ts';
 import { DeployStore, type SavedDeploy } from './store.ts';
-import { type DeployOption, onlyCutVersion, readOptions } from './versions.ts';
+import { type DeployOption, type NextRelease, onlyCutVersion, readNextRelease } from './versions.ts';
 
 const store = new DeployStore(DATABASE_PATH);
+const NOTHING_NEXT: NextRelease = { apk: false, options: [] };
 let starting = false;
 
 interface DeployPlan {
     checkout: Checkout;
     entries: string[];
+    /** Whether this goes out as an APK or over the air. */
+    apk: boolean;
     options: DeployOption[];
+    custom: CustomLimits;
     blockers: string[];
     passwordNeeded: boolean;
 }
 
 interface DeployRun {
-    action: DeployAction;
+    /** Null sends the newest release again. */
+    release: Release | null;
     version: string;
     startedAt: number;
     status: DeployStatus;
@@ -32,7 +38,8 @@ interface DeployRun {
 }
 
 interface DeployRequest {
-    action: DeployAction;
+    /** Null sends the newest release again. */
+    release: Release | null;
     /** What the page said would ship. */
     version: string;
     password: string | null;
@@ -53,15 +60,17 @@ async function readPlan(): Promise<DeployPlan> {
     ]);
     const sections = await readSections(checkout);
     const entries = sections.flatMap((section) => section.entries);
-    const possible = checkout.released ? [] : await readOptions();
+    const next = checkout.released ? NOTHING_NEXT : await readNextRelease();
     const cut = cutVersion(sections);
-    const options = possible.map((option) => onlyCutVersion(option, cut));
+    const options = next.options.map((option) => onlyCutVersion(option, cut));
     const blockers = deployBlockers({ checkout, clinics: clinics.length, entries: entries.length });
-    return { checkout, entries, options, blockers, passwordNeeded: !passwordFile };
+    const lowest = next.options.find((option) => option.bump === 'patch')?.version ?? null;
+    const custom = { lowest, cut };
+    return { checkout, entries, apk: next.apk, options, custom, blockers, passwordNeeded: !passwordFile };
 }
 
-async function expectedVersion(action: DeployAction): Promise<string> {
-    if (action === 'retry') {
+async function expectedVersion({ release, version }: DeployRequest): Promise<string> {
+    if (!release) {
         const [checkout, clinics] = await Promise.all([readCheckout(), listClinics()]);
         const [blocker] = retryBlockers(checkout, clinics.length);
         if (blocker) throw new ConflictError(blocker);
@@ -69,10 +78,19 @@ async function expectedVersion(action: DeployAction): Promise<string> {
         return checkout.lastRelease;
     }
 
-    const { checkout, blockers, options } = await readPlan();
+    const { checkout, blockers, apk, options, custom } = await readPlan();
     if (checkout.released) throw new ConflictError('This commit is already released.');
     if (blockers[0]) throw new ConflictError(blockers[0]);
-    const option = options.find((entry) => entry.kind === action);
+    if (apk !== release.apk) {
+        const carrier = apk ? 'as a new APK' : 'over the air';
+        throw new ConflictError(`This would now go out ${carrier}. Refresh the page.`);
+    }
+    if (release.bump === 'custom') {
+        const refusal = customRefusal(version, custom);
+        if (refusal) throw new ConflictError(refusal);
+        return version;
+    }
+    const option = options.find((entry) => entry.bump === release.bump);
     if (!option?.version) throw new ConflictError(option?.refusal ?? 'This cannot ship now.');
     return option.version;
 }
@@ -89,12 +107,13 @@ async function finishUp(ended: Promise<number>, secretPath: string | null): Prom
     }
 }
 
-async function launch({ action, version, password }: DeployRequest): Promise<void> {
+async function launch(request: DeployRequest): Promise<void> {
+    const { release, version, password } = request;
     const saved = store.read();
     if (saved && (await jobStatus(saved)) === 'running') {
         throw new ConflictError('A deploy is already running.');
     }
-    const expected = await expectedVersion(action);
+    const expected = await expectedVersion(request);
     if (expected !== version) {
         throw new ConflictError(`This would now ship ${expected}, not ${version}. Refresh the page.`);
     }
@@ -104,13 +123,13 @@ async function launch({ action, version, password }: DeployRequest): Promise<voi
 
     const secretPath = password ? await writePasswordFile(password) : null;
     const env = secretPath ? { ...process.env, [PASSWORD_VARIABLE]: secretPath } : process.env;
-    const command = ['bun', 'scripts/ship.ts', ...SHIP_ARGS[action]];
+    const command = ['bun', 'scripts/ship.ts', ...shipArgs(release, version)];
     let started: number | null = null;
     try {
         const job = startJob({ command, directory: join(DATA_DIR, 'deploys'), env, secretPath });
         const { pid, logPath, exitPath, ended } = job;
         started = pid;
-        store.save({ pid, logPath, exitPath, secretPath, action, version, startedAt: Date.now() });
+        store.save({ pid, logPath, exitPath, secretPath, release, version, startedAt: Date.now() });
         void finishUp(ended, secretPath);
     } catch (error) {
         // A deploy nobody can see must not go on.
@@ -121,10 +140,10 @@ async function launch({ action, version, password }: DeployRequest): Promise<voi
 }
 
 async function describeRun(saved: SavedDeploy): Promise<DeployRun> {
-    const { action, version, startedAt, logPath } = saved;
+    const { release, version, startedAt, logPath } = saved;
     const status = await jobStatus(saved);
     const log = await readLog(logPath);
-    return { action, version, startedAt, status, log };
+    return { release, version, startedAt, status, log };
 }
 
 export const deployService = {

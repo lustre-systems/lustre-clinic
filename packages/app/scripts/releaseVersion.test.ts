@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
+    type Bump,
     formatVersion,
-    nextApkVersion,
-    nextUpdateVersion,
+    isAboveAll,
+    nextVersion,
     parseVersion,
     tagFor,
     type Version,
@@ -32,54 +33,35 @@ describe('parseVersion', () => {
     });
 });
 
-describe('nextApkVersion', () => {
+describe('nextVersion', () => {
+    const next = (released: (string | null | undefined)[], bump: Bump) =>
+        formatVersion(nextVersion(released, bump));
+
     test('starts at 1.0.0', () => {
-        expect(formatVersion(nextApkVersion([]))).toBe('1.0.0');
-        expect(formatVersion(nextApkVersion([null, undefined, 'not-a-tag']))).toBe('1.0.0');
+        expect(next([], 'patch')).toBe('1.0.0');
+        expect(next([null, undefined, 'not-a-tag'], 'major')).toBe('1.0.0');
     });
 
-    test('is one minor above the highest release, update or APK', () => {
-        expect(formatVersion(nextApkVersion(['v1.0.0', 'v1.0.3', 'v1.1.0', 'v1.1.2']))).toBe('1.2.0');
+    test('counts on from the highest release, update or APK', () => {
+        const released = ['v1.0.0', 'v1.1.2', 'v1.0.3', undefined, 'v1.1.0'];
+        expect(next(released, 'patch')).toBe('1.1.3');
+        expect(next(released, 'minor')).toBe('1.2.0');
+        expect(next(released, 'major')).toBe('2.0.0');
     });
 
     test('compares numbers, not strings', () => {
-        expect(formatVersion(nextApkVersion(['v1.9.0', 'v1.10.0', 'v1.2.0']))).toBe('1.11.0');
+        expect(next(['v1.9.0', 'v1.10.0', 'v1.2.0'], 'minor')).toBe('1.11.0');
     });
 
-    test('takes the staged APK into account when there are no tags', () => {
-        expect(formatVersion(nextApkVersion(['1.0.0']))).toBe('1.1.0');
+    test('a picked version has to be above everything released', () => {
+        const released = ['v1.13.1', 'v1.9.0', undefined];
+        expect(isAboveAll(v('1.20.0'), released)).toBe(true);
+        expect(isAboveAll(v('1.13.1'), released)).toBe(false);
+        expect(isAboveAll(v('1.12.9'), released)).toBe(false);
+        expect(next([...released, 'v1.20.0'], 'patch')).toBe('1.20.1');
     });
 
-    test('starts a new major line on request', () => {
-        expect(formatVersion(nextApkVersion(['v1.4.2'], true))).toBe('2.0.0');
-        expect(formatVersion(nextApkVersion([], true))).toBe('1.0.0');
-    });
-});
-
-describe('nextUpdateVersion', () => {
-    test('the first update on an APK is patch 1', () => {
-        expect(formatVersion(nextUpdateVersion(v('1.4.0'), []))).toBe('1.4.1');
-        expect(formatVersion(nextUpdateVersion(v('1.4.0'), ['v1.4.0']))).toBe('1.4.1');
-    });
-
-    test('counts on from the highest update on the same line', () => {
-        expect(formatVersion(nextUpdateVersion(v('1.4.0'), ['v1.4.1', '1.4.3', 'v1.4.2']))).toBe('1.4.4');
-    });
-
-    test('ignores what came before the APK, and other majors', () => {
-        expect(formatVersion(nextUpdateVersion(v('1.4.0'), ['v1.3.9', 'v2.4.7']))).toBe('1.4.1');
-    });
-
-    test('counts on from an update that moved the minor', () => {
-        expect(formatVersion(nextUpdateVersion(v('1.5.0'), ['v1.5.1', 'v1.6.0']))).toBe('1.6.1');
-    });
-
-    test('a minor update is one minor above everything since the APK, at patch 0', () => {
-        expect(formatVersion(nextUpdateVersion(v('1.5.0'), ['v1.5.1', 'v1.5.2'], true))).toBe('1.6.0');
-        expect(formatVersion(nextUpdateVersion(v('1.5.0'), ['v1.6.0', 'v1.6.3'], true))).toBe('1.7.0');
-    });
-
-    test('an update published before versioning does not count', () => {
-        expect(formatVersion(nextUpdateVersion(v('1.0.0'), [null, undefined]))).toBe('1.0.1');
+    test('counts on from an update that moved the major', () => {
+        expect(next(['v1.4.0', 'v2.0.0'], 'patch')).toBe('2.0.1');
     });
 });
