@@ -8,6 +8,8 @@ listed.
 
 ## [Unreleased]
 
+- "Which tooth?" is now a drawing of the mouth instead of a grid of codes. Tap a tooth, or slide a finger across them, and the code and its full name show in the middle; "Continue with UL6" confirms it. An Adult / Baby switch changes to the baby teeth. The patient's right is always on the left of the screen, in Arabic too.
+
 ## [1.13.1] - 2026-12-18
 
 - "Use this phone only" and restoring from Google Drive work again. In 1.13.0 they did nothing on a phone, and the clinic already on it was not touched.
