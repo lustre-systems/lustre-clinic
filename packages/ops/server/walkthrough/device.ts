@@ -43,8 +43,8 @@ export class Device {
         return run(['adb', '-s', this.serial, ...args]);
     }
 
-    private async shell(command: string, timeoutMs?: number): Promise<string> {
-        const result = await run(['adb', '-s', this.serial, 'shell', command], { timeoutMs });
+    private async shell(command: string): Promise<string> {
+        const result = await this.adb('shell', command);
         if (result.exitCode !== 0) {
             throw new UpstreamError(`Waydroid: ${result.stderr.trim() || result.stdout.trim() || command}`);
         }
@@ -95,8 +95,15 @@ export class Device {
 
     /** Records the screen while `scene` plays, then saves the video to `path`. */
     async record(path: string, scene: () => Promise<void>): Promise<void> {
-        const command = `screenrecord --bit-rate 6000000 ${REMOTE_VIDEO}`;
-        const recording = this.shell(command, RECORD_TIMEOUT_MS);
+        const command = [
+            'adb',
+            '-s',
+            this.serial,
+            'shell',
+            `screenrecord --bit-rate 6000000 ${REMOTE_VIDEO}`,
+        ];
+        // run() reports a failure in its result, so a scene that fails first leaves no unhandled rejection.
+        const recording = run(command, { timeoutMs: RECORD_TIMEOUT_MS });
         try {
             await Bun.sleep(POLL_MS);
             await scene();
@@ -104,7 +111,10 @@ export class Device {
             // SIGINT lets it finish the file.
             await this.adb('shell', 'pkill -INT screenrecord');
         }
-        await recording;
+        const recorded = await recording;
+        if (recorded.exitCode !== 0) {
+            throw new UpstreamError(`Could not record the screen: ${recorded.stderr.trim() || 'timed out'}`);
+        }
         const pulled = await this.adb('pull', REMOTE_VIDEO, path);
         await this.adb('shell', `rm -f ${REMOTE_VIDEO}`);
         if (pulled.exitCode !== 0)
