@@ -21,6 +21,7 @@ import {
 import { useT } from '../../i18n';
 import { border, color, radius, size, space, Text } from '../../theme';
 import { dateKey, formatMonth, todayKey } from '../day/time';
+import { RecordRequirements } from '../requirements/components/RecordRequirements';
 import { branchLabelOf } from './branches';
 import { CustomAnswerRow } from './components/CustomAnswerRow';
 import { HistoryRow } from './components/HistoryRow';
@@ -219,6 +220,8 @@ export function PatientRecordScreen({
                                 onOldVisit ?? (() => setToast('Old visit is not wired up from here yet.'))
                             }
                         />
+
+                        <RecordRequirements patient={patient} />
 
                         {wide ? null : owes}
 

@@ -31,11 +31,14 @@ import {
 } from '../../components/ui';
 import { useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
+import { useUnsaved } from '../../shell/unsaved';
 import { useBackHandler } from '../../shell/useBackHandler';
 import { useRole } from '../../shell/useRole';
 import { color, radius, size, space, Text } from '../../theme';
+import { type PickedName, toChoices } from '../requirements/choices';
 
 import { CategoryIcon, EditIcon, HideIcon, PlusIcon } from './components/icons';
+import { NeededBefore } from './components/NeededBefore';
 import { Pane } from './components/Pane';
 import { ErrorState, SkeletonRows } from './components/QueryStates';
 import { errorText } from './data/errors';
@@ -427,7 +430,10 @@ function ProcedureEditor({
     const t = useT();
     const trpc = useTRPC();
     const queryClient = useQueryClient();
-    const onProcedureWritten = () => queryClient.invalidateQueries(trpc.procedure.pathFilter());
+    const onProcedureWritten = async () => {
+        await queryClient.invalidateQueries(trpc.procedure.pathFilter());
+        await queryClient.invalidateQueries(trpc.requirement.pathFilter());
+    };
 
     const [name, setName] = useState(procedure?.name ?? '');
     const [price, setPrice] = useState(procedure ? String(Math.round(procedure.defaultPrice / 100)) : '');
@@ -437,6 +443,7 @@ function ProcedureEditor({
     const [toothSpecific, setToothSpecific] = useState(procedure?.isToothSpecific ?? false);
     const [hasQuantity, setHasQuantity] = useState(procedure?.hasQuantity ?? false);
     const [isCheckup, setIsCheckup] = useState(procedure?.isCheckup ?? false);
+    const [needed, setNeeded] = useState<PickedName[]>(procedure?.requirements ?? []);
     const [submitted, setSubmitted] = useState(false);
     const [confirming, setConfirming] = useState(false);
 
@@ -450,6 +457,9 @@ function ProcedureEditor({
     const update = useMutation(trpc.procedure.update.mutationOptions({ onSuccess: onProcedureWritten }));
 
     const write = usePendingAction((job: () => Promise<unknown>) => job());
+    useUnsaved([name, price, cost, parentId, toothSpecific, hasQuantity, isCheckup, needed], {
+        busy: write.pending,
+    });
 
     const nameError = submitted && name.trim() === '' ? 'A procedure needs a name.' : undefined;
     const saving = write.pending && !confirming;
@@ -469,6 +479,7 @@ function ProcedureEditor({
             hasQuantity,
             isToothSpecific: toothSpecific,
             isCheckup,
+            ...(isCategory ? {} : { requirements: toChoices(needed) }),
         };
 
         write.run(async () => {
@@ -489,6 +500,7 @@ function ProcedureEditor({
                         hasQuantity: details.hasQuantity,
                         isToothSpecific: details.isToothSpecific,
                         isCheckup: details.isCheckup,
+                        requirements: details.requirements,
                     },
                 });
                 onSaved(t('{category} added', { category: newCategory }));
@@ -626,6 +638,10 @@ function ProcedureEditor({
                         onChange={setIsCheckup}
                     />
                 </Card>
+            )}
+
+            {isCategory ? null : (
+                <NeededBefore procedure={name} picked={needed} onChange={setNeeded} disabled={busy} />
             )}
 
             {procedure ? (

@@ -35,6 +35,12 @@ export const PatientIcon = icon(GLYPH.patient);
 
 export const LabIcon = icon(GLYPH.lab, { width: 2 });
 
+export const RequirementIcon = icon(GLYPH.requirement, { width: 2 });
+
+export const BellIcon = icon(GLYPH.reminders, { width: 2 });
+
+export const SearchIcon = icon(GLYPH.search, { width: 2 });
+
 export const ChairIcon = icon(GLYPH.procedure, { width: 2 });
 
 export const PaymentIcon = icon(GLYPH.money, { width: 2.2 });

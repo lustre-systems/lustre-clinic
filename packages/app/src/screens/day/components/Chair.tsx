@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Dot } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { border, color, radius, shadow, size, space, Text } from '../../../theme';
+import { NotDoneLine } from '../../requirements/components/NotDoneLine';
 import { slotProgress } from '../chair';
 import type { Appointment } from '../data';
 import { formatDuration, formatSpan, minutesOfDay, time12 } from '../time';
@@ -170,6 +171,8 @@ export function ChairCard({
                     </Text>
                 </View>
             </Pressable>
+
+            <NotDoneLine requirements={appointment.requirements} />
 
             {kind === 'chair' ? (
                 <>

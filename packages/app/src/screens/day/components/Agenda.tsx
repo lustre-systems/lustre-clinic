@@ -30,7 +30,7 @@ import {
     ProcedureIcon,
     WaitingIcon,
 } from './icons';
-import { LabTag } from './LabWork';
+import { WaitingTag, waitingLabels } from './WaitingTag';
 
 export type AgendaRowProps = {
     appointment: Appointment;
@@ -136,7 +136,7 @@ function RowBody({
                 `${time} ${meridiem}`,
                 appointment.patient.name,
                 statusLabel(appointment.status, inChair),
-                ...(appointment.labStatus === 'pending' ? [t('Lab not back yet')] : []),
+                ...waitingLabels(appointment, t),
             ].join(', ')}
             accessibilityState={{ selected }}
             onPress={onPress}
@@ -174,7 +174,7 @@ function RowBody({
                     >
                         {appointment.patient.name}
                     </Text>
-                    <LabTag status={appointment.labStatus} />
+                    <WaitingTag appointment={appointment} />
                 </View>
 
                 <View style={styles.meta}>

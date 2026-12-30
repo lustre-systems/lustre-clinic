@@ -24,13 +24,17 @@ export interface TemplateDraft {
     canSave: boolean;
 }
 
-export function templateDraft(draft: string | null, saved: string | undefined): TemplateDraft {
+export function templateDraft(
+    draft: string | null,
+    saved: string | undefined,
+    max = TEMPLATE_MAX,
+): TemplateDraft {
     const text = draft ?? saved ?? '';
-    const over = text.length - TEMPLATE_MAX;
+    const over = text.length - max;
 
     const issue =
         over > 0
-            ? `Too long by ${over} ${over === 1 ? 'character' : 'characters'}. The message has to fit ${TEMPLATE_MAX}.`
+            ? `Too long by ${over} ${over === 1 ? 'character' : 'characters'}. The message has to fit ${max}.`
             : text.trim() === ''
               ? 'The message cannot be empty.'
               : null;

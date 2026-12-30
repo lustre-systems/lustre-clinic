@@ -18,6 +18,7 @@ import { useT } from '../../../i18n';
 import { useHideTabs } from '../../../shell/tabsHidden';
 import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, radius, size, space, Text } from '../../../theme';
+import { cancelNotice } from '../../requirements/copy';
 import { bookingActions } from '../actions';
 import {
     dayLabel,
@@ -839,7 +840,7 @@ export function BookingScreen({
             <ConfirmSheet
                 visible={confirmingCancel}
                 title="Cancel this appointment?"
-                body="The slot goes back on the day and the patient keeps their record. Nothing is deleted."
+                body={cancelNotice(rescheduling?.requirements, t)}
                 detail={
                     cancel.error ? (
                         <Callout tone="warning" title={describeError(cancel.error).title}>

@@ -1,6 +1,6 @@
 import { type FaqAudience, type FaqFilter, visibleTo } from './faq';
 
-export type WhatsNewArt = 'selfFill' | 'expenses' | 'faq';
+export type WhatsNewArt = 'selfFill' | 'expenses' | 'faq' | 'requirements';
 
 export type WhatsNewSlide = {
     id: string;
@@ -19,6 +19,34 @@ export type WhatsNewRelease = {
 export type ShownSlide = WhatsNewSlide & { version: string };
 
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
+    {
+        version: '1.14.0',
+        slides: [
+            {
+                id: 'requirements',
+                audience: 'everyone',
+                art: 'requirements',
+                title: 'What a patient needs before a procedure',
+                steps: [
+                    'Reminders › Requirements lists who still has to be told about a test, an X-ray or a form. WhatsApp opens with the message written.',
+                    'A visit shows what is not done, on the day and at check-in. You can always check in anyway.',
+                    'Tap Requirements on a patient’s record to add one or mark it done.',
+                ],
+                faqId: 'requirements',
+            },
+            {
+                id: 'requirements-setup',
+                audience: 'doctor',
+                art: 'requirements',
+                title: 'Set what each procedure needs',
+                steps: [
+                    'In Settings › Procedures & prices, open a procedure and add to Needed before it.',
+                    'Patients get those as Pending when the procedure is planned or booked.',
+                ],
+                faqId: 'requirements-setup',
+            },
+        ],
+    },
     {
         version: '1.13.0',
         slides: [

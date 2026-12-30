@@ -18,6 +18,10 @@ import { useT } from '../../../i18n';
 import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import { PastVisits } from '../../patients/components/PatientGlimpse';
+import { RequirementsCard } from '../../requirements/components/RequirementsCard';
+import { RequirementsSheet } from '../../requirements/components/RequirementsSheet';
+import { cancelNotice, noShowNotice } from '../../requirements/copy';
+import { useRequirementWrites } from '../../requirements/useRequirementWrites';
 import { bookingActions } from '../actions';
 import {
     type Appointment,
@@ -90,7 +94,10 @@ export function AppointmentDetailSheet({
     );
 
     const labWriting = setNeedsLab.pending || labReady.pending;
-    const writing = awaitPayment.pending || cancel.pending || noShow.pending || labWriting;
+    const requirementWrites = useRequirementWrites();
+    const [listing, setListing] = useState(false);
+    const writing =
+        awaitPayment.pending || cancel.pending || noShow.pending || labWriting || requirementWrites.pending;
     useUnsaved(false, { busy: writing });
     const writeError = awaitPayment.error ?? cancel.error ?? noShow.error;
     const labError = setNeedsLab.error ?? labReady.error;
@@ -103,6 +110,7 @@ export function AppointmentDetailSheet({
 
     function close() {
         setConfirming(null);
+        setListing(false);
         onClose();
     }
 
@@ -127,32 +135,10 @@ export function AppointmentDetailSheet({
               onOpenRecord(appointment);
           };
 
-    const main = (
+    // With requirements the card is longer, and its buttons come down level with the side tabs.
+    const hasRequirements = (appointment.requirements ?? []).length > 0;
+    const controls = (
         <>
-            <View style={styles.headline}>
-                <StatusPill status={appointment.status} inChair={inChair} withDot />
-                {appointment.channel === 'walk_in' ? <Tag tone="muted">WALK-IN</Tag> : null}
-                <Text variant="footnote" script="mono" weight="medium" tone="muted">
-                    {t('Patient #{ref}', { ref: appointment.patient.ref })}
-                </Text>
-            </View>
-
-            <View style={styles.facts}>
-                {wide ? (
-                    <PlanTiles procedures={appointment.procedures} minutes={appointment.durationMinutes} />
-                ) : (
-                    <Text variant="headline" weight="semibold">
-                        {planLine(appointment.procedures) ??
-                            t('Nothing planned — it will be decided in the chair.')}
-                    </Text>
-                )}
-                {appointment.note ? (
-                    <Text variant="subhead" tone="ink2">
-                        {appointment.note}
-                    </Text>
-                ) : null}
-            </View>
-
             <LabPanel
                 status={labStatus}
                 editable={appointment.status === 'booked'}
@@ -210,6 +196,44 @@ export function AppointmentDetailSheet({
             />
         </>
     );
+
+    const main = (
+        <>
+            <View style={styles.headline}>
+                <StatusPill status={appointment.status} inChair={inChair} withDot />
+                {appointment.channel === 'walk_in' ? <Tag tone="muted">WALK-IN</Tag> : null}
+                <Text variant="footnote" script="mono" weight="medium" tone="muted">
+                    {t('Patient #{ref}', { ref: appointment.patient.ref })}
+                </Text>
+            </View>
+
+            <View style={styles.facts}>
+                {wide ? (
+                    <PlanTiles procedures={appointment.procedures} minutes={appointment.durationMinutes} />
+                ) : (
+                    <Text variant="headline" weight="semibold">
+                        {planLine(appointment.procedures) ??
+                            t('Nothing planned — it will be decided in the chair.')}
+                    </Text>
+                )}
+                {appointment.note ? (
+                    <Text variant="subhead" tone="ink2">
+                        {appointment.note}
+                    </Text>
+                ) : null}
+            </View>
+
+            <RequirementsCard
+                requirements={appointment.requirements}
+                writes={requirementWrites}
+                busy={writing}
+                onChanged={onChanged}
+                onOpen={() => setListing(true)}
+            />
+
+            {hasRequirements ? <BesideTabs>{controls}</BesideTabs> : controls}
+        </>
+    );
     const past =
         wide && !confirming ? (
             <BesideTabs>
@@ -223,52 +247,60 @@ export function AppointmentDetailSheet({
         ) : null;
 
     return (
-        <SidePanel
-            visible={visible}
-            onClose={close}
-            onClosed={onClosed}
-            dismissable={!writing}
-            title={appointment.patient.name}
-            subtitle={`${span} · ${t('{minutes} min', { minutes: appointment.durationMinutes })}`}
-            onTitlePress={openRecord}
-            heading={
-                <DetailHeading
-                    key={appointment.patient.id}
-                    patient={appointment.patient}
-                    line={`${relativeDayLabel(dateKey(appointment.startsAt))} · ${span}`}
-                    onOpenRecord={openRecord}
-                />
-            }
-            titleAccessibilityLabel={t("Open {name}'s record", { name: appointment.patient.name })}
-            testID="appointment-detail"
-            footer={
-                confirming ? null : (
-                    <PrimaryAction
-                        appointment={appointment}
-                        visit={visit.data ?? null}
-                        visitLoading={visit.status === 'loading'}
-                        checkingIn={false}
-                        onCheckIn={() => {
-                            close();
-                            onCheckIn(appointment);
-                        }}
-                        onCheckOut={(loaded) => onCheckOut(appointment, loaded)}
+        <>
+            <SidePanel
+                visible={visible}
+                onClose={close}
+                onClosed={onClosed}
+                dismissable={!writing}
+                title={appointment.patient.name}
+                subtitle={`${span} · ${t('{minutes} min', { minutes: appointment.durationMinutes })}`}
+                onTitlePress={openRecord}
+                heading={
+                    <DetailHeading
+                        key={appointment.patient.id}
+                        patient={appointment.patient}
+                        line={`${relativeDayLabel(dateKey(appointment.startsAt))} · ${span}`}
+                        onOpenRecord={openRecord}
                     />
-                )
-            }
-        >
-            {roomy ? (
-                <View style={styles.columns}>
-                    <View style={styles.column}>{main}</View>
-                    <View style={[styles.column, styles.second]}>{past}</View>
-                </View>
-            ) : (
-                <>
-                    {main}
-                    {past}
-                </>
-            )}
-        </SidePanel>
+                }
+                titleAccessibilityLabel={t("Open {name}'s record", { name: appointment.patient.name })}
+                testID="appointment-detail"
+                footer={
+                    confirming ? null : (
+                        <PrimaryAction
+                            appointment={appointment}
+                            visit={visit.data ?? null}
+                            visitLoading={visit.status === 'loading'}
+                            checkingIn={false}
+                            onCheckIn={() => {
+                                close();
+                                onCheckIn(appointment);
+                            }}
+                            onCheckOut={(loaded) => onCheckOut(appointment, loaded)}
+                        />
+                    )
+                }
+            >
+                {roomy ? (
+                    <View style={styles.columns}>
+                        <View style={styles.column}>{main}</View>
+                        <View style={[styles.column, styles.second]}>{past}</View>
+                    </View>
+                ) : (
+                    <>
+                        {main}
+                        {past}
+                    </>
+                )}
+            </SidePanel>
+            <RequirementsSheet
+                visible={visible && listing}
+                patient={appointment.patient}
+                onClose={() => setListing(false)}
+                onChanged={onChanged}
+            />
+        </>
     );
 }
 
@@ -380,12 +412,8 @@ function SecondaryActions({
                 </Text>
                 <Text variant="subhead" tone="muted" style={styles.confirmBody}>
                     {isCancel
-                        ? t(
-                              'The slot goes back on the day and the patient keeps their record. Nothing is deleted.',
-                          )
-                        : t(
-                              'They did not come. The slot goes back on the day and the visit is left unbooked.',
-                          )}
+                        ? cancelNotice(appointment.requirements, t)
+                        : noShowNotice(appointment.requirements, t)}
                 </Text>
                 <View style={styles.confirmRow}>
                     <Button
