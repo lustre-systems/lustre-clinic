@@ -17,7 +17,7 @@ test('updates go in their group, and ones whose versions moved on are unsorted',
     const advice = {
         at: 1,
         plans: '',
-        versions: { a: current(0), b: current(1), c: 'c@1.5.0' },
+        versions: { a: current(0), b: current(1), c: 'c@1.0.0>1.5.0' },
         items: [item('a', 'safe'), item('b', 'breaks'), item('c', 'later')],
     };
 

@@ -2,8 +2,10 @@ import { DATABASE_PATH, PLANS_PATH } from '../config.ts';
 import { readAudit, type VulnerablePackage } from '../dependencies/audit.ts';
 import { readUpdates } from '../dependencies/updates.ts';
 import { type VersionChange, versionKey } from '../dependencies/versions.ts';
+import { UpstreamError } from '../errors.ts';
 import { run } from '../run.ts';
 import { askClaude } from './claude.ts';
+import { coversEachOnce } from './match.ts';
 import { advicePrompt, type Candidate } from './prompt.ts';
 import { AdviceStore, type SavedAdvice } from './store.ts';
 
@@ -62,6 +64,10 @@ async function createAdvice(): Promise<SavedAdvice> {
     const today = new Date().toISOString().slice(0, 10);
     const prompt = advicePrompt(candidates, plans, today);
     const advice = await askClaude(prompt);
+    const branches = candidates.map((candidate) => candidate.branch);
+    if (!coversEachOnce(advice.items, branches)) {
+        throw new UpstreamError('Claude did not sort every update. Sort again.');
+    }
     return { ...advice, at: Date.now(), plans, versions };
 }
 

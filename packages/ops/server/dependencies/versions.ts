@@ -38,6 +38,6 @@ export function versionChange(name: string, current: string, target: string): Ve
 }
 
 export function versionKey(changes: VersionChange[]): string {
-    const parts = changes.map((change) => `${change.name}@${change.to}`);
+    const parts = changes.map((change) => `${change.name}@${change.from}>${change.to}`);
     return parts.sort().join(' ');
 }

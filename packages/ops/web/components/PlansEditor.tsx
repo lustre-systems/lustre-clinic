@@ -44,6 +44,7 @@ export function PlansEditor({ plans }: { plans: string }) {
                     id="plans"
                     rows={10}
                     value={draft}
+                    disabled={save.isPending}
                     onChange={(event) => setDraft(event.target.value)}
                     className="mb-3 block w-full rounded-2xl bg-surface2 p-4"
                 />

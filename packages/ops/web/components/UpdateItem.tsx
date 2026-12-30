@@ -1,10 +1,11 @@
+import type { AdviceItem } from '../../server/advice/match.ts';
 import { OpenPullRequest } from './OpenPullRequest.tsx';
 import { Badge, ExternalLink } from './ui.tsx';
-import type { AdviceItem, UpdateRow } from './updateGroups.ts';
+import type { UpdateRow } from './updateGroups.ts';
 import { mainChange, VersionArrow, VersionChanges } from './VersionChanges.tsx';
 
 function isWebPage(url: string): boolean {
-    return /^https?:\/\//.test(url);
+    return URL.canParse(url) && /^https?:\/\//.test(url);
 }
 
 function Reasons({ item }: { item: AdviceItem }) {

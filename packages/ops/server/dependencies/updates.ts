@@ -24,9 +24,18 @@ export async function readUpdates(): Promise<Updates> {
     };
 }
 
-export async function requestUpdate(branch: string): Promise<void> {
+async function tickInIssue(branch: string): Promise<void> {
     // Read again first: Renovate rewrites the body, and a stale copy would undo its changes.
     const issue = await readDashboardIssue();
     const body = tickBranch(issue.body, branch);
     await writeIssueBody(issue.number, body);
+}
+
+let lastRequest: Promise<void> = Promise.resolve();
+
+// One at a time: each writes the whole issue body, so two at once would undo each other's tick.
+export function requestUpdate(branch: string): Promise<void> {
+    const request = lastRequest.then(() => tickInIssue(branch));
+    lastRequest = request.catch(() => undefined);
+    return request;
 }

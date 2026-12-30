@@ -1,4 +1,5 @@
 import { adviceService } from '../advice/advice.service.ts';
+import { adviceFor } from '../advice/match.ts';
 import { DATABASE_PATH } from '../config.ts';
 import { readUpdates, type Updates } from '../dependencies/updates.ts';
 import { ConflictError, NotFoundError, UpstreamError } from '../errors.ts';
@@ -37,13 +38,14 @@ async function startBatch(branches: string[]): Promise<void> {
 
     const [updates, { plans, advice }] = await Promise.all([readUpdates(), adviceService.state()]);
     const upgrades = branches.map((branch) => findUpgrade(branch, updates));
+    const items = upgrades.map((upgrade) => adviceFor(upgrade, advice)).filter((item) => item !== null);
     await fetchOrigin();
 
     const count = upgrades.length === 1 ? '1 update' : `${upgrades.length} updates`;
     const threadId = await startThread({
         title: `Upgrade and test ${count}`,
         branch: batchBranch(new Date()),
-        prompt: batchPrompt(upgrades, plans, advice?.items ?? []),
+        prompt: batchPrompt(upgrades, plans, items),
     });
     store.save(threadId);
 }

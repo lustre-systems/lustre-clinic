@@ -5,6 +5,13 @@ import type { HealthCheck } from './health.ts';
 
 const KEEP_MS = 30 * 86_400_000;
 
+// Keeps each clinic's newest answer whatever its age: lastAnswer() needs it for a clinic that stays offline.
+const PRUNE = `
+    DELETE FROM health_checks WHERE checked_at < ? AND (clinic, checked_at) NOT IN (
+        SELECT clinic, MAX(checked_at) FROM health_checks WHERE status != 'offline' GROUP BY clinic
+    )
+`;
+
 const SCHEMA = `
     CREATE TABLE IF NOT EXISTS health_checks (
         clinic TEXT NOT NULL,
@@ -35,7 +42,7 @@ export class ClinicStore {
             check.serverVersion,
             check.migration,
         ]);
-        this.db.run('DELETE FROM health_checks WHERE checked_at < ?', [check.checkedAt - KEEP_MS]);
+        this.db.run(PRUNE, [check.checkedAt - KEEP_MS]);
     }
 
     /** Newest first. */

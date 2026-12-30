@@ -1,4 +1,3 @@
-import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { REPO_ROOT } from '../config.ts';
@@ -6,6 +5,7 @@ import { gh } from '../gh.ts';
 
 const MIGRATIONS_DIR = join(REPO_ROOT, 'packages/server/src/db/migrations');
 
+const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string() })) });
 const releaseSchema = z.object({ tagName: z.string() });
 
 export interface Migration {
@@ -29,15 +29,19 @@ export async function readLatestRelease(): Promise<string> {
     return parseRelease(output);
 }
 
-/** Oldest first. Drizzle records the SHA-256 of each file, which is what health.check reports. */
+/**
+ * In the order Drizzle runs them, which is the journal's and not always the file numbers'. It records the
+ * SHA-256 of each file, which is what health.check reports.
+ */
 export async function readMigrations(): Promise<Migration[]> {
-    const names = await readdir(MIGRATIONS_DIR);
-    const files = names.filter((name) => name.endsWith('.sql')).sort();
+    const { entries } = journalSchema.parse(
+        await Bun.file(join(MIGRATIONS_DIR, 'meta/_journal.json')).json(),
+    );
     const migrations: Migration[] = [];
-    for (const file of files) {
-        const sql = await Bun.file(join(MIGRATIONS_DIR, file)).text();
+    for (const { tag } of entries) {
+        const sql = await Bun.file(join(MIGRATIONS_DIR, `${tag}.sql`)).text();
         const hash = new Bun.CryptoHasher('sha256').update(sql).digest('hex');
-        migrations.push({ name: file.replace('.sql', ''), hash });
+        migrations.push({ name: tag, hash });
     }
     return migrations;
 }

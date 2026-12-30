@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { WaitingUpdate } from '../../server/dependencies/renovate.ts';
 import { trpc } from '../trpc.ts';
+import { UPDATES_KEY } from '../updatesQuery.ts';
 import { Button, ErrorNote } from './ui.tsx';
 
 export function OpenPullRequest({ update }: { update: WaitingUpdate }) {
     const cache = useQueryClient();
     const request = useMutation(
         trpc.dependencies.requestUpdate.mutationOptions({
-            onSuccess: () => cache.invalidateQueries(trpc.dependencies.updates.queryFilter()),
+            onSuccess: () => cache.invalidateQueries({ queryKey: UPDATES_KEY }),
         }),
     );
     const label = update.requested ? 'Renovate PR requested' : 'Open a Renovate PR';

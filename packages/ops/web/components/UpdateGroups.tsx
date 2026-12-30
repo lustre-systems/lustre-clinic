@@ -39,16 +39,15 @@ interface UpdateGroupsProps {
 }
 
 export function UpdateGroups({ groups, state }: UpdateGroupsProps) {
-    // Only what was tapped is remembered, so sorting again moves the default ticks with it.
-    const [toggled, setToggled] = useState<string[]>([]);
+    // Only what was tapped is remembered. The rest follows its group, also after sorting again.
+    const [choices, setChoices] = useState<Record<string, boolean>>({});
     const { safe, breaks, later, unsorted } = groups;
     const shipNow = [...safe, ...breaks].map((row) => row.branch);
     const all = [...safe, ...breaks, ...later, ...unsorted].map((row) => row.branch);
-    const selected = all.filter((branch) => shipNow.includes(branch) !== toggled.includes(branch));
+    const selected = all.filter((branch) => choices[branch] ?? shipNow.includes(branch));
 
     function toggle(branch: string): void {
-        const others = toggled.filter((entry) => entry !== branch);
-        setToggled(toggled.includes(branch) ? others : [...toggled, branch]);
+        setChoices({ ...choices, [branch]: !selected.includes(branch) });
     }
 
     return (

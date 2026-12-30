@@ -8,6 +8,6 @@ export const queryClient = new QueryClient({
 });
 
 // Not batched: the audit takes seconds and would hold back everything sent with it.
-const client = createTRPCClient<AppRouter>({ links: [httpLink({ url: '/trpc' })] });
+export const client = createTRPCClient<AppRouter>({ links: [httpLink({ url: '/trpc' })] });
 
 export const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });

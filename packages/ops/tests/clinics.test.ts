@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseDetails, parseLicense } from '../server/clinics/details.ts';
 import { toClinics } from '../server/clinics/inventory.ts';
-import { describeMigration, parseRelease } from '../server/clinics/release.ts';
+import { describeMigration, parseRelease, readMigrations } from '../server/clinics/release.ts';
 import { ClinicStore } from '../server/clinics/store.ts';
 import { assertLocalRequest } from '../server/guard.ts';
 
@@ -76,6 +76,24 @@ test('the store keeps clinics apart and remembers the last answer of an offline 
     expect(store.recentChecks('one', 10).map((check) => check.status)).toEqual(['offline', 'online']);
     expect(store.lastAnswer('one')?.serverVersion).toBe('1.0.0');
     expect(store.details('one')).toBeNull();
+});
+
+test('an offline clinic keeps its last answer past the 30 days of history', () => {
+    const store = new ClinicStore(':memory:');
+    const day = 86_400_000;
+    store.addCheck('one', { checkedAt: 0, status: 'online', serverVersion: '0.9.0', migration: 'a' });
+    store.addCheck('one', { checkedAt: day, status: 'online', serverVersion: '1.0.0', migration: 'b' });
+    store.addCheck('one', { checkedAt: 40 * day, status: 'offline', serverVersion: null, migration: null });
+
+    expect(store.lastAnswer('one')?.serverVersion).toBe('1.0.0');
+    expect(store.recentChecks('one', 10)).toHaveLength(2);
+});
+
+test('migrations come in the order Drizzle runs them', async () => {
+    const migrations = await readMigrations();
+    const names = migrations.map((migration) => migration.name);
+    const quotedPrice = names.indexOf('0016_appointment_quoted_price');
+    expect(quotedPrice).toBe(names.indexOf('0020_ask_to_edit_on_finish') + 1);
 });
 
 test('only pages served by this app may call it', () => {

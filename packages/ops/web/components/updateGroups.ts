@@ -1,9 +1,9 @@
+import { type AdviceItem, adviceFor } from '../../server/advice/match.ts';
 import type { SavedAdvice } from '../../server/advice/store.ts';
 import type { UpdatePullRequest } from '../../server/dependencies/github.ts';
 import type { WaitingUpdate } from '../../server/dependencies/renovate.ts';
-import { type VersionChange, versionKey } from '../../server/dependencies/versions.ts';
+import type { VersionChange } from '../../server/dependencies/versions.ts';
 
-export type AdviceItem = SavedAdvice['items'][number];
 export type Group = AdviceItem['verdict'] | 'unsorted';
 
 export interface UpdateRow {
@@ -27,7 +27,6 @@ function toRows(pullRequests: UpdatePullRequest[], waiting: WaitingUpdate[]): Om
     return [...open, ...pending];
 }
 
-/** Advice written for other versions no longer counts, so that update is unsorted again. */
 export function groupUpdates(
     pullRequests: UpdatePullRequest[],
     waiting: WaitingUpdate[],
@@ -35,9 +34,8 @@ export function groupUpdates(
 ): Record<Group, UpdateRow[]> {
     const groups: Record<Group, UpdateRow[]> = { safe: [], later: [], breaks: [], unsorted: [] };
     for (const row of toRows(pullRequests, waiting)) {
-        const current = advice?.versions[row.branch] === versionKey(row.changes);
-        const item = current ? advice?.items.find((entry) => entry.branch === row.branch) : undefined;
-        groups[item?.verdict ?? 'unsorted'].push({ ...row, item: item ?? null });
+        const item = adviceFor(row, advice);
+        groups[item?.verdict ?? 'unsorted'].push({ ...row, item });
     }
     return groups;
 }

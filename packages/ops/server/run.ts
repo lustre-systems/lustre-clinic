@@ -12,6 +12,15 @@ interface RunOptions {
     cwd?: string;
 }
 
+// The whole process group, because a grandchild (git's ssh, say) can hold the output open after its parent dies.
+function killGroup(pid: number): void {
+    try {
+        process.kill(-pid, 'SIGKILL');
+    } catch {
+        // It finished in the meantime.
+    }
+}
+
 export async function run(command: string[], options: RunOptions = {}): Promise<RunResult> {
     const { stdin = '', timeoutMs = 30_000, cwd = REPO_ROOT } = options;
     const child = Bun.spawn(command, {
@@ -19,12 +28,14 @@ export async function run(command: string[], options: RunOptions = {}): Promise<
         stdin: new Blob([stdin]),
         stdout: 'pipe',
         stderr: 'pipe',
-        timeout: timeoutMs,
+        detached: true,
     });
+    const timer = setTimeout(() => killGroup(child.pid), timeoutMs);
     const [stdout, stderr, exitCode] = await Promise.all([
         new Response(child.stdout).text(),
         new Response(child.stderr).text(),
         child.exited,
     ]);
+    clearTimeout(timer);
     return { exitCode, stdout, stderr };
 }

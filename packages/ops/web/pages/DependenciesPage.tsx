@@ -4,14 +4,16 @@ import { UpdateGroups } from '../components/UpdateGroups.tsx';
 import { ErrorNote, Note } from '../components/ui.tsx';
 import { groupUpdates } from '../components/updateGroups.ts';
 import { trpc } from '../trpc.ts';
+import { updatesQuery } from '../updatesQuery.ts';
 
 export function DependenciesPage() {
-    const updates = useQuery(trpc.dependencies.updates.queryOptions());
     const adviceState = useQuery(
         trpc.advice.state.queryOptions(undefined, {
             refetchInterval: (query) => (query.state.data?.running ? 3_000 : false),
         }),
     );
+    const sortedAt = adviceState.data?.advice?.at ?? null;
+    const updates = useQuery({ ...updatesQuery(sortedAt), enabled: adviceState.data !== undefined });
     const error = updates.error ?? adviceState.error;
     const state = adviceState.data;
     const groups =

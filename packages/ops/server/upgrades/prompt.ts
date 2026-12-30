@@ -1,4 +1,4 @@
-import type { SavedAdvice } from '../advice/store.ts';
+import type { AdviceItem } from '../advice/match.ts';
 import type { VersionChange } from '../dependencies/versions.ts';
 
 export interface Upgrade {
@@ -7,8 +7,6 @@ export interface Upgrade {
     changes: VersionChange[];
     pullRequest: number | null;
 }
-
-type AdviceItem = SavedAdvice['items'][number];
 
 const BATCHING = `How to work:
 - Pick the order. Give each update its own commit, so one can be reverted alone.
