@@ -5,16 +5,16 @@ import { ago } from '../format.ts';
 import { trpc } from '../trpc.ts';
 import { Button, ErrorNote } from './ui.tsx';
 
-type AdviceState = inferRouterOutputs<AppRouter>['advice']['state'];
+export type AdviceState = inferRouterOutputs<AppRouter>['advice']['state'];
 
 function statusText({ running, advice, plans }: AdviceState): string {
     if (running) return 'Claude is reading release notes. Takes 1 to 2 minutes.';
-    if (!advice) return 'Not sorted yet.';
+    if (!advice) return 'Not sorted yet';
     if (advice.plans.trim() !== plans.trim()) return 'Your plans changed. Sort again.';
     return `Sorted ${ago(advice.at)}`;
 }
 
-export function AdviceBar({ state }: { state: AdviceState }) {
+export function SortControl({ state }: { state: AdviceState }) {
     const cache = useQueryClient();
     const start = useMutation(
         trpc.advice.start.mutationOptions({
@@ -24,8 +24,8 @@ export function AdviceBar({ state }: { state: AdviceState }) {
     const error = start.error?.message ?? state.error;
 
     return (
-        <div className="mb-6">
-            <div className="flex flex-wrap items-center gap-3">
+        <>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Button onClick={() => start.mutate()} disabled={state.running || start.isPending}>
                     {state.running ? 'Sorting…' : 'Sort updates'}
                 </Button>
@@ -34,6 +34,6 @@ export function AdviceBar({ state }: { state: AdviceState }) {
                 </p>
             </div>
             {error && <ErrorNote message={error} />}
-        </div>
+        </>
     );
 }

@@ -5,7 +5,7 @@ const SHOW_ALL_UP_TO = 6;
 const SHOWN_OF_MANY = 4;
 // The packages that decide a grouped update, listed first.
 const DECIDING = ['expo', 'react-native', 'react'];
-const TONES: Record<Bump, Tone> = { major: 'danger', minor: 'accent', patch: 'success', other: 'neutral' };
+const TONES: Record<Bump, Tone> = { major: 'danger', minor: 'neutral', patch: 'success', other: 'neutral' };
 const ORDER: Bump[] = ['major', 'minor', 'patch', 'other'];
 
 export function VersionArrow({ change }: { change: VersionChange }) {
@@ -13,7 +13,7 @@ export function VersionArrow({ change }: { change: VersionChange }) {
     return (
         <span className="inline-flex flex-wrap items-center gap-2">
             <span className="tabular-nums">
-                {change.from} → {change.to}
+                <span className="text-muted">{change.from} →</span> {change.to}
             </span>
             <Badge tone={unstableMinor ? 'due' : TONES[change.bump]}>
                 {unstableMinor ? 'minor, 0.x can break' : change.bump}
@@ -67,7 +67,7 @@ export function VersionChanges({ changes }: { changes: VersionChange[] }) {
             <ChangeList changes={shown} />
             {rest.length > 0 && (
                 <details className="mt-2">
-                    <summary className="cursor-pointer text-muted">
+                    <summary>
                         {rest.length} more: {countByBump(rest)}
                     </summary>
                     <ChangeList changes={rest} />

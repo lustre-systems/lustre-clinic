@@ -6,7 +6,8 @@ import { PORT, TRPC_ENDPOINT, WEB_DEV_PORT } from './server/config.ts';
 export default defineConfig({
     root: 'web',
     plugins: [react(), tailwindcss()],
-    build: { outDir: '../dist', emptyOutDir: true },
+    // Only the operator's own browser opens this, so CSS such as light-dark() ships as written.
+    build: { outDir: '../dist', emptyOutDir: true, target: 'esnext' },
     server: {
         port: WEB_DEV_PORT,
         strictPort: true,

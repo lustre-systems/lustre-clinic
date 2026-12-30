@@ -5,7 +5,7 @@ import { ago, exactTime } from '../format.ts';
 import { trpc } from '../trpc.ts';
 import { CheckHistory } from './CheckHistory.tsx';
 import { clinicFacts, type Fact } from './clinicFacts.ts';
-import { Badge, Button, ErrorNote, type Tone } from './ui.tsx';
+import { Badge, Button, CARD, ErrorNote, type Tone } from './ui.tsx';
 
 type ClinicList = inferRouterOutputs<AppRouter>['clinics']['list'];
 export type ClinicOverview = ClinicList['clinics'][number];
@@ -48,9 +48,9 @@ export function ClinicCard({
     const facts = clinicFacts(clinic, newestRelease);
 
     return (
-        <article className="mb-6 overflow-hidden rounded-xl border border-line bg-surface">
-            <header className="flex flex-wrap items-center gap-3 border-line border-b px-5 py-4">
-                <h2 className="font-semibold text-lg">{clinic.id}</h2>
+        <article className={`mb-6 animate-rise ${CARD}`}>
+            <header className="flex flex-wrap items-center gap-3 px-6 pt-6 pb-2">
+                <h2 className="font-semibold text-xl tracking-tight">{clinic.id}</h2>
                 <Badge tone={status.tone}>{status.label}</Badge>
                 {latest && (
                     <span className="text-muted" title={exactTime(latest.checkedAt)}>
@@ -59,7 +59,7 @@ export function ClinicCard({
                 )}
             </header>
 
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 px-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-6 px-6 py-5 sm:grid-cols-2 lg:grid-cols-3">
                 {facts.map((fact) => (
                     <FactItem key={fact.label} fact={fact} />
                 ))}
@@ -67,7 +67,7 @@ export function ClinicCard({
 
             <CheckHistory checks={clinic.recent} />
 
-            <footer className="flex flex-wrap items-center gap-3 border-line border-t px-5 py-3">
+            <footer className="flex flex-wrap items-center gap-3 border-line border-t px-6 py-4">
                 <Button
                     onClick={() => readDetails.mutate({ id: clinic.id })}
                     disabled={readDetails.isPending}

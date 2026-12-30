@@ -9,7 +9,7 @@ export function CheckHistory({ checks }: { checks: ClinicOverview['recent'] }) {
     const summary = failed === 0 ? 'all online' : `${failed} not online`;
 
     return (
-        <div className="px-5 pb-5">
+        <div className="px-6 pb-6">
             <p className="mb-2 text-muted text-xs">
                 Recent checks ({checks.length}): {summary}. Checked every 5 minutes while this app is running.
             </p>
@@ -18,7 +18,7 @@ export function CheckHistory({ checks }: { checks: ClinicOverview['recent'] }) {
                     <span
                         key={check.checkedAt}
                         title={`${exactTime(check.checkedAt)}: ${check.status}`}
-                        className={`w-1.5 rounded-sm ${COLORS[check.status]}`}
+                        className={`w-1.5 rounded-full ${COLORS[check.status]}`}
                     />
                 ))}
             </div>

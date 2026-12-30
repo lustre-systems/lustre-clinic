@@ -16,7 +16,7 @@ export function ClinicsPage() {
     return (
         <>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-semibold text-2xl">Clinics</h1>
+                <h1 className="font-semibold text-3xl tracking-tight">Clinics</h1>
                 <Button onClick={() => checkAll.mutate()} disabled={checkAll.isPending}>
                     {checkAll.isPending ? 'Checking…' : 'Check now'}
                 </Button>

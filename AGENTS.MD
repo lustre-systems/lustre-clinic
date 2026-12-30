@@ -28,6 +28,7 @@ Decided. Do not swap, add a competing library, or drop one of these without aski
 `packages/ops`, the operator's local dashboard (`bun ops`):
 - Server: Bun + tRPC on `127.0.0.1` only, no login. Run it on the operator's PC, never on a public host.
 - UI: React + Vite, TanStack Query and Router, Tailwind
+- Look: Topr's colors and Geist, light and dark through `light-dark()` tokens in `web/styles.css`
 - Storage: `bun:sqlite`, in `~/.local/share/lustre-ops`
 - Clinic list: `infra/ansible/inventory.yml`. Rows are keyed by its host name.
 - Clinic access: HTTP for polling. SSH only on a click, because each login posts to Discord.

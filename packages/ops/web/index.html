@@ -3,6 +3,14 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <script>
+            // Before the first paint, so a saved theme never flashes the other one.
+            document.querySelector('meta[name="color-scheme"]').content =
+                localStorage.getItem('color-scheme') ?? 'light dark';
+        </script>
+        <!-- The app has its own dark mode, so the Dark Reader extension leaves it alone. -->
+        <meta name="darkreader-lock" />
         <title>Lustre Ops</title>
         <link rel="icon" href="../../app/assets/brand/lustre-clinics-icon-dark.svg" />
     </head>

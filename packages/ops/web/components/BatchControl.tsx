@@ -16,9 +16,10 @@ export function BatchControl({ branches }: { branches: string[] }) {
     const count = branches.length === 1 ? '1 update' : `${branches.length} updates`;
 
     return (
-        <div className="mb-6">
-            <div className="flex flex-wrap items-center gap-3">
+        <>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Button
+                    variant="brand"
                     onClick={() => start.mutate({ branches })}
                     disabled={branches.length === 0 || running || start.isPending}
                 >
@@ -32,6 +33,6 @@ export function BatchControl({ branches }: { branches: string[] }) {
                 )}
             </div>
             {error && <ErrorNote message={error.message} />}
-        </div>
+        </>
     );
 }

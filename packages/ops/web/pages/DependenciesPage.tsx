@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { AdviceBar } from '../components/AdviceBar.tsx';
 import { PlansEditor } from '../components/PlansEditor.tsx';
 import { UpdateGroups } from '../components/UpdateGroups.tsx';
 import { ErrorNote, Note } from '../components/ui.tsx';
@@ -20,11 +19,9 @@ export function DependenciesPage() {
 
     return (
         <>
-            <h1 className="mb-4 font-semibold text-2xl">Dependencies</h1>
             {error && <ErrorNote message={error.message} />}
-            {state && <AdviceBar state={state} />}
             {!groups && !error && <Note>Reading GitHub…</Note>}
-            {groups && <UpdateGroups groups={groups} />}
+            {groups && state && <UpdateGroups groups={groups} state={state} />}
             {state && <PlansEditor plans={state.plans} />}
         </>
     );
