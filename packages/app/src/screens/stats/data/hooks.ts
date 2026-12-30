@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { dataGeneration, errorCodeOf, subscribeToDataReset, useTRPC } from '../../../api';
 import type { DateRange } from '../money';
-import type { StatsFigures, TakingsReport } from './types';
+import type { OutstandingReport, StatsFigures, TakingsReport } from './types';
 
 export type QueryResult<T> = {
     data: T | undefined;
@@ -38,6 +38,12 @@ export function useTakings(range: DateRange): QueryResult<TakingsReport> {
     useFreshAfterReset();
     const trpc = useTRPC();
     return shape(useQuery(trpc.balance.takings.queryOptions(range)));
+}
+
+export function useOutstanding({ enabled }: { enabled: boolean }): QueryResult<OutstandingReport> {
+    useFreshAfterReset();
+    const trpc = useTRPC();
+    return shape(useQuery({ ...trpc.balance.outstanding.queryOptions({}), enabled }));
 }
 
 export function useStatsOverview(

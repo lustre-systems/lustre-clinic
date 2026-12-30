@@ -17,11 +17,15 @@ import {
     deltaOf,
     emptyLead,
     hasSplit,
+    labelsApart,
     leadOf,
     ledgerRoster,
+    pairPoints,
     scaleTicks,
     shownTakings,
+    tapTile,
     trendSlots,
+    WIDE_MONTHS,
     YEARS,
 } from './stats';
 
@@ -329,5 +333,70 @@ describe('each branch’s own figures', () => {
     it('lead with profit when new patients are charted, and skip a per-day figure with no working days', () => {
         const [line] = branchLines({ branches: [row('a', -500, 0)] }, [{ branchId: 'a' }], 'newPatients');
         expect(line).toMatchObject({ lead: 'profit', perDay: null, profit: -500 });
+    });
+});
+
+describe('tapTile', () => {
+    it('one tile replaces another', () => {
+        expect(tapTile(['profit'], 'revenue')).toEqual(['revenue']);
+        expect(tapTile(['revenue'], 'newPatients')).toEqual(['newPatients']);
+        expect(tapTile(['cost'], 'cost')).toEqual(['cost']);
+    });
+
+    it('revenue and cost join each other, whichever came first', () => {
+        expect(tapTile(['revenue'], 'cost')).toEqual(['revenue', 'cost']);
+        expect(tapTile(['cost'], 'revenue')).toEqual(['cost', 'revenue']);
+    });
+
+    it('tapping one of the pair takes it off, and any other tile replaces both', () => {
+        expect(tapTile(['revenue', 'cost'], 'revenue')).toEqual(['cost']);
+        expect(tapTile(['revenue', 'cost'], 'cost')).toEqual(['revenue']);
+        expect(tapTile(['revenue', 'cost'], 'profit')).toEqual(['profit']);
+    });
+});
+
+describe('pairPoints', () => {
+    const box = { width: 400, height: 150, start: 20, end: 80, top: 10, bottom: 30 };
+
+    it('draws both lines on one scale, the larger amount higher', () => {
+        const [first, last] = pairPoints([100, 200], [50, 60], box);
+        expect(first?.x).toBe(20);
+        expect(last?.x).toBe(320);
+        expect(last?.top).toBe(10);
+        expect(first && first.top < first.under).toBe(true);
+    });
+
+    it('lets the lines cross in a month that lost money', () => {
+        const [point] = pairPoints([40], [90], box);
+        expect(point && point.top > point.under).toBe(true);
+        expect(point?.x).toBe(170);
+    });
+
+    it('has a place for a month with nothing in it, and nothing for no months', () => {
+        expect(pairPoints([], [], box)).toEqual([]);
+        for (const point of pairPoints([0, 0], [0, 0], box)) {
+            expect(Number.isFinite(point.top) && Number.isFinite(point.under)).toBe(true);
+        }
+    });
+});
+
+describe('labelsApart', () => {
+    it('leaves labels level with lines that are far enough apart', () => {
+        expect(labelsApart(10, 80, 36, 120)).toEqual([10, 80]);
+        expect(labelsApart(80, 10, 36, 120)).toEqual([80, 10]);
+    });
+
+    it('separates them when the lines meet, without leaving the chart', () => {
+        expect(labelsApart(60, 60, 36, 120)).toEqual([42, 78]);
+        expect(labelsApart(120, 120, 36, 120)).toEqual([84, 120]);
+    });
+});
+
+describe('a wide screen', () => {
+    it('asks for the whole year behind this month', () => {
+        const slots = trendSlots('month', TODAY, 'en', WIDE_MONTHS);
+        expect(slots).toHaveLength(12);
+        expect(slots.at(-1)?.name).toBe('This month');
+        expect(slots[0]?.range.from.slice(0, 7)).toBe('2025-11');
     });
 });

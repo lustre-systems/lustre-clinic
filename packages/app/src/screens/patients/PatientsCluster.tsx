@@ -1,8 +1,11 @@
 import { memo, useRef, useState } from 'react';
-import { PushView } from '../../components/ui';
+import { PushView, SplitPanes, Toast, usePanes } from '../../components/ui';
 import { beneath, isOpen, isTop, rendered, useRouteStack } from '../../navigation';
 import type { PatientTarget } from '../../shell/routes';
+import { UNSAVED_COPY, useUnsavedGuard } from '../../shell/unsaved';
+import { color } from '../../theme';
 import { ReschedulePage, VisitPage } from '../day';
+import { PatientsIcon } from './components/icons';
 import { useFollowServerChanges, useInvalidatePatients } from './data/hooks';
 import { OldVisitScreen } from './OldVisitScreen';
 import { PatientEditScreen } from './PatientEditScreen';
@@ -38,6 +41,9 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
     const invalidate = useInvalidatePatients();
     useFollowServerChanges();
 
+    const panes = usePanes();
+    const unsaved = useUnsavedGuard();
+    const [refused, setRefused] = useState(false);
     const routes = useRouteStack<Route>({ locked: saving });
 
     const live = useRef(routes.stack);
@@ -50,12 +56,29 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
 
     if (open && open.seq !== seen) {
         setSeen(open.seq);
-        routes.resetTo({ name: 'record', patientId: open.patientId, backLabel: open.backLabel });
+        if (panes.wide && (saving || unsaved())) setRefused(true);
+        else routes.resetTo({ name: 'record', patientId: open.patientId, backLabel: open.backLabel });
     }
 
     if (goHome !== seenHome) {
         setSeenHome(goHome);
         if (!saving) routes.popToRoot();
+    }
+
+    const shown = routes.stack.open.findLast((entry) => entry.route.name === 'record')?.route;
+    const shownPatient = panes.wide && shown?.name === 'record' ? shown.patientId : null;
+
+    function openRecord(patientId: string) {
+        if (!panes.wide) {
+            routes.push({ name: 'record', patientId });
+            return;
+        }
+        if (saving || unsaved()) {
+            setRefused(true);
+            return;
+        }
+        if (routes.current?.name === 'record' && routes.current.patientId === patientId) return;
+        routes.resetTo({ name: 'record', patientId });
     }
 
     function afterSave(id: number, patientId: string) {
@@ -69,15 +92,25 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
 
     return (
         <>
-            <PatientListScreen
-                goHome={goHome}
-                onOpen={(patientId) => routes.push({ name: 'record', patientId })}
-                onNewPatient={(prefill) => routes.push({ name: 'edit', prefill })}
+            <SplitPanes
+                list={
+                    <PatientListScreen
+                        goHome={goHome}
+                        selectedId={shownPatient}
+                        onOpen={openRecord}
+                        onNewPatient={(prefill) => routes.push({ name: 'edit', prefill })}
+                    />
+                }
+                emptyTitle="Nothing open"
+                emptyBody="Pick a patient and their record opens here."
+                emptyIcon={<PatientsIcon size={22} stroke={color.ink2} />}
             />
 
             {rendered(routes.stack).map(({ id, route }, index) => (
                 <PushView
                     key={id}
+                    beside
+                    broad={route.name === 'record'}
                     visible={isOpen(routes.stack, index)}
                     onClosed={routes.settled}
                     testID={`patients-${route.name}`}
@@ -155,6 +188,8 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
                     ) : null}
                 </PushView>
             ))}
+
+            <Toast visible={refused} message={UNSAVED_COPY} onDismiss={() => setRefused(false)} />
         </>
     );
 }

@@ -138,7 +138,7 @@ export const balanceService = {
                 birthDate: patients.birthDate,
                 gender: patients.gender,
                 balance,
-                oldestUnpaidAt: sql<Date>`MIN(${appointments.startsAt})`,
+                oldestUnpaidAt: sql<Date>`MIN(${appointments.startsAt}) FILTER (WHERE ${visits.chargedTotal} - COALESCE(${paid.paidTotal}, 0) > 0)`,
             })
             .from(visits)
             .innerJoin(appointments, eq(visits.appointmentId, appointments.id))

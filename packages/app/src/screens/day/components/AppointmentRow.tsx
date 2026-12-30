@@ -4,6 +4,7 @@ import { Chevron } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import type { Appointment } from '../data';
+import { useIsSelected } from '../selected';
 import { formatClock12, minutesOfDay } from '../time';
 import { LabTag } from './LabWork';
 
@@ -21,6 +22,7 @@ export function AppointmentRow({
     inChair = false,
 }: AppointmentRowProps) {
     const t = useT();
+    const selected = useIsSelected(appointment.id);
     const past = appointment.status === 'done' || appointment.status === 'cancelled';
     const booked = minutesOfDay(appointment.startsAt);
     const slipped = projectedMinutes !== null && projectedMinutes > booked;
@@ -34,8 +36,14 @@ export function AppointmentRow({
                 appointment.patient.name,
                 ...(appointment.labStatus === 'pending' ? [t('Lab not back yet')] : []),
             ].join(', ')}
+            accessibilityState={{ selected }}
             onPress={onPress}
-            style={({ pressed }) => [styles.row, past && styles.past, pressed && styles.pressed]}
+            style={({ pressed }) => [
+                styles.row,
+                past && styles.past,
+                selected && styles.selected,
+                pressed && styles.pressed,
+            ]}
         >
             <View style={styles.time}>
                 <TimeValue minutes={shownMinutes} weight="medium" tone={slipped ? 'due' : 'ink'} />
@@ -72,6 +80,7 @@ const styles = StyleSheet.create({
         borderColor: color.line,
     },
     past: { opacity: 0.72 },
+    selected: { opacity: 1, borderColor: color.ink },
     pressed: { backgroundColor: color.surface2 },
     time: { width: 80, flexShrink: 0 },
     body: { flex: 1, gap: space[1] },

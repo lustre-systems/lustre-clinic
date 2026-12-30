@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { usePanes } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import { CheckIcon } from './icons';
@@ -16,6 +17,7 @@ export function Steps({
     testID?: string;
 }) {
     const t = useT();
+    const { wide } = usePanes();
     return (
         <View
             accessibilityLabel={t('Step {step} of {steps}', { step: index + 1, steps: steps.length })}
@@ -27,7 +29,7 @@ export function Steps({
                 const here = at === index;
 
                 return (
-                    <View key={step.key} style={styles.step}>
+                    <View key={step.key} style={wide ? styles.stepByText : styles.step}>
                         <View style={styles.stepRow}>
                             <View
                                 style={[
@@ -54,7 +56,7 @@ export function Steps({
                                 weight={here ? 'bold' : 'medium'}
                                 tone={here ? 'ink' : 'muted'}
                                 numberOfLines={1}
-                                style={styles.grow}
+                                style={wide ? styles.shrink : styles.grow}
                             >
                                 {t(step.label)}
                             </Text>
@@ -108,6 +110,9 @@ const styles = StyleSheet.create({
         paddingBottom: space[3.5],
     },
     step: { flex: 1, gap: space[2] },
+    // The card beside the list is narrower than a phone, so a longer label takes from a shorter one.
+    stepByText: { flexGrow: 1, flexShrink: 1, gap: space[2] },
+    shrink: { flexShrink: 1 },
     stepRow: { flexDirection: 'row', alignItems: 'center', gap: space[1.5] },
     stepDot: {
         width: 22,

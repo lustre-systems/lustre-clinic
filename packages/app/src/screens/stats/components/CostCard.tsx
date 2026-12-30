@@ -132,6 +132,7 @@ export function CostCard({ figures, pointName, onAdd, onOpen }: CostCardProps) {
 
 const styles = StyleSheet.create({
     card: {
+        flexGrow: 1,
         gap: space[3.5],
         padding: space[4.5],
         borderRadius: radius.xl3,

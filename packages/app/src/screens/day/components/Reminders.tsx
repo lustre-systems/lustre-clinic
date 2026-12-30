@@ -8,6 +8,7 @@ import {
     noteBlockedWrite,
     type PullToRefresh,
     RefreshView,
+    usePanes,
     usePendingAction,
     writesPausedNow,
 } from '../../../components/ui';
@@ -32,6 +33,7 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
     const [failed, setFailed] = useState<{ name: string; what: 'reminder' | 'lab' } | null>(null);
     const [labBack, setLabBack] = useState<ReadonlySet<string>>(new Set());
     const t = useT();
+    const { foot } = usePanes();
 
     const rearm = useRearmReminderNudges();
 
@@ -149,7 +151,7 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
             ) : null}
 
             <ScrollView
-                contentContainerStyle={styles.list}
+                contentContainerStyle={[styles.list, { paddingBottom: Math.max(size.nav, foot + space[4]) }]}
                 showsVerticalScrollIndicator={false}
                 refreshControl={pull?.refreshControl}
                 {...pull?.scrollProps}
@@ -347,7 +349,7 @@ function ReminderRow({
 
 const styles = StyleSheet.create({
     pane: { flex: 1 },
-    list: { paddingHorizontal: size.gutter, paddingBottom: size.nav },
+    list: { paddingHorizontal: size.gutter },
     item: {
         justifyContent: 'center',
         gap: space[3],
