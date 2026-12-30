@@ -1,3 +1,4 @@
+import { placesAround } from '@lustre/shared';
 import type { RouterInput } from '../../types';
 import { getDb, type ProcedureTypeRow, type RequirementNameRow } from '../db';
 import { DemoError, uuidv7 } from '../rules';
@@ -61,7 +62,11 @@ export function setDefaults(procedureId: string, choices: Choices): void {
     db.procedureRequirements = db.procedureRequirements.filter(
         (row) => row.procedureId !== procedureId || !shown.has(row.requirementId),
     );
-    for (const [sortOrder, name] of names.entries()) {
+    const hidden = db.procedureRequirements.filter((row) => row.procedureId === procedureId);
+    const taken = hidden.map((row) => row.sortOrder);
+    const places = placesAround(taken, names.length);
+    for (const [index, name] of names.entries()) {
+        const sortOrder = places[index] ?? index;
         db.procedureRequirements.push({ id: uuidv7(), procedureId, requirementId: name.id, sortOrder });
     }
 }

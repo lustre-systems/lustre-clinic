@@ -1,3 +1,4 @@
+import { placesAround } from '@lustre/shared';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Executor } from '../../db/index.ts';
@@ -147,11 +148,18 @@ export async function setDefaults(
         );
     if (nameIds.length === 0) return;
 
-    const rows = nameIds.map((requirementId, sortOrder) => ({
+    const hidden = await executor
+        .select({ sortOrder: procedureRequirements.sortOrder })
+        .from(procedureRequirements)
+        .where(eq(procedureRequirements.procedureId, procedureId));
+    const taken = hidden.map((row) => row.sortOrder);
+    const places = placesAround(taken, nameIds.length);
+
+    const rows = nameIds.map((requirementId, index) => ({
         id: Bun.randomUUIDv7(),
         procedureId,
         requirementId,
-        sortOrder,
+        sortOrder: places[index] ?? index,
     }));
     await executor.insert(procedureRequirements).values(rows);
 }

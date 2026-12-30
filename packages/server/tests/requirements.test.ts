@@ -139,6 +139,19 @@ describe('what a procedure needs', () => {
         expect(again?.procedures).toEqual(['Root canal']);
     });
 
+    test('names that are off keep their places while the others are saved', async () => {
+        await needs(fixtures.rootCanal.id, 'A', 'B', 'C', 'D');
+        const names = await requirementService.names();
+        const off = names.filter((name) => ['B', 'C'].includes(name.name));
+        for (const name of off) await requirementService.setNameActive(name.id, false);
+        await needs(fixtures.rootCanal.id, 'A', 'D');
+        for (const name of off) await requirementService.setNameActive(name.id, true);
+
+        const tree = await procedureService.tree({ includeInactive: false }, 'doctor');
+        const rootCanal = tree.find((node) => node.id === fixtures.rootCanal.id);
+        expect(rootCanal?.requirements.map((row) => row.name)).toEqual(['A', 'B', 'C', 'D']);
+    });
+
     test('changing the list does not touch a patient who already has it', async () => {
         await needs(fixtures.rootCanal.id, 'Vitamin D');
         await book([fixtures.rootCanal.id]);
@@ -242,6 +255,19 @@ describe('changing a booking', () => {
 
         const rows = await onRecord();
         expect(rows.map((row) => [row.name, row.procedureName])).toEqual([['Vitamin D', 'X-ray']]);
+    });
+
+    test('work swapped for other work that needs the same thing keeps what was told or done', async () => {
+        await needs(fixtures.rootCanal.id, 'Vitamin D', 'CBCT');
+        await needs(fixtures.xray.id, 'Vitamin D', 'CBCT');
+        const booked = await book([fixtures.rootCanal.id]);
+        await requirementService.markRequested({ ids: [await idOf('Vitamin D')], via: 'in_person' });
+        await requirementService.markDone({ ids: [await idOf('CBCT')] }, 'Dr. Nour');
+
+        await rebook(booked.id, [fixtures.xray.id]);
+
+        expect(await summary()).toEqual(['Vitamin D requested', 'CBCT done']);
+        expect(await warnedOn(booked.id)).toEqual(['Vitamin D']);
     });
 
     test('moving it to another day changes nothing but the date', async () => {
@@ -498,6 +524,16 @@ describe('the three states', () => {
         await requirementService.markDone({ ids: [id], note: '5.4' }, 'Dr. Nour');
         const [row] = await onRecord();
         expect([row?.note, row?.doneBy]).toEqual(['5.4', 'Front desk']);
+    });
+
+    test('two phones marking it done at once keep the note', async () => {
+        const id = await idOf('HbA1c');
+        await Promise.all([
+            requirementService.markDone({ ids: [id], note: '5.4' }, 'Dr. Nour'),
+            requirementService.markDone({ ids: [id] }, 'Front desk'),
+        ]);
+        const [row] = await onRecord();
+        expect(row).toMatchObject({ status: 'done', note: '5.4' });
     });
 
     test('a removed one leaves the list, and the row keeps who and when', async () => {

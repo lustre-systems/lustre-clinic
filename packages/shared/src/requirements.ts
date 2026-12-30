@@ -212,8 +212,8 @@ export interface DroppedRequirements {
 
 /**
  * What happens to the rows of procedures that left a booking or a plan, or of a visit that was
- * cancelled: Pending ones go, unless the visit's other work or another booking still needs them.
- * Requested and Done ones stay. `kept` is the work still on it; the book already shows the change.
+ * cancelled. One the visit's other work also needs passes to that work, whatever its state. Of the
+ * rest, Pending ones go, unless another booking still needs them, and Requested and Done ones stay. `kept` is the work still on it; the book already shows the change.
  */
 export function dropRequirements(
     target: RequirementTarget,
@@ -226,7 +226,6 @@ export function dropRequirements(
         (item) =>
             isOn(item, target) &&
             item.removedAt === null &&
-            item.status === 'pending' &&
             item.procedureId !== null &&
             !kept.includes(item.procedureId),
     );
@@ -237,6 +236,7 @@ export function dropRequirements(
             dropped.move.push({ id: item.id, procedureId: heir, appointmentId: item.appointmentId });
             continue;
         }
+        if (item.status !== 'pending') continue;
         const other = book.visits
             .filter((visit) => visit.id !== item.appointmentId && !visit.arrived)
             .filter((visit) => isLive(visit) && holds(visit, item.procedureId) && !hasOwn(visit, item, book))
@@ -248,6 +248,17 @@ export function dropRequirements(
         dropped.remove.push(item.id);
     }
     return dropped;
+}
+
+/** Where the names on the form go in a procedure's list, around those turned off, which keep their places. */
+export function placesAround(taken: readonly number[], count: number): number[] {
+    const places: number[] = [];
+    let next = 0;
+    while (places.length < count) {
+        if (!taken.includes(next)) places.push(next);
+        next += 1;
+    }
+    return places;
 }
 
 export function requirementToken(placeholder: RequirementPlaceholder): string {
