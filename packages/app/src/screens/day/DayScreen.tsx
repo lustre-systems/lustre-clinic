@@ -5,7 +5,6 @@ import {
     Button,
     PushView,
     RefreshView,
-    SegmentedControl,
     SplitPanes,
     useAfterSheet,
     usePanes,
@@ -19,6 +18,7 @@ import { usePaneVisible } from '../../shell/paneVisible';
 import { UNSAVED_COPY, useUnsavedGuard } from '../../shell/unsaved';
 import { color, size, space } from '../../theme';
 import { PatientEditScreen } from '../patients/PatientEditScreen';
+import { openOf } from '../requirements/copy';
 import { procedureLabel, splitDay } from './agenda';
 import { CALENDAR_CLOSED, type CalendarState, closeCalendar, openCalendar } from './calendar';
 import { type Standing, splitDeskDay } from './chair';
@@ -29,11 +29,13 @@ import { BookingScreen } from './components/BookingScreen';
 import { BookNextSheet } from './components/BookNextSheet';
 import { BookPatientSheet } from './components/BookPatientSheet';
 import { CalendarSheet } from './components/CalendarSheet';
+import { CheckInWarning } from './components/CheckInWarning';
 import { ClosedDay } from './components/ClosedDay';
 import { DayHeader } from './components/DayHeader';
 import { useDayLastDone } from './components/DayLastDone';
 import { DayEmpty, DayError, DaySkeleton } from './components/DayStates';
-import { ChatIcon, ClockIcon } from './components/icons';
+import { type DayTab, DayTabs, useReminderLists } from './components/DayTabs';
+import { ClockIcon } from './components/icons';
 import { LateNotice } from './components/LateNotice';
 import { NowCard } from './components/NowCard';
 import { Reminders } from './components/Reminders';
@@ -59,10 +61,8 @@ import { pricedVisit } from './money';
 import { busiestBranch, holdsSlot } from './month';
 import { draftFor, type PatientDraft } from './patientDraft';
 import { SelectedAppointmentContext } from './selected';
-import { relativeDayLabel, todayKey } from './time';
+import { todayKey } from './time';
 import { useNowMinutes } from './useNow';
-
-type DayTab = 'day' | 'reminders';
 
 type Route =
     | {
@@ -136,7 +136,12 @@ function DayScreenView({
     } | null>(null);
     const [bookNextOpen, setBookNextOpen] = useState(false);
     const { toast, showToast, hideToast } = useToast();
+    const [warning, setWarning] = useState<{ appointment: Appointment | null; open: boolean }>({
+        appointment: null,
+        open: false,
+    });
     const bookNextDone = useAfterSheet();
+    const warningDone = useAfterSheet();
     const panes = usePanes();
     const unsaved = useUnsavedGuard();
     const tabVisible = usePaneVisible();
@@ -189,6 +194,7 @@ function DayScreenView({
         setTab(remindersAsked ? 'reminders' : 'day');
         routes.popToRoot();
         setBookNextOpen(false);
+        setWarning((current) => ({ ...current, open: false }));
         setBooking((current) => ({ ...current, open: false }));
         setCalendar(closeCalendar);
         closeDetail();
@@ -237,8 +243,7 @@ function DayScreenView({
         branches.data?.[0]?.id ??
         null;
 
-    const reminders = useLocalQuery('reminders', () => api.pendingReminders());
-    const reminderCount = reminders.data?.length ?? 0;
+    const reminders = useReminderLists();
 
     const openRow = useLocalMutation(visitForAppointment);
     const noShow = useLocalMutation(api.markNoShow);
@@ -273,13 +278,14 @@ function DayScreenView({
 
     const seatFor = (id: string) => arrivals.data?.inChairAt.get(id) ?? arrivals.data?.checkedInAt.get(id);
 
-    const reads = [day, schedule, branches, reminders, arrivals];
+    const reads = [day, schedule, branches, reminders.visits, reminders.followUp.query, arrivals];
     const pull = usePullToRefresh(
         () => {
             day.refetch();
             schedule.refetch();
             branches.refetch();
-            reminders.refetch();
+            reminders.visits.refetch();
+            reminders.followUp.query.refetch();
             if (checkedInIds.length > 0) arrivals.refetch();
         },
         reads.some((read) => read.refreshing || read.status === 'loading'),
@@ -409,7 +415,25 @@ function DayScreenView({
 
     function checkInFrom(appointment: Appointment) {
         if (blocked()) return;
+        if (openOf(appointment.requirements).length > 0) {
+            setWarning({ appointment, open: true });
+            return;
+        }
         openVisit(appointment, null, 'arrival');
+    }
+
+    function checkInAnyway(appointment: Appointment) {
+        closeWarning();
+        warningDone.after(() => {
+            if (!blocked()) openVisit(appointment, null, 'arrival');
+        });
+    }
+
+    const closeWarning = () => setWarning((current) => ({ ...current, open: false }));
+
+    /** As the day has it now, so a requirement ticked off is off everywhere at once. */
+    function latest(appointment: Appointment): Appointment {
+        return clinicDay.find((row) => row.id === appointment.id) ?? appointment;
     }
 
     function offerBookNext(patient: EmbeddedPatient) {
@@ -456,31 +480,13 @@ function DayScreenView({
 
             <LicenseBanner onExtend={onExtendLicense} />
 
-            {reminderCount > 0 || tab === 'reminders' ? (
-                <View style={styles.tabs}>
-                    <SegmentedControl<DayTab>
-                        accessibilityLabel="Day or reminders"
-                        value={tab}
-                        onChange={setTab}
-                        segments={[
-                            {
-                                value: 'day',
-                                label: `${relativeDayLabel(dateKey)} · ${appointments.length}`,
-                                icon: (selected) => (
-                                    <ClockIcon size={15} stroke={selected ? color.ink : color.ink2} />
-                                ),
-                            },
-                            {
-                                value: 'reminders',
-                                label: `${t('Reminders')} · ${reminderCount}`,
-                                icon: (selected) => (
-                                    <ChatIcon size={15} stroke={selected ? color.ink : color.ink2} />
-                                ),
-                            },
-                        ]}
-                    />
-                </View>
-            ) : null}
+            <DayTabs
+                tab={tab}
+                onChange={setTab}
+                dateKey={dateKey}
+                appointments={appointments.length}
+                reminders={reminders}
+            />
 
             {day.status === 'error' && day.error && appointments.length > 0 ? (
                 <Banner
@@ -519,7 +525,10 @@ function DayScreenView({
             <View style={styles.body}>
                 {tab === 'reminders' ? (
                     <Reminders
-                        query={reminders}
+                        key={`reminders:${seenReminders}`}
+                        query={reminders.visits}
+                        followUp={reminders.followUp}
+                        start="visits"
                         pull={pull}
                         onOpenRecord={
                             onOpenRecord && ((patientId) => onOpenRecord(patientId, undefined, 'Reminders'))
@@ -634,9 +643,7 @@ function DayScreenView({
             <AppointmentDetailSheet
                 key={`detail:${selected.appointment?.id ?? 'none'}`}
                 visible={selected.open && (panes.wide || tabVisible)}
-                appointment={
-                    clinicDay.find((row) => row.id === selected.appointment?.id) ?? selected.appointment
-                }
+                appointment={selected.appointment && latest(selected.appointment)}
                 inChair={isToday && chair !== null && chair.id === selected.appointment?.id}
                 onClose={closeDetail}
                 onChanged={day.refetch}
@@ -651,6 +658,18 @@ function DayScreenView({
                 onOpenRecord={(appointment) => detailDone.after(() => onOpenRecord?.(appointment.patient.id))}
                 onClosed={detailDone.closed}
             />
+
+            {warning.appointment ? (
+                <CheckInWarning
+                    key={`warning:${warning.appointment.id}`}
+                    visible={warning.open && (panes.wide || tabVisible)}
+                    appointment={latest(warning.appointment)}
+                    onClose={closeWarning}
+                    onClosed={warningDone.closed}
+                    onChanged={day.refetch}
+                    onCheckIn={() => warning.appointment && checkInAnyway(warning.appointment)}
+                />
+            ) : null}
 
             {bookNext ? (
                 <BookNextSheet
@@ -836,5 +855,4 @@ const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: color.canvas },
     body: { flex: 1 },
     agenda: { gap: AGENDA_GAP },
-    tabs: { paddingHorizontal: size.gutter, paddingBottom: space[3] },
 });

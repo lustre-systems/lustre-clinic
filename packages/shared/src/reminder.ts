@@ -8,13 +8,19 @@ export function reminderToken(placeholder: ReminderPlaceholder): string {
 export const REMINDER_TOKENS: readonly string[] = REMINDER_PLACEHOLDERS.map(reminderToken);
 
 export function renderReminderTemplate(template: string, values: Record<string, string>): string {
+    return fillTemplate(template, values, REMINDER_PLACEHOLDERS);
+}
+
+export function fillTemplate(
+    template: string,
+    values: Record<string, string>,
+    placeholders: readonly string[],
+): string {
     return template.replace(
         /\{\{\s*(\w+)\s*\}\}|\{\s*(\w+)\s*\}/g,
         (whole, double: string | undefined, single: string | undefined) => {
             const key = double ?? single;
-            return key !== undefined && (REMINDER_PLACEHOLDERS as readonly string[]).includes(key)
-                ? (values[key] ?? whole)
-                : whole;
+            return key !== undefined && placeholders.includes(key) ? (values[key] ?? whole) : whole;
         },
     );
 }

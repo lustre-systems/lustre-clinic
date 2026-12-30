@@ -29,6 +29,7 @@ interface Settings {
     reminderRepeatMinutes: number;
     reminderDismissedOn: string | null;
     reminderTemplate: string;
+    requirementTemplate: string;
     patientRefNext: number;
     requireAge: boolean;
     requireGender: boolean;
@@ -52,6 +53,7 @@ const CLINIC_FIELDS = [
     'requireAge',
     'requireGender',
     'clinicType',
+    'requirementTemplate',
 ] as const satisfies readonly (keyof UpdateSettingsInput)[];
 
 function toSettings(row: SettingsRow): Settings {
@@ -65,6 +67,7 @@ function toSettings(row: SettingsRow): Settings {
         reminderRepeatMinutes: row.reminderRepeatMinutes,
         reminderDismissedOn: row.reminderDismissedOn,
         reminderTemplate: row.reminderTemplate,
+        requirementTemplate: row.requirementTemplate,
         patientRefNext: row.patientRefNext,
         requireAge: row.requireAge,
         requireGender: row.requireGender,

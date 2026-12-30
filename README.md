@@ -211,6 +211,11 @@ the clinic tailnet, and the SSH key the deploys use.
   whether to ship them now, given `packages/ops/PLANS.txt`. It uses your Claude Code sign-in.
 - **Agents:** "Upgrade and test" gives every ticked update to one T3 Code
   agent in its own worktree. It opens one draft PR; it never merges or ships.
+- **Deploy:** shows the next version, its changelog and a video of the "What's new"
+  walkthrough on each role's phone, then runs `bun ship` after you confirm. It ships
+  this checkout, so it must be a clean, up-to-date `main`. It asks for the clinic
+  server's sudo password unless `LUSTRE_SUDO_PASSWORD_FILE` is set, and keeps it only
+  until the deploy ends. Recording needs Waydroid with the dev app (`bun waydroid:build`).
 
 Check history is kept for 30 days in `~/.local/share/lustre-ops/ops.sqlite`.
 

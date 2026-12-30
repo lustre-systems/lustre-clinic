@@ -84,22 +84,24 @@ export type Area =
     | 'patient'
     | 'procedure'
     | 'reminder'
+    | 'requirement'
     | 'settings'
     | 'stats'
     | 'visit';
 
 const REFRESHES: Record<WsEvent, readonly Area[]> = {
-    [WS_EVENT.APPOINTMENT_CREATED]: ['appointment', 'reminder', 'stats'],
-    [WS_EVENT.APPOINTMENT_UPDATED]: ['appointment', 'reminder', 'stats'],
-    [WS_EVENT.VISIT_COMPLETED]: ['appointment', 'visit', 'stats'],
-    [WS_EVENT.APPOINTMENT_CHECKED_IN]: ['appointment', 'visit', 'stats'],
-    [WS_EVENT.VISIT_UPDATED]: ['visit', 'balance', 'patient', 'appointment', 'stats'],
+    [WS_EVENT.APPOINTMENT_CREATED]: ['appointment', 'reminder', 'requirement', 'stats'],
+    [WS_EVENT.APPOINTMENT_UPDATED]: ['appointment', 'reminder', 'requirement', 'stats'],
+    [WS_EVENT.VISIT_COMPLETED]: ['appointment', 'visit', 'requirement', 'stats'],
+    [WS_EVENT.APPOINTMENT_CHECKED_IN]: ['appointment', 'visit', 'requirement', 'stats'],
+    [WS_EVENT.VISIT_UPDATED]: ['visit', 'balance', 'patient', 'appointment', 'requirement', 'stats'],
     [WS_EVENT.SETTINGS_UPDATED]: ['settings', 'reminder', 'backup'],
-    [WS_EVENT.PATIENT_UPDATED]: ['patient', 'appointment', 'reminder', 'balance', 'stats'],
+    [WS_EVENT.PATIENT_UPDATED]: ['patient', 'appointment', 'reminder', 'requirement', 'balance', 'stats'],
     [WS_EVENT.REMINDER_UPDATED]: ['reminder'],
-    [WS_EVENT.CATALOG_UPDATED]: ['branch', 'procedure', 'customQuestion', 'expense'],
+    [WS_EVENT.CATALOG_UPDATED]: ['branch', 'procedure', 'customQuestion', 'expense', 'requirement'],
     [WS_EVENT.DEVICES_UPDATED]: ['device'],
     [WS_EVENT.EXPENSES_UPDATED]: ['expense', 'stats'],
+    [WS_EVENT.REQUIREMENTS_UPDATED]: ['requirement', 'appointment', 'procedure'],
 };
 
 export function createRefreshBatch(

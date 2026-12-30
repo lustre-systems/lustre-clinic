@@ -4,6 +4,7 @@ import { db, type Executor } from '../../db/index.ts';
 import { procedureTypes } from '../../db/schema.ts';
 import { AppError } from '../../errors/AppError.ts';
 import { broadcast } from '../../ws/index.ts';
+import { defaultsOf, type ProcedureDefault, setDefaults } from '../requirement/requirement.names.ts';
 import type {
     CreateCategoryInput,
     CreateProcedureInput,
@@ -14,15 +15,22 @@ import type {
 
 export type Procedure = typeof procedureTypes.$inferSelect;
 
-type ShownProcedure = Omit<Procedure, 'cost'> & { cost: number | null };
+type ShownProcedure = Omit<Procedure, 'cost'> & {
+    cost: number | null;
+    /** What a patient needs before it, added when it is planned or booked. */
+    requirements: ProcedureDefault[];
+};
+
+type Defaults = ReadonlyMap<string, ProcedureDefault[]>;
 
 interface ProcedureNode extends ShownProcedure {
     children: ShownProcedure[];
     selectable: boolean;
 }
 
-function shown(row: Procedure, viewer: Role | null): ShownProcedure {
-    return seesStats(viewer) ? row : { ...row, cost: null };
+function shown(row: Procedure, viewer: Role | null, defaults: Defaults): ShownProcedure {
+    const cost = seesStats(viewer) ? row.cost : null;
+    return { ...row, cost, requirements: defaults.get(row.id) ?? [] };
 }
 
 async function requireRow(id: string): Promise<Procedure> {
@@ -64,6 +72,7 @@ export const procedureService = {
             .from(procedureTypes)
             .orderBy(asc(procedureTypes.sortOrder), asc(procedureTypes.name));
 
+        const defaults = await defaultsOf(db);
         const visible = input.includeInactive ? rows : rows.filter((r) => r.active);
 
         const childrenByParent = new Map<string, Procedure[]>();
@@ -79,8 +88,10 @@ export const procedureService = {
         return visible
             .filter((row) => row.parentId === null)
             .map((root) => ({
-                ...shown(root, viewer),
-                children: (childrenByParent.get(root.id) ?? []).map((child) => shown(child, viewer)),
+                ...shown(root, viewer, defaults),
+                children: (childrenByParent.get(root.id) ?? []).map((child) =>
+                    shown(child, viewer, defaults),
+                ),
                 selectable: !parents.has(root.id),
             }));
     },
@@ -128,6 +139,7 @@ export const procedureService = {
 
             if (!row) throw AppError.internal('procedure insert returned nothing');
             if (row.isCheckup) await clearOtherCheckups(tx, row.id);
+            if (input.requirements) await setDefaults(tx, row.id, input.requirements);
             return row;
         });
 
@@ -167,6 +179,7 @@ export const procedureService = {
 
             if (!first) throw AppError.internal('procedure insert returned nothing');
             if (first.isCheckup) await clearOtherCheckups(tx, first.id);
+            if (input.first.requirements) await setDefaults(tx, first.id, input.first.requirements);
 
             return { category, first };
         });
@@ -175,7 +188,7 @@ export const procedureService = {
         return created;
     },
 
-    async update({ id, ...patch }: UpdateProcedureInput): Promise<Procedure> {
+    async update({ id, requirements, ...patch }: UpdateProcedureInput): Promise<Procedure> {
         const current = await requireRow(id);
 
         if (patch.parentId !== undefined && patch.parentId !== null) {
@@ -209,6 +222,7 @@ export const procedureService = {
 
             if (!row) throw AppError.notFound('procedure');
             if (patch.isCheckup) await clearOtherCheckups(tx, row.id);
+            if (requirements) await setDefaults(tx, row.id, requirements);
             return row;
         });
 
@@ -246,7 +260,10 @@ export const procedureService = {
             .from(procedureTypes)
             .orderBy(asc(procedureTypes.sortOrder), asc(procedureTypes.name));
 
+        const defaults = await defaultsOf(db);
         const parents = new Set(rows.map((r) => r.parentId).filter((id): id is string => id !== null));
-        return rows.filter((row) => row.active && !parents.has(row.id)).map((row) => shown(row, viewer));
+        return rows
+            .filter((row) => row.active && !parents.has(row.id))
+            .map((row) => shown(row, viewer, defaults));
     },
 };

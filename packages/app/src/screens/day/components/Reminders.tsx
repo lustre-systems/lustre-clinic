@@ -2,12 +2,13 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
-    Banner,
     Button,
     EmptyState,
+    FolderTabs,
     noteBlockedWrite,
     type PullToRefresh,
-    RefreshView,
+    SkeletonRows,
+    Switch,
     usePanes,
     usePendingAction,
     writesPausedNow,
@@ -17,24 +18,99 @@ import { useLocale, useT } from '../../../i18n';
 import { forgetAlarmDismissal, useRearmReminderNudges, useRemindersOffToday } from '../../../notifications';
 import { border, color, size, space, Text } from '../../../theme';
 import { openWhatsApp } from '../../../whatsapp';
+import { FollowUpList, type Said, UndoToast } from '../../requirements/components/FollowUpList';
+import type { FollowUpQuery } from '../../requirements/useFollowUp';
 import { api, type PendingReminder, type QueryResult } from '../data';
 import { describeError } from '../errors';
 import { dateKey, relativeDayLabel, time12, todayKey } from '../time';
-import { DaySkeleton } from './DayStates';
-import { CheckIcon, CloseIcon, LabIcon, RetryIcon } from './icons';
+import { BellIcon, CheckIcon, CloseIcon, LabIcon, RequirementIcon, RescheduleIcon, RetryIcon } from './icons';
+
+export type ReminderTab = 'visits' | 'requirements';
 
 export type RemindersProps = {
     query: QueryResult<PendingReminder[]>;
+    followUp: FollowUpQuery;
+    /** The doctor follows up requirements first, the desk the visits. */
+    start: ReminderTab;
     pull?: PullToRefresh;
     onOpenRecord?: (patientId: string) => void;
 };
 
-export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
+const NARROW_LIST = 390;
+
+/** Whether the pane beside the card leaves too little width for a button next to a name. */
+function useNarrowList(): boolean {
+    const { wide, list } = usePanes();
+    return wide && list < NARROW_LIST;
+}
+
+export function Reminders({ query, followUp, start, pull, onOpenRecord }: RemindersProps) {
+    const [tab, setTab] = useState(start);
+    const [said, setSaid] = useState<Said | null>(null);
+    const narrow = useNarrowList();
+    const { foot } = usePanes();
+    const tabIcon = (Icon: typeof RequirementIcon) => (selected: boolean) =>
+        narrow ? null : <Icon size={18} stroke={selected ? color.ink : color.ink2} />;
+
+    return (
+        <View style={styles.pane}>
+            <ScrollView
+                contentContainerStyle={[styles.list, { paddingBottom: Math.max(size.nav, foot + space[4]) }]}
+                showsVerticalScrollIndicator={false}
+                refreshControl={pull?.refreshControl}
+                {...pull?.scrollProps}
+            >
+                <FolderTabs<ReminderTab>
+                    accessibilityLabel="Visits or requirements"
+                    value={tab}
+                    onChange={setTab}
+                    tabs={[
+                        {
+                            value: 'visits',
+                            label: 'Visits',
+                            count: query.data?.length ?? 0,
+                            icon: tabIcon(RescheduleIcon),
+                        },
+                        {
+                            value: 'requirements',
+                            label: 'Requirements',
+                            count: followUp.toTell.length,
+                            icon: tabIcon(RequirementIcon),
+                            grow: 1.35,
+                        },
+                    ]}
+                    testID="reminder-tabs"
+                >
+                    {tab === 'visits' ? (
+                        <VisitReminders query={query} narrow={narrow} onOpenRecord={onOpenRecord} />
+                    ) : (
+                        <FollowUpList
+                            lists={followUp}
+                            narrow={narrow}
+                            onOpenRecord={onOpenRecord}
+                            onSaid={setSaid}
+                        />
+                    )}
+                </FolderTabs>
+            </ScrollView>
+            <UndoToast said={said} onDismiss={() => setSaid(null)} onUndone={followUp.query.refetch} />
+        </View>
+    );
+}
+
+function VisitReminders({
+    query,
+    narrow,
+    onOpenRecord,
+}: {
+    query: QueryResult<PendingReminder[]>;
+    narrow: boolean;
+    onOpenRecord?: (patientId: string) => void;
+}) {
     const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
     const [failed, setFailed] = useState<{ name: string; what: 'reminder' | 'lab' } | null>(null);
     const [labBack, setLabBack] = useState<ReadonlySet<string>>(new Set());
     const t = useT();
-    const { foot } = usePanes();
 
     const rearm = useRearmReminderNudges();
 
@@ -111,59 +187,47 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
         );
     }
 
-    if (query.status === 'loading') return <DaySkeleton />;
+    if (query.status === 'loading') return <SkeletonRows count={3} />;
 
     if (query.status === 'error' && query.error && pending.length === 0) {
         const described = describeError(query.error);
         return (
-            <RefreshView pull={pull}>
-                <EmptyState
-                    icon={<RetryIcon size={22} stroke={color.ink2} />}
-                    title={described.title}
-                    body={described.body}
-                    actionLabel="Try again"
-                    onAction={query.refetch}
-                />
-            </RefreshView>
+            <EmptyState
+                icon={<RetryIcon size={22} stroke={color.ink2} />}
+                title={described.title}
+                body={described.body}
+                actionLabel="Try again"
+                onAction={query.refetch}
+            />
         );
     }
 
     if (pending.length === 0) {
         return (
-            <RefreshView pull={pull}>
-                <EmptyState
-                    icon={<CheckIcon size={22} stroke={color.ink2} />}
-                    title="Everyone has been messaged"
-                    body="No reminder is waiting to go out."
-                />
-            </RefreshView>
+            <EmptyState
+                icon={<CheckIcon size={22} stroke={color.ink2} />}
+                title="Everyone has been messaged"
+                body="No reminder is waiting to go out."
+            />
         );
     }
 
     return (
-        <View style={styles.pane}>
-            <TodayNudge />
+        <>
+            <AlarmToday />
             {failed ? (
-                <Banner
-                    tone="warning"
-                    message={
-                        failed.what === 'lab'
-                            ? t("{name}'s lab work could not be marked — try again.", { name: failed.name })
-                            : t("{name}'s reminder could not be marked — try again.", { name: failed.name })
-                    }
-                />
+                <Text variant="subhead" tone="due" style={styles.failed} accessibilityLiveRegion="polite">
+                    {failed.what === 'lab'
+                        ? t("{name}'s lab work could not be marked — try again.", { name: failed.name })
+                        : t("{name}'s reminder could not be marked — try again.", { name: failed.name })}
+                </Text>
             ) : null}
-
-            <ScrollView
-                contentContainerStyle={[styles.list, { paddingBottom: Math.max(size.nav, foot + space[4]) }]}
-                showsVerticalScrollIndicator={false}
-                refreshControl={pull?.refreshControl}
-                {...pull?.scrollProps}
-            >
+            <View style={styles.rows}>
                 {pending.map((reminder) => (
                     <ReminderRow
                         key={reminder.id}
                         reminder={reminder}
+                        narrow={narrow}
                         labPending={reminder.labStatus === 'pending' && !labBack.has(reminder.id)}
                         onLabBack={() => void markLabBack(reminder)}
                         onSend={() => void open(reminder)}
@@ -171,12 +235,13 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
                         onOpenRecord={onOpenRecord && (() => onOpenRecord(reminder.patient.id))}
                     />
                 ))}
-            </ScrollView>
-        </View>
+            </View>
+        </>
     );
 }
 
-function TodayNudge() {
+function AlarmToday() {
+    const t = useT();
     const off = useRemindersOffToday();
     const rearm = useRearmReminderNudges();
     const [shown, setShown] = useState<boolean | null>(null);
@@ -203,31 +268,29 @@ function TodayNudge() {
     });
 
     const quiet = shown ?? off;
+    let line = 'Alarm repeats until these are sent';
+    if (quiet) line = 'The reminder alarm is off for today.';
+    if (failed) line = 'The reminder alarm could not be changed — try again.';
     return (
-        <Banner
-            tone={failed ? 'warning' : 'info'}
-            message={
-                failed
-                    ? 'The reminder alarm could not be changed — try again.'
-                    : quiet
-                      ? 'The reminder alarm is off for today.'
-                      : 'The reminder alarm repeats until the list is clear.'
-            }
-            action={
-                <Button
-                    label={quiet ? 'Turn back on' : 'Done for today'}
-                    variant="text"
-                    size="md"
-                    loading={toggle.pending}
-                    onPress={toggle.run}
-                />
-            }
-        />
+        <View style={styles.alarm}>
+            <BellIcon size={16} stroke={failed ? color.due : color.ink2} />
+            <Text variant="subhead" weight="medium" tone={failed ? 'due' : 'ink2'} style={styles.alarmText}>
+                {t(line)}
+            </Text>
+            <Switch
+                value={!quiet}
+                onValueChange={toggle.run}
+                disabled={toggle.pending}
+                accessibilityLabel="Reminder alarm today"
+                testID="reminder-alarm-today"
+            />
+        </View>
     );
 }
 
 function ReminderRow({
     reminder,
+    narrow,
     labPending,
     onLabBack,
     onSend,
@@ -235,6 +298,7 @@ function ReminderRow({
     onOpenRecord,
 }: {
     reminder: PendingReminder;
+    narrow: boolean;
     labPending: boolean;
     onLabBack: () => void;
     onSend: () => void;
@@ -313,7 +377,7 @@ function ReminderRow({
                         <CloseIcon size={16} />
                     </Pressable>
 
-                    {labPending ? null : (
+                    {labPending || narrow ? null : (
                         <Button
                             label="WhatsApp"
                             writes="edit"
@@ -326,6 +390,17 @@ function ReminderRow({
                     )}
                 </View>
             </View>
+            {narrow && !labPending ? (
+                <Button
+                    label="WhatsApp"
+                    writes="edit"
+                    variant="whatsapp"
+                    size="md"
+                    icon={whatsapp}
+                    style={styles.send}
+                    onPress={onSend}
+                />
+            ) : null}
             {labPending ? (
                 <View style={styles.labActions}>
                     <Button
@@ -353,11 +428,22 @@ function ReminderRow({
 
 const styles = StyleSheet.create({
     pane: { flex: 1 },
-    list: { paddingHorizontal: size.gutter },
+    list: { paddingHorizontal: size.bleed },
+    rows: { marginBottom: -border.hair },
+    alarm: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        minHeight: size.control,
+        borderBottomWidth: border.hair,
+        borderBottomColor: color.line,
+    },
+    alarmText: { flex: 1 },
+    failed: { paddingTop: space[3] },
     item: {
         justifyContent: 'center',
         gap: space[3],
-        paddingVertical: space[3.5],
+        paddingVertical: space[3],
         minHeight: size.row,
         borderBottomWidth: border.hair,
         borderBottomColor: color.line,

@@ -1,4 +1,4 @@
 export { playCue } from './cue';
 export { DrawnMark } from './DrawnMark';
-export { StatusToast } from './StatusToast';
+export { StatusToast, ToastMark } from './StatusToast';
 export { type ToastTone, useToast } from './useToast';

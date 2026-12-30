@@ -47,6 +47,9 @@ export function Shell() {
                         <Link to="/dependencies" className={LINK}>
                             Updates
                         </Link>
+                        <Link to="/deploy" className={LINK}>
+                            Deploy
+                        </Link>
                     </nav>
                     <ThemeButton />
                 </div>

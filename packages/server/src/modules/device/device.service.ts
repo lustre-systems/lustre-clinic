@@ -24,6 +24,8 @@ import type { IssueGrantInput } from './device.schema.ts';
 interface Caller {
     deviceId: string | null;
     role: Role | null;
+    /** The phone's name from Roles; null for one that never got a role. */
+    label: string | null;
 }
 
 interface IssuedGrant {
@@ -148,11 +150,11 @@ export const deviceService = {
     async authorize(token: string | null): Promise<Caller> {
         if (token === null) {
             if (await settingsService.requireProvisioning()) throw notProvisioned();
-            return { deviceId: null, role: null };
+            return { deviceId: null, role: null, label: null };
         }
         const device = await deviceFor(token);
         if (!device || device.revokedAt) throw revoked();
-        return { deviceId: device.id, role: device.role };
+        return { deviceId: device.id, role: device.role, label: device.label };
     },
 
     async admitsSocket(token: string | null): Promise<{ deviceId: string | null } | null> {

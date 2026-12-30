@@ -17,6 +17,7 @@ import { branchService } from '../src/modules/branch/branch.service.ts';
 import { expenseService } from '../src/modules/expense/expense.service.ts';
 import { importLocalClinic, parseLocalClinicFile } from '../src/modules/migration/localImport.ts';
 import { procedureService } from '../src/modules/procedure/procedure.service.ts';
+import { requirementService } from '../src/modules/requirement/requirement.service.ts';
 import { settingsService } from '../src/modules/settings/settings.service.ts';
 import { insertPatient, setupDatabase, sql, truncateAll, uuid } from './helpers/db.ts';
 import { expectAppError } from './helpers/factories.ts';
@@ -239,6 +240,55 @@ describe('importing a clinic kept on one phone', () => {
             ['Lab', true],
             ['Rent', false],
         ]);
+    });
+
+    test('carries the requirements across, with who told the patient and when', async () => {
+        const { db, patientId } = phoneClinic();
+        const procedureId = db.procedureTypes[0]?.id ?? '';
+        const nameId = uuid();
+        const at = '2026-09-21T10:00:00.000Z';
+        const clinic = {
+            ...db,
+            settings: { ...db.settings, requirementTemplate: 'Before {{visit}}: {{requirements}}' },
+            requirements: [{ id: nameId, name: 'Vitamin D', active: true, createdAt: at }],
+            procedureRequirements: [{ id: uuid(), procedureId, requirementId: nameId, sortOrder: 0 }],
+            patientRequirements: [
+                {
+                    id: uuid(),
+                    patientId,
+                    requirementId: nameId,
+                    procedureId,
+                    appointmentId: null,
+                    planVisitId: db.visits[0]?.id ?? null,
+                    status: 'requested',
+                    note: null,
+                    addedAt: at,
+                    addedBy: null,
+                    requestedAt: at,
+                    requestedBy: 'This phone',
+                    requestedVia: 'whatsapp',
+                    doneAt: null,
+                    doneBy: null,
+                    removedAt: null,
+                    removedBy: null,
+                },
+            ],
+        };
+
+        await importLocalClinic(parseLocalClinicFile(fileOf(clinic)));
+
+        const [name] = await requirementService.names();
+        expect([name?.name, name?.procedures]).toEqual(['Vitamin D', ['Fillings · Composite']]);
+        const [row] = await requirementService.byPatient(patientId);
+        expect(row).toMatchObject({ status: 'requested', requestedBy: 'This phone', visit: null });
+        expect((await settingsService.get()).requirementTemplate).toBe('Before {{visit}}: {{requirements}}');
+    });
+
+    test('still reads a version 2 file, from before requirements', async () => {
+        await importLocalClinic(parseLocalClinicFile(fileOf(phoneClinic().db, 2)));
+
+        expect(await requirementService.names()).toEqual([]);
+        expect((await settingsService.get()).requirementTemplate).toContain('{{requirements}}');
     });
 
     test('still reads a version 1 file, from before expenses', async () => {

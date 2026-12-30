@@ -29,10 +29,12 @@ import { ClosedDay } from './components/ClosedDay';
 import { DayHeader } from './components/DayHeader';
 import { useDayLastDone } from './components/DayLastDone';
 import { DayEmpty, DayError, DaySkeleton } from './components/DayStates';
+import { type DayTab, DayTabs, useReminderLists } from './components/DayTabs';
 import { AfterThis } from './components/DoctorAgenda';
 import { DoctorVisitSheet } from './components/DoctorVisitSheet';
 import { FinishSheet } from './components/FinishSheet';
 import { ClockIcon } from './components/icons';
+import { Reminders } from './components/Reminders';
 import { VisitScreen } from './components/VisitScreen';
 import { pickBranch, scheduledBranch, usePickedBranch } from './currentBranch';
 import type { OpenBookingRequest } from './DayScreen';
@@ -72,6 +74,7 @@ function DoctorDayScreenView({
 }: DoctorDayScreenProps) {
     const t = useT();
     const [dateKey, setDateKey] = useState(todayKey);
+    const [tab, setTab] = useState<DayTab>('day');
     const branchId = usePickedBranch();
     const [calendar, setCalendar] = useState<CalendarState>(CALENDAR_CLOSED);
     const [seenHome, setSeenHome] = useState(goHome);
@@ -131,6 +134,7 @@ function DoctorDayScreenView({
         closePanel();
         setAsking((current) => ({ ...current, open: false }));
         setCalendar(closeCalendar);
+        setTab('day');
         routes.popToRoot();
     }
 
@@ -140,6 +144,7 @@ function DoctorDayScreenView({
     const branches = useLocalQuery('branches', api.branches);
     const settings = useLocalQuery('settings', api.settings);
     const day = useLocalQuery(`day:${dateKey}`, () => api.byDate(dateKey));
+    const reminders = useReminderLists();
     const history = useDayLastDone({
         goHome,
         covered: routes.stack.open.length > 0 || toast.visible,
@@ -187,12 +192,14 @@ function DoctorDayScreenView({
 
     const seatFor = (id: string) => arrivals.data?.inChairAt.get(id) ?? arrivals.data?.checkedInAt.get(id);
 
-    const reads = [day, schedule, branches, arrivals];
+    const reads = [day, schedule, branches, reminders.visits, reminders.followUp.query, arrivals];
     const pull = usePullToRefresh(
         () => {
             day.refetch();
             schedule.refetch();
             branches.refetch();
+            reminders.visits.refetch();
+            reminders.followUp.query.refetch();
             if (checkedInIds.length > 0) arrivals.refetch();
         },
         reads.some((read) => read.refreshing || read.status === 'loading'),
@@ -343,6 +350,14 @@ function DoctorDayScreenView({
 
             <LicenseBanner onExtend={onExtendLicense} />
 
+            <DayTabs
+                tab={tab}
+                onChange={setTab}
+                dateKey={dateKey}
+                appointments={appointments.length}
+                reminders={reminders}
+            />
+
             {day.status === 'error' && day.error && appointments.length > 0 ? (
                 <Banner
                     tone="offline"
@@ -378,7 +393,15 @@ function DoctorDayScreenView({
             ) : null}
 
             <View style={styles.body}>
-                {day.status === 'loading' ? (
+                {tab === 'reminders' ? (
+                    <Reminders
+                        query={reminders.visits}
+                        followUp={reminders.followUp}
+                        start="requirements"
+                        pull={pull}
+                        onOpenRecord={onOpenRecord}
+                    />
+                ) : day.status === 'loading' ? (
                     <DaySkeleton />
                 ) : day.status === 'error' && day.error && appointments.length === 0 ? (
                     <RefreshView pull={pull}>
@@ -472,7 +495,8 @@ function DoctorDayScreenView({
 
             <DoctorVisitSheet
                 visible={opened.sheet && (panes.wide || tabVisible)}
-                appointment={opened.appointment}
+                appointment={clinicDay.find((row) => row.id === opened.appointment?.id) ?? opened.appointment}
+                onChanged={day.refetch}
                 inChair={isToday && chair !== null && chair.id === opened.appointment?.id}
                 minutesIn={minutesIn(opened.appointment)}
                 onClose={closePanel}

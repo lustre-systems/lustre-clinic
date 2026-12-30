@@ -15,6 +15,7 @@ const ROW_ICON = {
     branches: icon(GLYPH.branch, ROW),
     procedures: icon(GLYPH.procedures, ROW),
     fields: icon(GLYPH.fields, ROW),
+    requirements: icon(GLYPH.requirement, ROW),
     about: icon(GLYPH.info, ROW),
     help: icon(GLYPH.help, ROW),
     whatsNew: icon(GLYPH.whatsNew, ROW),

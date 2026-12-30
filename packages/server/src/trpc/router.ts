@@ -12,6 +12,7 @@ import { patientRouter } from '../modules/patient/patient.router.ts';
 import { procedureRouter } from '../modules/procedure/procedure.router.ts';
 import { releaseRouter } from '../modules/release/release.router.ts';
 import { reminderRouter } from '../modules/reminder/reminder.router.ts';
+import { requirementRouter } from '../modules/requirement/requirement.router.ts';
 import { settingsRouter } from '../modules/settings/settings.router.ts';
 import { statsRouter } from '../modules/stats/stats.router.ts';
 import { versionProcedure } from '../modules/version/version.router.ts';
@@ -29,6 +30,7 @@ export const appRouter = router({
     visit: visitRouter,
     balance: balanceRouter,
     reminder: reminderRouter,
+    requirement: requirementRouter,
     stats: statsRouter,
     expense: expenseRouter,
     backup: backupRouter,

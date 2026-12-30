@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Dot } from '../../../components/ui';
 import { useLocale, useT } from '../../../i18n';
 import { color, radius, size, space, Text } from '../../../theme';
+import { NotDoneLine } from '../../requirements/components/NotDoneLine';
 import { slotProgress } from '../chair';
 import type { Appointment } from '../data';
 import { formatDuration, minutesOfDay, time12 } from '../time';
@@ -101,6 +102,8 @@ export function NowCard({
                     </Text>
                 </View>
 
+                <NotDoneLine requirements={active.requirements} />
+
                 {inChair ? <ChairProgress appointment={active} seatedAt={seatedAt} /> : null}
 
                 <Button
@@ -120,6 +123,7 @@ export function NowCard({
     if (next) {
         const until = minutesOfDay(next.startsAt) - nowMinutes;
         const { time, meridiem } = time12(next.startsAt, locale);
+        const about = procedure ?? `${time} ${meridiem}`;
 
         return (
             <Card onPress={() => onOpen(next)}>
@@ -135,18 +139,17 @@ export function NowCard({
 
                 <View style={styles.detail}>
                     <ClockIcon />
-                    <Text variant="callout" tone="muted" style={styles.detailText}>
+                    <Text variant="callout" tone="muted" numberOfLines={1} style={styles.detailText}>
                         {until > 0
-                            ? t('{time} · in {duration}', {
-                                  time: `${time} ${meridiem}`,
-                                  duration: formatDuration(until),
-                              })
+                            ? t('{time} · in {duration}', { time: about, duration: formatDuration(until) })
                             : t('{time} · {duration} late', {
-                                  time: `${time} ${meridiem}`,
+                                  time: about,
                                   duration: formatDuration(Math.abs(until)),
                               })}
                     </Text>
                 </View>
+
+                <NotDoneLine requirements={next.requirements} />
 
                 <Button
                     label="Check in"

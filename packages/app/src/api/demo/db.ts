@@ -6,7 +6,9 @@ import type {
     PaymentMethod,
     QuestionKind,
     ReminderStatus,
+    RequirementStatus,
     Role,
+    ToldVia,
     Tooth,
     WhatsAppApp,
 } from '@lustre/shared';
@@ -180,6 +182,7 @@ export interface SettingsRow {
     reminderRepeatMinutes: number;
     reminderDismissedOn: string | null;
     reminderTemplate: string;
+    requirementTemplate: string;
     patientRefNext: number;
     requireAge: boolean;
     requireGender: boolean;
@@ -206,6 +209,40 @@ export interface ExpenseRow {
     createdAt: Date;
 }
 
+export interface RequirementNameRow {
+    id: string;
+    name: string;
+    active: boolean;
+    createdAt: Date;
+}
+
+export interface ProcedureRequirementRow {
+    id: string;
+    procedureId: string;
+    requirementId: string;
+    sortOrder: number;
+}
+
+export interface PatientRequirementRow {
+    id: string;
+    patientId: string;
+    requirementId: string;
+    procedureId: string | null;
+    appointmentId: string | null;
+    planVisitId: string | null;
+    status: RequirementStatus;
+    note: string | null;
+    addedAt: Date;
+    addedBy: string | null;
+    requestedAt: Date | null;
+    requestedBy: string | null;
+    requestedVia: ToldVia | null;
+    doneAt: Date | null;
+    doneBy: string | null;
+    removedAt: Date | null;
+    removedBy: string | null;
+}
+
 export interface DemoDb {
     branches: BranchRow[];
     clinicDays: ClinicDayRow[];
@@ -223,12 +260,15 @@ export interface DemoDb {
     devices: DeviceRow[];
     expenseCategories: ExpenseCategoryRow[];
     expenses: ExpenseRow[];
+    requirements: RequirementNameRow[];
+    procedureRequirements: ProcedureRequirementRow[];
+    patientRequirements: PatientRequirementRow[];
     settings: SettingsRow;
 }
 
 const STORE_KEY = 'lustre.demo.db';
 
-const STORE_VERSION = 17;
+const STORE_VERSION = 18;
 
 let db: DemoDb | null = null;
 
@@ -295,6 +335,8 @@ const DATE_FIELDS = {
     roleGrants: ['issuedAt', 'expiresAt', 'redeemedAt', 'revokedAt'],
     devices: ['createdAt', 'revokedAt'],
     expenses: ['createdAt'],
+    requirements: ['createdAt'],
+    patientRequirements: ['addedAt', 'requestedAt', 'doneAt', 'removedAt'],
 } as const satisfies Partial<Record<keyof DemoDb, readonly string[]>>;
 
 function reviveRows(rows: unknown, fields: readonly string[]): void {

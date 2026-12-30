@@ -18,7 +18,7 @@ export function StatusToast({ toast, onDismiss, offset, testID }: StatusToastPro
         <Toast
             visible={toast.visible}
             message={toast.message}
-            mark={<Mark key={toast.seq} tone={toast.tone} />}
+            mark={<ToastMark key={toast.seq} tone={toast.tone} />}
             onDismiss={onDismiss}
             offset={offset}
             testID={testID}
@@ -26,7 +26,7 @@ export function StatusToast({ toast, onDismiss, offset, testID }: StatusToastPro
     );
 }
 
-function Mark({ tone }: { tone: ToastTone }) {
+export function ToastMark({ tone }: { tone: ToastTone }) {
     if (tone === 'note') return null;
     const done = tone === 'done';
     return (

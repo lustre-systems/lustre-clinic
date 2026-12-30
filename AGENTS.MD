@@ -35,10 +35,12 @@ Decided. Do not swap, add a competing library, or drop one of these without aski
 - Dependencies: Renovate's issue and pull requests through `gh`, and `bun audit`
 - Advice: the local `claude` CLI with web tools only. It weighs updates against `packages/ops/PLANS.txt`: update that file when what is coming up changes.
 - Upgrade agent: `t3 thread start`, one agent and worktree for the whole batch
+- Deploy tab: runs `scripts/ship.ts` as its own process, logging to `~/.local/share/lustre-ops/deploys`
+- Walkthrough video: Metro and `screenrecord` on Waydroid, showing `packages/app/src/screens/dev/WalkthroughPreview.tsx`
 
 ## Releasing
 
-- Releases go out with one command, `bun ship`, and the user runs it. Never run `bun ship` or `bun play` yourself. When asked to ship, read [infra/RELEASING.md](infra/RELEASING.md) and give the user the one command from its table.
+- Releases go out with one command, `bun ship`, and the user runs it. Never run `bun ship` or `bun play` yourself, and never press Deploy in the ops dashboard or call its `deploy.start`. When asked to ship, read [infra/RELEASING.md](infra/RELEASING.md) and give the user the one command from its table.
 
 ## Git
 

@@ -218,6 +218,13 @@
       "when": 1793300000000,
       "tag": "0031_expense_category_live_names",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1793400000000,
+      "tag": "0032_requirements",
+      "breakpoints": true
     }
   ]
 }

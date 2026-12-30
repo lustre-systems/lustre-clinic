@@ -1,6 +1,7 @@
 # Releasing
 
-One command ships everything: `bun ship`. There are no other release commands.
+One command ships everything: `bun ship`. There are no other release commands. The Deploy tab in `bun ops` is a
+button for the same command, for the user only.
 
 ## Rules for agents
 

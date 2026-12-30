@@ -21,6 +21,7 @@ function toSettings(row: SettingsRow): Settings {
         reminderRepeatMinutes: row.reminderRepeatMinutes,
         reminderDismissedOn: row.reminderDismissedOn,
         reminderTemplate: row.reminderTemplate,
+        requirementTemplate: row.requirementTemplate,
         patientRefNext: row.patientRefNext,
         requireAge: row.requireAge,
         requireGender: row.requireGender,

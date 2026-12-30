@@ -34,6 +34,8 @@ export type { FadeUpProps } from './FadeUp';
 export { FadeUp } from './FadeUp';
 export type { FieldLayout, FieldProps } from './Field';
 export { Field } from './Field';
+export type { FolderTab, FolderTabsProps } from './FolderTabs';
+export { FolderTabs } from './FolderTabs';
 export type { IconButtonProps, IconButtonTone, IconButtonVariant } from './IconButton';
 export { IconButton } from './IconButton';
 export type { InlineEditorProps } from './InlineEditor';

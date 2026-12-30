@@ -4,6 +4,8 @@ import type {
     ClinicType,
     LabStatus,
     PaymentMethod,
+    RequirementStatus,
+    ToldVia,
     Tooth,
     WhatsAppApp,
 } from '@lustre/shared';
@@ -40,7 +42,64 @@ export interface Appointment {
     createdAt: string;
     updatedAt: string;
     patient: EmbeddedPatient;
+    /** Missing from a server older than this app. */
+    requirements?: Requirement[];
 }
+
+export interface Requirement {
+    id: string;
+    requirementId: string;
+    name: string;
+    status: RequirementStatus;
+    byHand: boolean;
+    note: string | null;
+    addedAt: string;
+    addedBy: string | null;
+    requestedAt: string | null;
+    requestedBy: string | null;
+    requestedVia: ToldVia | null;
+    doneAt: string | null;
+    doneBy: string | null;
+}
+
+export interface RequirementVisitRef {
+    id: string;
+    startsAt: string;
+}
+
+export interface PatientRequirement extends Requirement {
+    procedureId: string | null;
+    procedureName: string | null;
+    visit: RequirementVisitRef | null;
+    current: boolean;
+}
+
+export interface FollowUpItem {
+    id: string;
+    name: string;
+    status: RequirementStatus;
+    addedAt: string;
+    requestedAt: string | null;
+}
+
+export interface FollowUp {
+    key: string;
+    patient: { id: string; name: string; phone: string };
+    visit: RequirementVisitRef | null;
+    procedures: string[];
+    whatsappApp: WhatsAppApp;
+    items: FollowUpItem[];
+}
+
+export interface RequirementName {
+    id: string;
+    name: string;
+    active: boolean;
+    procedures: string[];
+}
+
+/** One from the clinic's list, or a new name as it was typed. */
+export type RequirementChoice = { id: string } | { name: string };
 
 export type AppointmentRow = Omit<Appointment, 'patient'>;
 
@@ -171,5 +230,6 @@ export interface ClinicSettings {
     durationOptions: number[];
     defaultDuration: number;
     askToEditOnFinish: boolean;
+    requirementTemplate?: string;
     clinicType: ClinicType;
 }

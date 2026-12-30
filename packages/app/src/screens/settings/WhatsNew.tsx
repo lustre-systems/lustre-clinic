@@ -201,6 +201,18 @@ function Art({ art }: { art: WhatsNewArt }) {
             </View>
         );
     }
+    if (art === 'requirements') {
+        return (
+            <View style={[styles.art, styles.artAccent]}>
+                <View style={styles.artCard}>
+                    <GLYPH.requirement size={20} color={color.accentText} strokeWidth={1.8} />
+                    <Text variant="callout" weight="semibold" tone="accentText">
+                        {t('Requirements')}
+                    </Text>
+                </View>
+            </View>
+        );
+    }
     if (art === 'expenses') {
         return (
             <View style={[styles.art, styles.artAccent]}>

@@ -9,13 +9,33 @@
         "scripts/pushBinary.ts",
         "scripts/pushReleases.ts",
         // Loaded by packages/ops/web/index.html, which is Vite's root.
-        "packages/ops/web/main.tsx"
+        "packages/ops/web/main.tsx",
+        // Run by path from packages/ops/server/walkthrough/slides.ts.
+        "packages/ops/scripts/walkthrough.ts"
     ],
-    // Props types are exported beside their component by convention; unused ones are not worth blocking on.
-    "rules": { "unused-types": "warn" },
+    "rules": {
+        // Props types are exported beside their component by convention; unused ones are not worth blocking on.
+        "unused-type": "warn",
+        // Fallow 4 only warns on these by default (unused-file from 4.1), which would let `bun fallow` and the
+        // CI audit pass.
+        "duplicate-export": "error",
+        "dynamic-segment-name-conflict": "error",
+        "high-cognitive-complexity": "error",
+        "high-crap-score": "error",
+        "high-cyclomatic-complexity": "error",
+        "misconfigured-dependency-override": "error",
+        "route-collision": "error",
+        "unresolved-catalog-reference": "error",
+        "unresolved-import": "error",
+        "unused-class-member": "error",
+        "unused-enum-member": "error",
+        "unused-file": "error"
+    },
+    // Without this, fallow 4 lists every exported type that only its own file uses.
+    "ignoreExportsUsedInFile": { "type": true, "interface": true },
     // The demo backend copies server rules on purpose so the app can run a clinic with no server. It is
     // temporary and goes as a folder, so its copies are not duplication worth consolidating.
-    "duplicates": { "ignore": ["packages/app/src/api/demo/**"] },
+    "duplication": { "ignore": ["packages/app/src/api/demo/**"] },
     // Metro loads it through require.resolve in metro.config.js, never an import.
     // expo-web-browser is the native half of expo-auth-session's consent prompt: it is
     // autolinked and never imported by us, and stays explicit so bun's isolated

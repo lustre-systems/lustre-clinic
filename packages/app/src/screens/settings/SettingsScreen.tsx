@@ -36,6 +36,7 @@ import { CRASH_REPORTS_ON, reportProblem } from '../../reporting';
 import { BackupsNudge } from '../../shell/BackupsNudge';
 import { usePaneVisible } from '../../shell/paneVisible';
 import { setAdminView } from '../../shell/roleStore';
+import { UNSAVED_COPY, useUnsavedGuard } from '../../shell/unsaved';
 import { useRole } from '../../shell/useRole';
 import { color, size, space, Text } from '../../theme';
 import { AboutScreen } from './AboutScreen';
@@ -71,6 +72,7 @@ import { FaqScreen } from './FaqScreen';
 import { PatientFieldsScreen } from './PatientFieldsScreen';
 import { ProceduresScreen } from './ProceduresScreen';
 import { RemindersScreen } from './RemindersScreen';
+import { RequirementsScreen } from './RequirementsScreen';
 import { RolesScreen } from './RolesScreen';
 import { ROLE_NAME, ScanCodeScreen } from './ScanCodeScreen';
 import { WhatsNew } from './WhatsNew';
@@ -84,6 +86,7 @@ type Route =
     | 'driveBackups'
     | 'faq'
     | 'reminders'
+    | 'requirements'
     | 'clinic'
     | 'branches'
     | 'hours'
@@ -109,10 +112,13 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
 
     const routes = useRouteStack<Route>();
     const back = routes.pop;
+    const unsaved = useUnsavedGuard();
+    const { toast, showToast, hideToast } = useToast();
 
     if (goHome !== seenHome) {
         setSeenHome(goHome);
-        routes.popToRoot();
+        if (unsaved()) showToast(UNSAVED_COPY, 'note');
+        else routes.popToRoot();
     }
 
     if (openLicense !== seenLicense) {
@@ -167,7 +173,6 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
     const isDoctor = role === 'doctor';
     const setsUp = granted ? managesClinic(granted) : isDoctor;
 
-    const { toast, showToast, hideToast } = useToast();
     const [whatsNewOpen, setWhatsNewOpen] = useState(false);
     const onScreen = usePaneVisible();
     const latest = latestRelease(INSTALLED.version ?? '0.0.0');
@@ -463,6 +468,14 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
                 />
                 <CardDivider />
                 <SettingsRow
+                    icon={<SettingsIcon glyph="requirements" />}
+                    label="Requirements"
+                    sub={t('What a procedure needs first, and the message')}
+                    onPress={() => routes.push('requirements')}
+                    testID="settings-requirements-row"
+                />
+                <CardDivider />
+                <SettingsRow
                     icon={<SettingsIcon glyph="fields" />}
                     label="Patient fields"
                     sub={t('{count} questions · {required} required', {
@@ -643,6 +656,7 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
                     {pane === 'recoveryCode' ? <RecoveryCodeScreen onBack={back} /> : null}
                     {pane === 'faq' ? <FaqScreen onBack={back} /> : null}
                     {pane === 'reminders' ? <RemindersScreen onBack={back} /> : null}
+                    {pane === 'requirements' ? <RequirementsScreen onBack={back} /> : null}
                     {pane === 'clinic' ? <ClinicScreen onBack={back} /> : null}
                     {pane === 'branches' ? <BranchesScreen onBack={back} /> : null}
                     {pane === 'hours' ? <WorkingHoursScreen onBack={back} /> : null}
