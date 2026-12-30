@@ -84,7 +84,7 @@ describe('the words for a state', () => {
         expect(forWhat(group())).toBe('Implant · not booked yet');
         expect(forWhat(group({ procedures: [] }))).toBe('Not booked yet');
         const today = { id: 'v', startsAt: daysFromNow(0) };
-        expect(forWhat(group({ visit: today }))).toBe('Implant · Today 12:00 PM');
+        expect(forWhat(group({ visit: today }))).toBe('Implant · Today\u00a012:00\u00a0PM');
         const tomorrow = { id: 'v', startsAt: daysFromNow(1) };
         expect(forWhat(group({ visit: tomorrow }))).toBe('Implant · Tomorrow');
     });

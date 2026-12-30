@@ -134,40 +134,10 @@ export function AppointmentDetailSheet({
               onOpenRecord(appointment);
           };
 
-    const main = (
+    // With requirements the card is longer, and its buttons come down level with the side tabs.
+    const hasRequirements = (appointment.requirements ?? []).length > 0;
+    const controls = (
         <>
-            <View style={styles.headline}>
-                <StatusPill status={appointment.status} inChair={inChair} withDot />
-                {appointment.channel === 'walk_in' ? <Tag tone="muted">WALK-IN</Tag> : null}
-                <Text variant="footnote" script="mono" weight="medium" tone="muted">
-                    {t('Patient #{ref}', { ref: appointment.patient.ref })}
-                </Text>
-            </View>
-
-            <View style={styles.facts}>
-                {wide ? (
-                    <PlanTiles procedures={appointment.procedures} minutes={appointment.durationMinutes} />
-                ) : (
-                    <Text variant="headline" weight="semibold">
-                        {planLine(appointment.procedures) ??
-                            t('Nothing planned — it will be decided in the chair.')}
-                    </Text>
-                )}
-                {appointment.note ? (
-                    <Text variant="subhead" tone="ink2">
-                        {appointment.note}
-                    </Text>
-                ) : null}
-            </View>
-
-            <RequirementsCard
-                requirements={appointment.requirements}
-                writes={requirementWrites}
-                busy={writing}
-                onChanged={onChanged}
-                onOpen={() => setListing(true)}
-            />
-
             <LabPanel
                 status={labStatus}
                 editable={appointment.status === 'booked'}
@@ -223,6 +193,44 @@ export function AppointmentDetailSheet({
                     onReschedule(appointment);
                 }}
             />
+        </>
+    );
+
+    const main = (
+        <>
+            <View style={styles.headline}>
+                <StatusPill status={appointment.status} inChair={inChair} withDot />
+                {appointment.channel === 'walk_in' ? <Tag tone="muted">WALK-IN</Tag> : null}
+                <Text variant="footnote" script="mono" weight="medium" tone="muted">
+                    {t('Patient #{ref}', { ref: appointment.patient.ref })}
+                </Text>
+            </View>
+
+            <View style={styles.facts}>
+                {wide ? (
+                    <PlanTiles procedures={appointment.procedures} minutes={appointment.durationMinutes} />
+                ) : (
+                    <Text variant="headline" weight="semibold">
+                        {planLine(appointment.procedures) ??
+                            t('Nothing planned — it will be decided in the chair.')}
+                    </Text>
+                )}
+                {appointment.note ? (
+                    <Text variant="subhead" tone="ink2">
+                        {appointment.note}
+                    </Text>
+                ) : null}
+            </View>
+
+            <RequirementsCard
+                requirements={appointment.requirements}
+                writes={requirementWrites}
+                busy={writing}
+                onChanged={onChanged}
+                onOpen={() => setListing(true)}
+            />
+
+            {hasRequirements ? <BesideTabs>{controls}</BesideTabs> : controls}
         </>
     );
     const past =

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Callout, Chevron } from '../../../components/ui';
+import { Callout, Chevron, usePanes } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { color, radius, size, space, Text } from '../../../theme';
 import { RequirementIcon } from '../../day/components/icons';
@@ -27,6 +27,7 @@ export function RequirementsCard({
     onOpen,
 }: RequirementsCardProps) {
     const t = useT();
+    const { bar } = usePanes();
     if (requirements.length === 0) return null;
 
     const open = openOf(requirements);
@@ -67,6 +68,7 @@ export function RequirementsCard({
                             <RequirementRow
                                 key={requirement.id}
                                 requirement={requirement}
+                                stacked={bar === 'side'}
                                 writing={writes.pending || busy}
                                 onDone={() => markDone(requirement)}
                             />

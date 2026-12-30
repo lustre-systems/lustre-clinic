@@ -13,6 +13,9 @@ import {
 
 const DAY_MS = 86_400_000;
 
+/** Keeps a date on one line when what comes before it is long. */
+const NO_BREAK = '\u00a0';
+
 function say(copy: string, vars?: CopyVars): string {
     return localizeCopy(getLocale(), copy, vars);
 }
@@ -86,7 +89,8 @@ export function isToday(group: Pick<FollowUp, 'visit'>): boolean {
 
 function visitDay(startsAt: string): string {
     const day = relativeDayLabel(dateKey(startsAt));
-    return dateKey(startsAt) === todayKey() ? `${day} ${formatTime12(startsAt)}` : day;
+    const words = dateKey(startsAt) === todayKey() ? `${day} ${formatTime12(startsAt)}` : day;
+    return words.replaceAll(' ', NO_BREAK);
 }
 
 /** What it is for and when: "Implant · Sun 3 Jan". */

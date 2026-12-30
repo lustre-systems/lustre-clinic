@@ -2,7 +2,7 @@ import type { CopyVars } from '@lustre/shared';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { StatusPill } from '../../../components/domain';
-import { Button, SidePanel, usePanes } from '../../../components/ui';
+import { BesideTabs, Button, SidePanel, usePanes } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, radius, space, Text } from '../../../theme';
@@ -55,14 +55,16 @@ export function DoctorVisitSheet({
     useUnsaved(false, { busy: writes.pending });
     const [listing, setListing] = useState(false);
 
-    const requirements = appointment ? (
-        <RequirementsCard
-            requirements={appointment.requirements}
-            writes={writes}
-            onChanged={onChanged}
-            onOpen={() => setListing(true)}
-        />
-    ) : null;
+    const needed = appointment?.requirements ?? [];
+    const requirements =
+        appointment && needed.length > 0 ? (
+            <RequirementsCard
+                requirements={needed}
+                writes={writes}
+                onChanged={onChanged}
+                onOpen={() => setListing(true)}
+            />
+        ) : null;
 
     return (
         <>
@@ -71,7 +73,7 @@ export function DoctorVisitSheet({
                 onClose={onClose}
                 onClosed={onClosed}
                 testID="doctor-visit-sheet"
-                hug={bar === 'side'}
+                hug={bar === 'side' && !requirements}
                 heading={
                     appointment ? (
                         <DetailHeading
@@ -200,7 +202,7 @@ function DoctorCard({ appointment, requirements }: { appointment: Appointment; r
                     </View>
                 ) : null}
                 {tall ? <AboutPatient patientId={appointment.patient.id} /> : null}
-                {roomy ? null : past}
+                {roomy ? null : requirements ? <BesideTabs>{past}</BesideTabs> : past}
             </View>
             {roomy ? <View style={[styles.side, styles.second]}>{past}</View> : null}
         </View>

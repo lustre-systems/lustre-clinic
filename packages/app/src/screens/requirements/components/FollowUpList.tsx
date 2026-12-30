@@ -217,13 +217,14 @@ function GroupRow({
                         variant="subhead"
                         weight={urgent ? 'semibold' : 'regular'}
                         tone={urgent ? 'due' : 'muted'}
-                        numberOfLines={1}
+                        numberOfLines={2}
                     >
                         {forWhat(group)}
                     </Text>
                 </Pressable>
-                {narrow ? null : action}
+                {narrow ? null : <View>{action}</View>}
             </View>
+            {narrow ? action : null}
             <View style={styles.items}>
                 {group.items.map((item) => (
                     <View key={item.id} style={styles.item}>
@@ -243,7 +244,6 @@ function GroupRow({
                     </View>
                 ))}
             </View>
-            {narrow ? action : null}
         </View>
     );
 }
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     who: { flex: 1, minWidth: 0, gap: space[0.5] },
     items: { gap: space[1] },
     item: { flexDirection: 'row', alignItems: 'center', gap: space[1.5] },
-    action: { alignSelf: 'center', paddingHorizontal: space[3.5] },
+    action: { paddingHorizontal: space[3.5] },
     waiting: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: size.control },
     waitingRows: {
         marginBottom: -border.hair,
