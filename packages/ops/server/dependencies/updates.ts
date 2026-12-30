@@ -14,13 +14,22 @@ export interface Updates {
     waiting: WaitingUpdate[];
 }
 
+/** The two are read separately, so an update whose pull request just opened can still be in the issue's list. */
+export function withoutPullRequest<T extends { branch: string }>(
+    waiting: T[],
+    pullRequests: { branch: string }[],
+): T[] {
+    const open = pullRequests.map((pullRequest) => pullRequest.branch);
+    return waiting.filter((update) => !open.includes(update.branch));
+}
+
 export async function readUpdates(): Promise<Updates> {
     const [issue, pullRequests] = await Promise.all([readDashboardIssue(), readUpdatePullRequests()]);
     return {
         issueUrl: issue.url,
         updatedAt: issue.updatedAt,
         pullRequests,
-        waiting: parseWaitingUpdates(issue.body),
+        waiting: withoutPullRequest(parseWaitingUpdates(issue.body), pullRequests),
     };
 }
 

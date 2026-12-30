@@ -21,6 +21,9 @@ function killGroup(pid: number): void {
     }
 }
 
+// What timeout(1) exits with.
+const TIMED_OUT = 124;
+
 export async function run(command: string[], options: RunOptions = {}): Promise<RunResult> {
     const { stdin = '', timeoutMs = 30_000, cwd = REPO_ROOT } = options;
     const child = Bun.spawn(command, {
@@ -30,12 +33,16 @@ export async function run(command: string[], options: RunOptions = {}): Promise<
         stderr: 'pipe',
         detached: true,
     });
-    const timer = setTimeout(() => killGroup(child.pid), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        killGroup(child.pid);
+    }, timeoutMs);
     const [stdout, stderr, exitCode] = await Promise.all([
         new Response(child.stdout).text(),
         new Response(child.stderr).text(),
         child.exited,
     ]);
     clearTimeout(timer);
-    return { exitCode, stdout, stderr };
+    return { exitCode: timedOut ? TIMED_OUT : exitCode, stdout, stderr };
 }

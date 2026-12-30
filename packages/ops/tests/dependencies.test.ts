@@ -7,6 +7,7 @@ import {
     parseWaitingUpdates,
     tickBranch,
 } from '../server/dependencies/renovate.ts';
+import { withoutPullRequest } from '../server/dependencies/updates.ts';
 import { versionChange } from '../server/dependencies/versions.ts';
 
 // Lines copied from the issue Renovate writes.
@@ -168,4 +169,9 @@ test('parsePullRequestChanges reads the version table', () => {
         versionChange('@trpc/client', '11.36.14', '11.37.2'),
         versionChange('alpine', '3.22', '3.25'),
     ]);
+});
+
+test('an update is listed once when its pull request has just opened', () => {
+    const waiting = [{ branch: 'renovate/a' }, { branch: 'renovate/b' }];
+    expect(withoutPullRequest(waiting, [{ branch: 'renovate/a' }])).toEqual([{ branch: 'renovate/b' }]);
 });
