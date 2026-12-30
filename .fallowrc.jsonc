@@ -9,7 +9,9 @@
         "scripts/pushBinary.ts",
         "scripts/pushReleases.ts",
         // Loaded by packages/ops/web/index.html, which is Vite's root.
-        "packages/ops/web/main.tsx"
+        "packages/ops/web/main.tsx",
+        // Run by path from packages/ops/server/walkthrough/slides.ts.
+        "packages/ops/scripts/walkthrough.ts"
     ],
     "rules": {
         // Props types are exported beside their component by convention; unused ones are not worth blocking on.

@@ -32,16 +32,17 @@ const BUTTONS = {
 };
 
 interface ButtonProps {
-    onClick: () => void;
+    type?: 'button' | 'submit';
+    onClick?: () => void;
     disabled?: boolean;
     variant?: keyof typeof BUTTONS;
     children: ReactNode;
 }
 
-export function Button({ onClick, disabled, variant = 'secondary', children }: ButtonProps) {
+export function Button({ type = 'button', onClick, disabled, variant = 'secondary', children }: ButtonProps) {
     return (
         <button
-            type="button"
+            type={type}
             onClick={onClick}
             disabled={disabled}
             className={`h-10 cursor-pointer whitespace-nowrap rounded-full px-5 font-medium transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 ${BUTTONS[variant]}`}
