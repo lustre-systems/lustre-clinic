@@ -37,6 +37,7 @@
             "./plugins/withNavigationBarContrast",
             "./plugins/withReleaseSigning",
             "./plugins/withReleaseVersionCode",
+            "./plugins/withStableTextWidth",
             "@react-native-community/datetimepicker",
             [
                 "expo-notifications",

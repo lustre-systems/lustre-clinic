@@ -12,6 +12,7 @@ listed.
 - On those screens, Stats shows a full-width chart, twelve months at a time on a tablet lying down, and a new card with who still owes money. Tap Revenue and then Cost to see both on the chart, with the profit between them, or switch to a table of the last twelve months.
 - On those screens, Settings and the page you open from it use the whole screen, and working hours are edited next to the week. On a tablet the doctor also sees the patient's answers to the clinic's questions.
 - Folding or unfolding keeps what is open and anything half-filled, and tapping another row while something is unsaved says so instead of losing it. Tablets can be used in landscape. Phones stay in portrait and look the same as before.
+- Folding and unfolding fades to the new layout instead of showing the old one stretched, and words no longer lose their ending afterwards.
 
 ## [1.13.1] - 2026-12-18
 

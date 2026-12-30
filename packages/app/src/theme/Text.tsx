@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import {
     Dimensions,
-    PixelRatio,
+    type LayoutChangeEvent,
     Text as RNText,
     type TextProps as RNTextProps,
     StyleSheet,
 } from 'react-native';
+import { createScreenChanges } from './screenChanges';
 import { color, font, type } from './tokens';
 
 export type TextVariant = keyof typeof type;
@@ -97,12 +98,21 @@ export function containsArabic(node: React.ReactNode): boolean {
     return false;
 }
 
-function subscribe(changed: () => void): () => void {
-    const subscription = Dimensions.addEventListener('change', changed);
-    return () => subscription.remove();
+const screen = createScreenChanges(Dimensions.get('window'));
+Dimensions.addEventListener('change', ({ window }) => screen.windowChanged(window));
+
+/** For the root view only: tells `Text` when a fold has reached the native layout. */
+export function noteRootLayout(event: LayoutChangeEvent) {
+    screen.rootLaidOut(event.nativeEvent.layout.width);
 }
 
-const NUDGE = 0.0001;
+/** Runs each time a fold has reached both JS and the native layout. Returns the way to stop. */
+export const onScreenSettled = screen.subscribe;
+
+// After a fold Android can keep the width a string had on the other screen, and
+// lose its last word. So each change of screen draws it as a new view (`key`),
+// with a spacing never used before, too small to see, so it is measured again.
+const NUDGE = 0.00001;
 
 export type TextProps = RNTextProps & {
     variant?: TextVariant;
@@ -124,13 +134,12 @@ export function Text({
     const resolvedScript: Script =
         script ?? (MONO_VARIANTS.has(variant) ? 'mono' : containsArabic(children) ? 'arabic' : 'sans');
 
-    // Android remembers how wide a string was and does not ask again when a fold
-    // moves it to a screen of another density, where it may need a pixel more and
-    // lose its end. Spacing too small to see makes it a string not yet measured.
-    const nudge = useSyncExternalStore(subscribe, PixelRatio.get) * NUDGE;
+    const screens = useSyncExternalStore(screen.subscribe, screen.count);
+    const nudge = screens * NUDGE;
 
     return (
         <RNText
+            key={screens}
             allowFontScaling={allowFontScaling}
             style={[
                 type[variant],
