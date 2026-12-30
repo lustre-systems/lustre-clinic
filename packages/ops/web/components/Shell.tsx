@@ -1,5 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router';
-import logo from '../../../app/assets/brand/lustre-clinics-icon-dark.svg';
+import icon from '../brand/lustre-systems-icon.svg';
+import wordmark from '../brand/lustre-systems-mono.svg';
+import wordmarkReverse from '../brand/lustre-systems-reverse.svg';
 import { toggleTheme } from '../theme.ts';
 
 const LINK =
@@ -20,14 +22,26 @@ function ThemeButton() {
     );
 }
 
+// The approved files keep empty space to the right of the letters, which the crop leaves out.
+const WORDMARK = 'h-[78px] w-[166px] object-cover object-left';
+
+function Footer() {
+    return (
+        <footer className="mx-auto flex max-w-4xl justify-center px-4 pt-6 pb-12">
+            <img src={wordmark} alt="Lustre Systems" className={`theme-light ${WORDMARK}`} />
+            <img src={wordmarkReverse} alt="Lustre Systems" className={`theme-dark ${WORDMARK}`} />
+        </footer>
+    );
+}
+
 export function Shell() {
     return (
         <>
             <header className="sticky top-0 z-10 border-line border-b bg-surface/85 backdrop-blur-md">
                 <div className="mx-auto flex max-w-4xl items-center gap-x-2 px-4 py-3 sm:gap-x-6">
                     <div className="flex items-center gap-2.5 font-semibold text-base">
-                        <img src={logo} alt="" className="size-8 rounded-lg" />
-                        <span className="hidden sm:inline">Lustre Ops</span>
+                        <img src={icon} alt="" className="size-8 rounded-lg" />
+                        <span className="hidden sm:inline">Lustre Systems</span>
                     </div>
                     <nav aria-label="Main" className="flex gap-1">
                         <Link to="/" className={LINK}>
@@ -43,6 +57,7 @@ export function Shell() {
             <main className="mx-auto max-w-4xl px-4 py-8 sm:py-10">
                 <Outlet />
             </main>
+            <Footer />
         </>
     );
 }

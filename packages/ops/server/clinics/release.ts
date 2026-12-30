@@ -1,8 +1,12 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { REPO_ROOT } from '../config.ts';
+import { gh } from '../gh.ts';
 
 const MIGRATIONS_DIR = join(REPO_ROOT, 'packages/server/src/db/migrations');
+
+const releaseSchema = z.object({ tagName: z.string() });
 
 export interface Migration {
     name: string;
@@ -14,14 +18,15 @@ export interface MigrationState {
     behind: number | null;
 }
 
-export function newestRelease(changelog: string): string | null {
-    const heading = /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog);
-    return heading?.[1] ?? null;
+export function parseRelease(output: string): string {
+    const { tagName } = releaseSchema.parse(JSON.parse(output));
+    return tagName.replace(/^v/, '');
 }
 
-export async function readNewestRelease(): Promise<string | null> {
-    const changelog = await Bun.file(join(REPO_ROOT, 'CHANGELOG.md')).text();
-    return newestRelease(changelog);
+/** From GitHub, because this checkout can be behind it. */
+export async function readLatestRelease(): Promise<string> {
+    const output = await gh(['release', 'view', '--json', 'tagName']);
+    return parseRelease(output);
 }
 
 /** Oldest first. Drizzle records the SHA-256 of each file, which is what health.check reports. */

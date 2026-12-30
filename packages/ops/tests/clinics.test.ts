@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseDetails, parseLicense } from '../server/clinics/details.ts';
 import { toClinics } from '../server/clinics/inventory.ts';
-import { describeMigration, newestRelease } from '../server/clinics/release.ts';
+import { describeMigration, parseRelease } from '../server/clinics/release.ts';
 import { ClinicStore } from '../server/clinics/store.ts';
 import { assertLocalRequest } from '../server/guard.ts';
 
@@ -53,8 +53,8 @@ describe('details read over SSH', () => {
     });
 });
 
-test('newestRelease skips the unreleased section', () => {
-    expect(newestRelease('# Changelog\n\n## [Unreleased]\n\n## [1.13.1] - 2026-12-18\n')).toBe('1.13.1');
+test('parseRelease drops the tag prefix', () => {
+    expect(parseRelease('{"tagName":"v1.13.1"}')).toBe('1.13.1');
 });
 
 test('describeMigration counts what the clinic has not run', () => {

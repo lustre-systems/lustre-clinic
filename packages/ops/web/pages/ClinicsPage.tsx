@@ -24,7 +24,7 @@ export function ClinicsPage() {
             {error && <ErrorNote message={error.message} />}
             {list.isPending && <Note>Loading clinics…</Note>}
             {list.data?.clinics.map((clinic) => (
-                <ClinicCard key={clinic.id} clinic={clinic} newestRelease={list.data.newestRelease} />
+                <ClinicCard key={clinic.id} clinic={clinic} latestRelease={list.data.latestRelease} />
             ))}
         </>
     );

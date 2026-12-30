@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { NotFoundError, UpstreamError } from '../errors.ts';
-import { run } from '../run.ts';
+import { NotFoundError } from '../errors.ts';
+import { gh } from '../gh.ts';
 import { parsePullRequestChanges } from './renovate.ts';
 import type { VersionChange } from './versions.ts';
 
@@ -58,14 +58,6 @@ export function ciState(checks: Check[]): CiState {
     if (outcomes.some((outcome) => FAILED.includes(outcome))) return 'failing';
     if (outcomes.some((outcome) => RUNNING.includes(outcome))) return 'pending';
     return 'passing';
-}
-
-async function gh(args: string[], stdin = ''): Promise<string> {
-    const result = await run(['gh', ...args], { stdin });
-    if (result.exitCode !== 0) {
-        throw new UpstreamError(`GitHub request failed: ${result.stderr.trim() || 'timed out'}`);
-    }
-    return result.stdout;
 }
 
 export async function readDashboardIssue(): Promise<DashboardIssue> {

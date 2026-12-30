@@ -84,6 +84,33 @@
 }
 
 @layer components {
+    /* Images cannot use light-dark(), so both are on the page and the theme hides one. */
+    .theme-dark {
+        display: none;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+        .theme-light {
+            display: none;
+        }
+
+        .theme-dark {
+            display: block;
+        }
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+            .theme-light {
+                display: none;
+            }
+
+            .theme-dark {
+                display: block;
+            }
+        }
+    }
+
     /* Light at the edge of the dark panel, like the glow on Topr's balance. */
     .hero-glow {
         background-image: radial-gradient(

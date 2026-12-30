@@ -2,13 +2,14 @@ import { DATABASE_PATH } from '../config.ts';
 import { type ClinicDetails, readDetails } from './details.ts';
 import { checkHealth, type HealthCheck } from './health.ts';
 import { type Clinic, findClinic, listClinics } from './inventory.ts';
-import { describeMigration, type MigrationState, readMigrations, readNewestRelease } from './release.ts';
+import { describeMigration, type MigrationState, readLatestRelease, readMigrations } from './release.ts';
 import { ClinicStore } from './store.ts';
 
 const CHECK_EVERY_MS = 5 * 60_000;
 const RECENT_CHECKS = 48;
 
 const store = new ClinicStore(DATABASE_PATH);
+let latestRelease: string | null = null;
 
 interface ClinicOverview {
     id: string;
@@ -24,13 +25,18 @@ async function check(clinic: Clinic): Promise<void> {
     store.addCheck(clinic.id, result);
 }
 
+async function refreshLatestRelease(): Promise<void> {
+    try {
+        latestRelease = await readLatestRelease();
+    } catch (error) {
+        // The clinics are still worth checking while GitHub is not answering.
+        console.warn('could not read the latest release', error);
+    }
+}
+
 export const clinicsService = {
-    async list(): Promise<{ newestRelease: string | null; clinics: ClinicOverview[] }> {
-        const [clinics, migrations, newestRelease] = await Promise.all([
-            listClinics(),
-            readMigrations(),
-            readNewestRelease(),
-        ]);
+    async list(): Promise<{ latestRelease: string | null; clinics: ClinicOverview[] }> {
+        const [clinics, migrations] = await Promise.all([listClinics(), readMigrations()]);
 
         const overviews: ClinicOverview[] = [];
         for (const { id } of clinics) {
@@ -45,12 +51,12 @@ export const clinicsService = {
                 details: store.details(id),
             });
         }
-        return { newestRelease, clinics: overviews };
+        return { latestRelease, clinics: overviews };
     },
 
     async checkAll(): Promise<void> {
         const clinics = await listClinics();
-        await Promise.all(clinics.map(check));
+        await Promise.all([refreshLatestRelease(), ...clinics.map(check)]);
     },
 
     async readDetails(id: string): Promise<void> {

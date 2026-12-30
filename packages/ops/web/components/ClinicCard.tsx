@@ -32,10 +32,10 @@ function FactItem({ fact }: { fact: Fact }) {
 
 export function ClinicCard({
     clinic,
-    newestRelease,
+    latestRelease,
 }: {
     clinic: ClinicOverview;
-    newestRelease: string | null;
+    latestRelease: string | null;
 }) {
     const cache = useQueryClient();
     const readDetails = useMutation(
@@ -45,7 +45,7 @@ export function ClinicCard({
     );
     const { latest, details } = clinic;
     const status = latest ? STATUS[latest.status] : UNCHECKED;
-    const facts = clinicFacts(clinic, newestRelease);
+    const facts = clinicFacts(clinic, latestRelease);
 
     return (
         <article className={`mb-6 animate-rise ${CARD}`}>

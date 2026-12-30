@@ -15,13 +15,18 @@ export interface Fact {
 
 type Details = NonNullable<ClinicOverview['details']>;
 
-function versionFact(version: string | null, newestRelease: string | null): Fact {
-    const label = 'Server version';
+function runningFact(version: string | null, latestRelease: string | null): Fact {
+    const label = 'Running version';
     if (!version) return { label, value: 'Unknown' };
-    if (version === newestRelease)
-        return { label, value: version, badge: { label: 'Newest', tone: 'success' } };
-    const badge = { label: `Newest is ${newestRelease ?? 'unknown'}`, tone: 'due' as const };
-    return { label, value: version, badge };
+    if (!latestRelease) return { label, value: version };
+    if (version === latestRelease) {
+        return { label, value: version, badge: { label: 'Up to date', tone: 'success' } };
+    }
+    return { label, value: version, badge: { label: 'Not the latest', tone: 'due' } };
+}
+
+function latestFact(latestRelease: string | null): Fact {
+    return { label: 'Latest version', value: latestRelease ?? 'Could not reach GitHub' };
 }
 
 function migrationFact(migration: ClinicOverview['migration']): Fact {
@@ -80,10 +85,11 @@ function diskFact(details: Details | null): Fact {
     return { label, value, badge: { label: 'Nearly full', tone: 'danger' } };
 }
 
-export function clinicFacts(clinic: ClinicOverview, newestRelease: string | null): Fact[] {
+export function clinicFacts(clinic: ClinicOverview, latestRelease: string | null): Fact[] {
     const { details } = clinic;
     return [
-        versionFact(clinic.serverVersion, newestRelease),
+        runningFact(clinic.serverVersion, latestRelease),
+        latestFact(latestRelease),
         migrationFact(clinic.migration),
         backupFact(details),
         driveFact(details),
