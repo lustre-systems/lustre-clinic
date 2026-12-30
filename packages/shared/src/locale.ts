@@ -421,7 +421,6 @@ export const COPY_AR = {
     'Needs lab': 'يحتاج معمل',
     'A crown, bridge or denture that has to be back before the visit.':
         'تاج أو جسر أو طقم يجب أن يرجع من المعمل قبل الزيارة.',
-    'Lab pending': 'بانتظار المعمل',
     'Back from the lab': 'رجع من المعمل',
     'Not back from the lab yet': 'لم يرجع من المعمل بعد',
     'Lab work': 'شغل المعمل',
@@ -1304,7 +1303,6 @@ export const COPY_AR = {
         'يُضاف إلى كل زيارة عند تسجيل الوصول، ويُلغى إذا أُجري أي عمل آخر. يمكن أن يحمل هذا الإعداد إجراء واحد فقط.',
     'Appointment reminders': 'تذكيرات المواعيد',
     'Appointment reminders (ringing)': 'تذكيرات المواعيد (رنين)',
-    'Done for today': 'إيقاف لليوم',
     'Open reminders': 'فتح التذكيرات',
     'The daily nudge that reminders are still waiting to be sent.':
         'تنبيه يومي بأن هناك تذكيرات لم تُرسل بعد.',
@@ -1570,9 +1568,7 @@ export const COPY_AR = {
     'Walk-in checked in, seen at {time}': 'وصل مريض الحضور المباشر، والكشف الساعة {time}',
     '{count} appointment moved back': 'تأخّر موعد واحد',
     '{count} appointments moved back': 'تأخّر {count} موعد',
-    'Turn back on': 'إعادة التفعيل',
     'The reminder alarm is off for today.': 'منبّه التذكيرات متوقف لهذا اليوم.',
-    'The reminder alarm repeats until the list is clear.': 'يتكرر منبّه التذكيرات حتى تفرغ القائمة.',
     'The reminder alarm could not be changed — try again.': 'تعذّر تغيير منبّه التذكيرات — حاول مرة أخرى.',
 
     'Last done': 'آخر ما فعلت',
@@ -1687,8 +1683,8 @@ export const COPY_AR = {
     'On the Patients tab, choose Who owes to see every open balance, largest first. Takings for any period are on the Stats tab of the admin phone.':
         'في تبويب المرضى، اختر المدينون لترى كل الأرصدة المستحقة، الأكبر أولًا. الإيراد لأي فترة موجود في تبويب الإحصائيات على هاتف المسؤول.',
     'The reminder alarm keeps going off. How do I stop it?': 'منبّه التذكيرات يرن باستمرار. كيف أوقفه؟',
-    'It repeats until the list is clear, so send or skip each reminder. To quiet it for the rest of the day, tap Done for today. It never rings overnight.':
-        'يتكرر حتى تفرغ القائمة، لذا أرسل كل تذكير أو تخطَّه. لإسكاته بقية اليوم، اضغط إيقاف لليوم. لا يرن أبدًا أثناء الليل.',
+    'It repeats until the list is clear, so send or skip each reminder. To quiet it for the rest of the day, turn off the switch at the top of Reminders › Visits. It never rings overnight.':
+        'يتكرر حتى تفرغ القائمة، فأرسل كل تذكير أو تخطَّه. لإسكاته بقية اليوم، أوقف المفتاح أعلى التذكيرات ← الزيارات. لا يرن ليلًا أبدًا.',
     'How do I change when reminders come, or what they say?': 'كيف أغيّر موعد وصول التذكيرات أو نص الرسالة؟',
     'Open Reminders in settings. Set how many days before the visit a reminder is due, the time the notification comes, and the message itself.':
         'افتح التذكيرات في الإعدادات. حدد قبل الزيارة بكم يوم يستحق التذكير، ووقت وصول الإشعار، ونص الرسالة نفسه.',
@@ -1842,6 +1838,129 @@ export const COPY_AR = {
     '{amount} profit a day': 'ربح {amount} في اليوم',
     '{count} working day': 'يوم عمل واحد',
     '{count} working days': '{count} أيام عمل',
+    Requirements: 'المتطلبات',
+    Pending: 'معلّق',
+    Requested: 'مطلوب',
+    'Requirement not done': 'متطلب لم يتم',
+    'Mark done': 'سجّل أنه تم',
+    'All done': 'تم كل شيء',
+    '{open} of {total} not done': '{open} من {total} لم يتم',
+    'Requested {when}': 'طُلب {when}',
+    'Requested {when} by {who}': 'طُلب {when} بواسطة {who}',
+    'Pending, not told yet': 'معلّق، لم يُبلَّغ المريض بعد',
+    'Done {when}': 'تم {when}',
+    'Done {when} by {who}': 'تم {when} بواسطة {who}',
+    '{when}': '{when}',
+    '{when} by {who}': '{when} بواسطة {who}',
+    'added {when}': 'أُضيف {when}',
+    'added {when} by {who}': 'أُضيف {when} بواسطة {who}',
+    'told today': 'أُبلغ اليوم',
+    'told 1 day ago': 'أُبلغ منذ يوم',
+    'told {count} days ago': 'أُبلغ منذ {count} يوم',
+    '{procedure} · not booked yet': '{procedure} · لم يُحجز بعد',
+    'Not booked yet': 'لم يُحجز بعد',
+    '{name} is not done': '{name} لم يتم',
+    '{count} requirements are not done': '{count} متطلبات لم تتم',
+    '1 requirement not done': 'متطلب واحد لم يتم',
+    '{count} requirements not done': '{count} متطلبات لم تتم',
+    'Not done: {names}': 'لم يتم: {names}',
+    'Before {procedure}': 'قبل {procedure}',
+    'Before the next visit': 'قبل الزيارة القادمة',
+    Earlier: 'سابقًا',
+    'Told on WhatsApp': 'أُبلغ على واتساب',
+    'Told on WhatsApp by {who}': 'أُبلغ على واتساب بواسطة {who}',
+    'Told in person or by phone': 'أُبلغ شخصيًا أو بالهاتف',
+    'Told in person or by phone by {who}': 'أُبلغ شخصيًا أو بالهاتف بواسطة {who}',
+    'Added by hand': 'أُضيف يدويًا',
+    'Added by {who}': 'أضافه {who}',
+    'Added with {procedure}': 'أُضيف مع {procedure}',
+    'Marked done': 'سُجّل أنه تم',
+    'Marked done by {who}': 'سجّل {who} أنه تم',
+    'your next appointment': 'موعدك القادم',
+    'your appointment on {day} at {time}': 'موعدك يوم {day} الساعة {time}',
+    'Add a requirement': 'إضافة متطلب',
+    'Add requirements': 'إضافة متطلبات',
+    'Add {name}': 'إضافة {name}',
+    'Add {count} requirements': 'إضافة {count} متطلبات',
+    'Add “{name}” as a new one': 'إضافة «{name}» كمتطلب جديد',
+    '{name} is already on this patient’s list.': '{name} موجود بالفعل في قائمة هذا المريض.',
+    'Search or type a new one': 'ابحث أو اكتب متطلبًا جديدًا',
+    'Search or type a new requirement': 'ابحث أو اكتب متطلبًا جديدًا',
+    'Type the first one, such as a blood test, an X-ray or a consent form.':
+        'اكتب أول متطلب، مثل تحليل دم أو أشعة أو إقرار موافقة.',
+    'NEEDED BEFORE IT': 'مطلوب قبله',
+    'Needed before it': 'مطلوب قبله',
+    'Needed before {procedure}': 'مطلوب قبل {procedure}',
+    '{count} chosen': 'تم اختيار {count}',
+    'Added to the patient when this is planned or booked. Changing the list does not touch patients who already have it.':
+        'تُضاف للمريض عند التخطيط لهذا الإجراء أو حجزه. تغيير القائمة لا يمس المرضى الذين أُضيفت لهم بالفعل.',
+    NAMES: 'الأسماء',
+    'No names yet. Add them on a procedure, under Needed before it, or on a patient’s record.':
+        'لا توجد أسماء بعد. أضفها من الإجراء تحت «مطلوب قبله»، أو من ملف المريض.',
+    'Off: not offered any more, old records keep it': 'متوقف: لم يعد يُعرض، والملفات القديمة تحتفظ به',
+    'Requirements message template': 'نص رسالة المتطلبات',
+    '{token} reads “your appointment on Sun 3 Jan at 5:00 PM”, or “your next appointment” when nothing is booked.':
+        '{token} تُكتب «موعدك يوم الأحد 3 يناير الساعة 5:00 م»، أو «موعدك القادم» إذا لم يوجد حجز.',
+    'What a procedure needs first, and the message': 'ما يحتاجه الإجراء أولًا، ونص الرسالة',
+    'Nothing is needed before the next visit': 'لا شيء مطلوب قبل الزيارة القادمة',
+    'Nothing is needed from this patient. Add a test, an X-ray or a form here.':
+        'لا شيء مطلوب من هذا المريض. أضف تحليلًا أو أشعة أو إقرارًا من هنا.',
+    '{name} done': '{name} تم',
+    'Tell {name}': 'إبلاغ {name}',
+    'Tell about {name}': 'الإبلاغ عن {name}',
+    'Tell the patient': 'إبلاغ المريض',
+    'Open WhatsApp': 'فتح واتساب',
+    'Opening WhatsApp marks these as requested today, by {who}.':
+        'فتح واتساب يسجّلها كمطلوبة اليوم، بواسطة {who}.',
+    'Opening WhatsApp marks these as requested today.': 'فتح واتساب يسجّلها كمطلوبة اليوم.',
+    'WhatsApp did not open': 'لم يُفتح واتساب',
+    'Nothing was marked. Try again, or tell them in person or by phone.':
+        'لم يُسجَّل شيء. حاول مرة أخرى، أو أبلغ المريض شخصيًا أو بالهاتف.',
+    '{name} marked as requested': 'تم تسجيل متطلبات {name} كمطلوبة',
+    '{name} marked done': 'تم تسجيل {name}',
+    'Done for today': 'إيقاف لليوم',
+    Undo: 'تراجع',
+    'That could not be undone. Try again.': 'تعذر التراجع. حاول مرة أخرى.',
+    'Waiting on 1 patient': 'بانتظار مريض واحد',
+    'Waiting on {count} patients': 'بانتظار {count} مريض',
+    'Nothing to follow up': 'لا شيء للمتابعة',
+    'What a procedure needs first shows here until it is done.': 'ما يحتاجه الإجراء أولًا يظهر هنا حتى يتم.',
+    'Visits or requirements': 'الزيارات أو المتطلبات',
+    'Alarm repeats until these are sent': 'يتكرر المنبّه حتى إرسالها',
+    'Reminder alarm today': 'منبّه التذكيرات اليوم',
+    'Result or note (optional)': 'النتيجة أو ملاحظة (اختياري)',
+    'Save note': 'حفظ الملاحظة',
+    'Not done after all': 'لم يتم في الحقيقة',
+    '{patient} · before {procedure}': '{patient} · قبل {procedure}',
+    '{patient} · before the next visit': '{patient} · قبل الزيارة القادمة',
+    'Remove {name}?': 'إزالة {name}؟',
+    '{patient} has not been told about it yet. It comes off the list and stops warning. The record keeps who removed it and when.':
+        'لم يُبلَّغ {patient} به بعد. سيُزال من القائمة ويتوقف التنبيه. يحتفظ الملف بمن أزاله ومتى.',
+    '{patient} was already told about it. It comes off the list and stops warning. The record keeps who removed it and when.':
+        'أُبلغ {patient} به من قبل. سيُزال من القائمة ويتوقف التنبيه. يحتفظ الملف بمن أزاله ومتى.',
+    'Everything is done': 'تم كل شيء',
+    'Check in anyway': 'تسجيل الوصول على أي حال',
+    'You can still check in. The doctor sees the same warning.':
+        'يمكنك تسجيل الوصول رغم ذلك. يرى الطبيب التنبيه نفسه.',
+    'How do I keep track of a test or a form a patient needs first?':
+        'كيف أتابع تحليلًا أو إقرارًا يحتاجه المريض أولًا؟',
+    'Open the patient’s record and tap Requirements. Each one is Pending until the patient is told, Requested once they are, and Done when it is back, with who did it and when. Booking a procedure adds what it needs by itself. Reminders › Requirements lists everyone still to tell, and the visit and check-in say what is not done. You can always check the patient in anyway.':
+        'افتح ملف المريض واضغط المتطلبات. يبقى كل متطلب معلّقًا حتى يُبلَّغ المريض، ثم مطلوبًا بعد إبلاغه، ثم تم عند وصوله، مع من فعل ذلك ومتى. حجز الإجراء يضيف ما يحتاجه تلقائيًا. التذكيرات ← المتطلبات تعرض كل من لم يُبلَّغ بعد، والزيارة وتسجيل الوصول يوضحان ما لم يتم. يمكنك دائمًا تسجيل وصول المريض على أي حال.',
+    'How do I set what a procedure needs before it?': 'كيف أحدد ما يحتاجه الإجراء قبله؟',
+    'In settings, open Procedures & prices, tap the procedure and add to Needed before it. Every patient it is planned or booked for from then on gets those as Pending. Requirements in settings turns a name off and changes the WhatsApp message.':
+        'في الإعدادات افتح الإجراءات والأسعار، واضغط الإجراء وأضف إلى «مطلوب قبله». كل مريض يُخطط له الإجراء أو يُحجز له بعد ذلك تُضاف له كمتطلبات معلّقة. ومن المتطلبات في الإعدادات يمكنك إيقاف اسم وتغيير رسالة واتساب.',
+    'What a patient needs before a procedure': 'ما يحتاجه المريض قبل الإجراء',
+    'Reminders › Requirements lists who still has to be told about a test, an X-ray or a form. WhatsApp opens with the message written.':
+        'التذكيرات ← المتطلبات تعرض من لم يُبلَّغ بعد بتحليل أو أشعة أو إقرار. يُفتح واتساب والرسالة مكتوبة.',
+    'A visit shows what is not done, on the day and at check-in. You can always check in anyway.':
+        'تعرض الزيارة ما لم يتم، في اليوم وعند تسجيل الوصول. يمكنك دائمًا تسجيل الوصول على أي حال.',
+    'Tap Requirements on a patient’s record to add one or mark it done.':
+        'اضغط المتطلبات في ملف المريض لإضافة متطلب أو تسجيل أنه تم.',
+    'Set what each procedure needs': 'حدد ما يحتاجه كل إجراء',
+    'In Settings › Procedures & prices, open a procedure and add to Needed before it.':
+        'في الإعدادات ← الإجراءات والأسعار، افتح إجراءً وأضف إلى «مطلوب قبله».',
+    'Patients get those as Pending when the procedure is planned or booked.':
+        'تُضاف للمرضى كمتطلبات معلّقة عند التخطيط للإجراء أو حجزه.',
 } as const;
 
 export type CopyKey = keyof typeof COPY_AR;
@@ -1864,6 +1983,41 @@ function fill(copy: string, vars: CopyVars, isolate: boolean): string {
 type ArabicForms = { one: string; two: string; few: string; many: string; other: string };
 
 const PLURAL_AR: Partial<Record<CopyKey, ArabicForms>> = {
+    'told {count} days ago': {
+        one: 'أُبلغ منذ يوم',
+        two: 'أُبلغ منذ يومين',
+        few: 'أُبلغ منذ {count} أيام',
+        many: 'أُبلغ منذ {count} يومًا',
+        other: 'أُبلغ منذ {count} يوم',
+    },
+    '{count} requirements not done': {
+        one: 'متطلب واحد لم يتم',
+        two: 'متطلبان لم يتما',
+        few: '{count} متطلبات لم تتم',
+        many: '{count} متطلبًا لم تتم',
+        other: '{count} متطلب لم تتم',
+    },
+    '{count} requirements are not done': {
+        one: 'متطلب واحد لم يتم',
+        two: 'متطلبان لم يتما',
+        few: '{count} متطلبات لم تتم',
+        many: '{count} متطلبًا لم تتم',
+        other: '{count} متطلب لم تتم',
+    },
+    'Add {count} requirements': {
+        one: 'إضافة متطلب واحد',
+        two: 'إضافة متطلبين',
+        few: 'إضافة {count} متطلبات',
+        many: 'إضافة {count} متطلبًا',
+        other: 'إضافة {count} متطلب',
+    },
+    'Waiting on {count} patients': {
+        one: 'بانتظار مريض واحد',
+        two: 'بانتظار مريضين',
+        few: 'بانتظار {count} مرضى',
+        many: 'بانتظار {count} مريضًا',
+        other: 'بانتظار {count} مريض',
+    },
     '{count} working days': {
         one: 'يوم عمل واحد',
         two: 'يوما عمل',

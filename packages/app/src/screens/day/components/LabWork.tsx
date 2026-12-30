@@ -1,19 +1,8 @@
-import type { LabStatus } from '@lustre/shared';
 import { StyleSheet, View } from 'react-native';
 import { Switch } from '../../../components/ui';
 import { useT } from '../../../i18n';
-import { color, radius, space, Text } from '../../../theme';
+import { color, space, Text } from '../../../theme';
 import { LabIcon } from './icons';
-
-export function LabTag({ status }: { status: LabStatus | null }) {
-    const t = useT();
-    if (status !== 'pending') return null;
-    return (
-        <View accessible accessibilityRole="image" accessibilityLabel={t('Lab pending')} style={styles.tag}>
-            <LabIcon size={13} stroke={color.due} width={2.2} />
-        </View>
-    );
-}
 
 export type LabSwitchProps = {
     value: boolean;
@@ -47,12 +36,6 @@ export function LabSwitch({ value, onValueChange, disabled = false, testID }: La
 }
 
 const styles = StyleSheet.create({
-    tag: {
-        alignSelf: 'flex-start',
-        padding: space[1],
-        borderRadius: radius.sm,
-        backgroundColor: color.dueSoft,
-    },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
     switchText: { flex: 1, gap: space[0.5] },
 });

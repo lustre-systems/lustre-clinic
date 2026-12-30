@@ -18,6 +18,9 @@ import { useT } from '../../../i18n';
 import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import { PastVisits } from '../../patients/components/PatientGlimpse';
+import { RequirementsCard } from '../../requirements/components/RequirementsCard';
+import { RequirementsSheet } from '../../requirements/components/RequirementsSheet';
+import { useRequirementWrites } from '../../requirements/useRequirementWrites';
 import { bookingActions } from '../actions';
 import {
     type Appointment,
@@ -90,7 +93,10 @@ export function AppointmentDetailSheet({
     );
 
     const labWriting = setNeedsLab.pending || labReady.pending;
-    const writing = awaitPayment.pending || cancel.pending || noShow.pending || labWriting;
+    const requirementWrites = useRequirementWrites();
+    const [listing, setListing] = useState(false);
+    const writing =
+        awaitPayment.pending || cancel.pending || noShow.pending || labWriting || requirementWrites.pending;
     useUnsaved(false, { busy: writing });
     const writeError = awaitPayment.error ?? cancel.error ?? noShow.error;
     const labError = setNeedsLab.error ?? labReady.error;
@@ -103,6 +109,7 @@ export function AppointmentDetailSheet({
 
     function close() {
         setConfirming(null);
+        setListing(false);
         onClose();
     }
 
@@ -152,6 +159,14 @@ export function AppointmentDetailSheet({
                     </Text>
                 ) : null}
             </View>
+
+            <RequirementsCard
+                requirements={appointment.requirements}
+                writes={requirementWrites}
+                busy={writing}
+                onChanged={onChanged}
+                onOpen={() => setListing(true)}
+            />
 
             <LabPanel
                 status={labStatus}
@@ -223,52 +238,60 @@ export function AppointmentDetailSheet({
         ) : null;
 
     return (
-        <SidePanel
-            visible={visible}
-            onClose={close}
-            onClosed={onClosed}
-            dismissable={!writing}
-            title={appointment.patient.name}
-            subtitle={`${span} · ${t('{minutes} min', { minutes: appointment.durationMinutes })}`}
-            onTitlePress={openRecord}
-            heading={
-                <DetailHeading
-                    key={appointment.patient.id}
-                    patient={appointment.patient}
-                    line={`${relativeDayLabel(dateKey(appointment.startsAt))} · ${span}`}
-                    onOpenRecord={openRecord}
-                />
-            }
-            titleAccessibilityLabel={t("Open {name}'s record", { name: appointment.patient.name })}
-            testID="appointment-detail"
-            footer={
-                confirming ? null : (
-                    <PrimaryAction
-                        appointment={appointment}
-                        visit={visit.data ?? null}
-                        visitLoading={visit.status === 'loading'}
-                        checkingIn={false}
-                        onCheckIn={() => {
-                            close();
-                            onCheckIn(appointment);
-                        }}
-                        onCheckOut={(loaded) => onCheckOut(appointment, loaded)}
+        <>
+            <SidePanel
+                visible={visible}
+                onClose={close}
+                onClosed={onClosed}
+                dismissable={!writing}
+                title={appointment.patient.name}
+                subtitle={`${span} · ${t('{minutes} min', { minutes: appointment.durationMinutes })}`}
+                onTitlePress={openRecord}
+                heading={
+                    <DetailHeading
+                        key={appointment.patient.id}
+                        patient={appointment.patient}
+                        line={`${relativeDayLabel(dateKey(appointment.startsAt))} · ${span}`}
+                        onOpenRecord={openRecord}
                     />
-                )
-            }
-        >
-            {roomy ? (
-                <View style={styles.columns}>
-                    <View style={styles.column}>{main}</View>
-                    <View style={[styles.column, styles.second]}>{past}</View>
-                </View>
-            ) : (
-                <>
-                    {main}
-                    {past}
-                </>
-            )}
-        </SidePanel>
+                }
+                titleAccessibilityLabel={t("Open {name}'s record", { name: appointment.patient.name })}
+                testID="appointment-detail"
+                footer={
+                    confirming ? null : (
+                        <PrimaryAction
+                            appointment={appointment}
+                            visit={visit.data ?? null}
+                            visitLoading={visit.status === 'loading'}
+                            checkingIn={false}
+                            onCheckIn={() => {
+                                close();
+                                onCheckIn(appointment);
+                            }}
+                            onCheckOut={(loaded) => onCheckOut(appointment, loaded)}
+                        />
+                    )
+                }
+            >
+                {roomy ? (
+                    <View style={styles.columns}>
+                        <View style={styles.column}>{main}</View>
+                        <View style={[styles.column, styles.second]}>{past}</View>
+                    </View>
+                ) : (
+                    <>
+                        {main}
+                        {past}
+                    </>
+                )}
+            </SidePanel>
+            <RequirementsSheet
+                visible={visible && listing}
+                patient={appointment.patient}
+                onClose={() => setListing(false)}
+                onChanged={onChanged}
+            />
+        </>
     );
 }
 

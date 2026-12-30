@@ -6,7 +6,7 @@ import { border, color, radius, size, space, Text } from '../../../theme';
 import type { Appointment } from '../data';
 import { useIsSelected } from '../selected';
 import { formatClock12, minutesOfDay } from '../time';
-import { LabTag } from './LabWork';
+import { WaitingTag, waitingLabels } from './WaitingTag';
 
 export type AppointmentRowProps = {
     appointment: Appointment;
@@ -34,7 +34,7 @@ export function AppointmentRow({
             accessibilityLabel={[
                 formatClock12(booked),
                 appointment.patient.name,
-                ...(appointment.labStatus === 'pending' ? [t('Lab not back yet')] : []),
+                ...waitingLabels(appointment, t),
             ].join(', ')}
             accessibilityState={{ selected }}
             onPress={onPress}
@@ -58,7 +58,7 @@ export function AppointmentRow({
                         {t('{minutes} min', { minutes: appointment.durationMinutes })}
                     </Text>
                     <StatusPill status={appointment.status} inChair={inChair} />
-                    <LabTag status={appointment.labStatus} />
+                    <WaitingTag appointment={appointment} />
                 </View>
             </View>
 

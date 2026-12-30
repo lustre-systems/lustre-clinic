@@ -1,4 +1,4 @@
-import type { PaymentMethod, Tooth } from '@lustre/shared';
+import type { PaymentMethod, ToldVia, Tooth } from '@lustre/shared';
 import { errorCodeOf, isOffline, trpcClient } from '../../../api';
 import { withoutTeeth } from '../procedures';
 import { clinicOffsetNow, offsetForDate } from '../time';
@@ -9,11 +9,15 @@ import type {
     Branch,
     ClinicDay,
     ClinicSettings,
+    FollowUp,
     NextProcedure,
     Patient,
+    PatientRequirement,
     PendingReminder,
     ProcedureCategory,
     ProcedureType,
+    RequirementChoice,
+    RequirementName,
     Visit,
     VisitRow,
     WalkInResult,
@@ -160,6 +164,31 @@ export const api = {
 
     markLabReady: (id: string): Promise<AppointmentRow> =>
         wrap(() => trpcClient.appointment.markLabReady.mutate({ id })),
+
+    requirementNames: (): Promise<RequirementName[]> => wrap(() => trpcClient.requirement.names.query()),
+
+    requirementsOf: (patientId: string): Promise<PatientRequirement[]> =>
+        wrap(() => trpcClient.requirement.byPatient.query({ patientId })),
+
+    requirementsToFollowUp: (): Promise<FollowUp[]> => wrap(() => trpcClient.requirement.followUp.query()),
+
+    addRequirements: (patientId: string, requirements: RequirementChoice[]): Promise<void> =>
+        wrap(() => trpcClient.requirement.add.mutate({ patientId, requirements })),
+
+    markRequirementsTold: (ids: string[], via: ToldVia): Promise<void> =>
+        wrap(() => trpcClient.requirement.markRequested.mutate({ ids, via })),
+
+    undoRequirementsTold: (ids: string[]): Promise<void> =>
+        wrap(() => trpcClient.requirement.undoRequested.mutate({ ids })),
+
+    markRequirementsDone: (ids: string[], note?: string | null): Promise<void> =>
+        wrap(() => trpcClient.requirement.markDone.mutate({ ids, note })),
+
+    undoRequirementsDone: (ids: string[]): Promise<void> =>
+        wrap(() => trpcClient.requirement.undoDone.mutate({ ids })),
+
+    removeRequirement: (id: string): Promise<void> =>
+        wrap(() => trpcClient.requirement.remove.mutate({ id })),
 
     awaitPayment: (id: string): Promise<AppointmentRow> =>
         wrap(() => trpcClient.appointment.awaitPayment.mutate({ id, offsetMinutes: clinicOffsetNow() })),
