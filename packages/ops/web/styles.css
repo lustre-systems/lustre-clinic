@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+
+/* Topr's palette (topr-web-v2/src/styles.css). Topr has no dark theme, so the dark half is ours. */
+@theme {
+    --font-sans: "Geist Variable", system-ui, sans-serif;
+    --color-canvas: light-dark(#f2f2f3, #0a0a0c);
+    --color-surface: light-dark(#ffffff, #141518);
+    --color-surface2: light-dark(#f2f3f5, #212329);
+    --color-line: light-dark(#e7e9ec, #26282e);
+    --color-ink: light-dark(#0c0d0f, #f4f5f7);
+    --color-ink2: light-dark(#33363c, #ced2d9);
+    --color-muted: light-dark(#646a73, #979da8);
+    --color-primary: light-dark(#0c0d0f, #f4f5f7);
+    --color-on-primary: light-dark(#ffffff, #0c0d0f);
+    --color-brand: #ff8ad1;
+    --color-on-brand: #0c0d0f;
+    --color-link: light-dark(#0c0d0f, #ff8ad1);
+    --color-success: light-dark(#1a9e6d, #3ecf95);
+    --color-success-soft: light-dark(#e3f4ed, #11302a);
+    --color-success-text: light-dark(#127a53, #6fe0b3);
+    --color-due: light-dark(#e58a1f, #f5ad4e);
+    --color-due-soft: light-dark(#fdf0dd, #382a15);
+    --color-due-text: light-dark(#8f5206, #f8c27c);
+    --color-danger: light-dark(#c7302b, #f0635c);
+    --color-danger-soft: light-dark(#fbe7e6, #3b1a1c);
+    --color-danger-text: light-dark(#b02824, #ff9d97);
+    --color-hero: light-dark(#0c0d0f, #17181c);
+    --animate-rise: rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+    @keyframes rise {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+    }
+}
+
+@layer base {
+    :root {
+        color-scheme: light dark;
+        accent-color: var(--color-brand);
+        scrollbar-width: thin;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+    }
+
+    body {
+        @apply bg-canvas text-ink font-sans text-sm antialiased;
+    }
+
+    h1,
+    h2 {
+        text-wrap: balance;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-brand);
+        outline-offset: 2px;
+    }
+
+    summary {
+        @apply w-fit cursor-pointer list-none text-muted hover:text-ink;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    summary::after {
+        content: "+" / "";
+        @apply ml-1.5;
+    }
+
+    details[open] > summary::after {
+        content: "−" / "";
+    }
+}
+
+@layer components {
+    /* Images cannot use light-dark(), so both are on the page and the theme hides one. */
+    .theme-dark {
+        display: none;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+        .theme-light {
+            display: none;
+        }
+
+        .theme-dark {
+            display: block;
+        }
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+            .theme-light {
+                display: none;
+            }
+
+            .theme-dark {
+                display: block;
+            }
+        }
+    }
+
+    /* Light at the edge of the dark panel, like the glow on Topr's balance. */
+    .hero-glow {
+        background-image: radial-gradient(
+            60% 120% at 100% 0%,
+            color-mix(in srgb, var(--color-brand) 32%, transparent),
+            transparent 70%
+        );
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        /* biome-ignore lint/complexity/noImportantStyles: reduced motion must win */
+        animation-duration: 0.01ms !important;
+        /* biome-ignore lint/complexity/noImportantStyles: reduced motion must win */
+        transition-duration: 0.01ms !important;
+    }
+}
