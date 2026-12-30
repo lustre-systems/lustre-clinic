@@ -195,6 +195,21 @@ silently falling back to the service account.
 Retention applies off-site exactly as it does locally: same 14/8/12 policy,
 and a file whose name does not parse as a dump is never touched.
 
+## Operator dashboard
+
+`bun ops` builds and serves `packages/ops` at http://localhost:4700, on this
+machine only (`bun ops:dev` for hot reload on :4701). It needs `gh` signed in,
+the clinic tailnet, and the SSH key the deploys use.
+
+- **Clinics:** every host in `infra/ansible/inventory.yml`, polled over HTTP every
+  5 minutes while the dashboard runs. Backup, license and disk are read over SSH
+  only when asked, because each SSH login posts to Discord. It does not replace
+  the heartbeat: nothing is checked while it is closed.
+- **Dependencies:** Renovate's issue and pull requests, plus `bun audit`. "Open a
+  PR" ticks that update's box in the issue.
+
+Check history is kept for 30 days in `~/.local/share/lustre-ops/ops.sqlite`.
+
 ## Deployment
 
 The clinic machine runs two stacks, prod on `:3000` and dev on `:3001`,
