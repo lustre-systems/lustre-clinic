@@ -12,6 +12,8 @@ import {
     useKeyboardHeight,
 } from '../../../components/ui';
 import { useLocale, useT } from '../../../i18n';
+import { useHideTabs } from '../../../shell/tabsHidden';
+import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, font, radius, size, space, Text, type } from '../../../theme';
 import { type Standing, standingFor } from '../chair';
 import {
@@ -135,6 +137,9 @@ export function VisitScreen({
     const price = useLocalMutation(amend);
     const checkIn = useLocalMutation(arrive);
     const sendToDesk = useLocalMutation(api.awaitPayment);
+
+    const draft = JSON.stringify([lines, next, note]);
+    const [saved, setSaved] = useState(draft);
 
     const acting = useRef<'confirm' | 'desk'>('confirm');
 
@@ -304,6 +309,7 @@ export function VisitScreen({
             },
             {
                 onSuccess: (priced) => {
+                    setSaved(draft);
                     if (savedNote !== undefined) onNoteSaved?.(savedNote);
                     then(priced);
                 },
@@ -324,6 +330,7 @@ export function VisitScreen({
             { appointmentId: appointment.id, procedures: written(), edited, note: savedNote },
             {
                 onSuccess: (created) => {
+                    setSaved(draft);
                     if (savedNote !== undefined) onNoteSaved?.(savedNote);
                     onConfirm(created);
                 },
@@ -349,6 +356,8 @@ export function VisitScreen({
     const writeError = price.error ?? checkIn.error ?? sendToDesk.error;
     const failure = writeError ? describeError(writeError, 'check-out') : null;
     const writing = price.pending || checkIn.pending || sendToDesk.pending;
+    useHideTabs();
+    useUnsaved(draft !== saved, { busy: writing });
     const confirming = acting.current === 'confirm' && (price.pending || checkIn.pending);
     const handingOver = acting.current === 'desk' && (price.pending || sendToDesk.pending);
     const day = dateKey(appointment.startsAt);

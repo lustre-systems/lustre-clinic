@@ -100,7 +100,7 @@ export function DayHeader({
     return (
         <View style={styles.header}>
             <View style={styles.row}>
-                <View ref={pill} collapsable={false}>
+                <View ref={pill} collapsable={false} style={styles.branch}>
                     <Pressable
                         accessibilityRole={switchable ? 'button' : 'text'}
                         accessibilityLabel={
@@ -175,6 +175,7 @@ const styles = StyleSheet.create({
     },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     gap: { flex: 1, marginHorizontal: space[2] },
+    branch: { flexShrink: 1 },
     pill: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -200,6 +201,6 @@ const styles = StyleSheet.create({
         borderWidth: border.hair,
         borderColor: color.accent,
     },
-    branchClip: { maxWidth: 120, overflow: 'hidden' },
+    branchClip: { maxWidth: 120, flexShrink: 1, overflow: 'hidden' },
     branchLeaving: { position: 'absolute', top: 0, start: 0 },
 });

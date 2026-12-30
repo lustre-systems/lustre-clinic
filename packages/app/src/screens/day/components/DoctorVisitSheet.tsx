@@ -1,11 +1,15 @@
+import type { CopyVars } from '@lustre/shared';
 import { StyleSheet, View } from 'react-native';
 import { StatusPill } from '../../../components/domain';
-import { Button, Sheet } from '../../../components/ui';
+import { Button, SidePanel, usePanes } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { border, color, radius, space, Text } from '../../../theme';
+import { AboutPatient, PastVisits } from '../../patients/components/PatientGlimpse';
 import type { Appointment } from '../data';
 import { dateKey, formatSpan, minutesOfDay, relativeDayLabel } from '../time';
+import { DetailHeading } from './DetailHeading';
 import { PlanSummary } from './PlanSummary';
+import { PlanTiles } from './PlanTiles';
 
 export type DoctorVisitSheetProps = {
     visible: boolean;
@@ -17,6 +21,8 @@ export type DoctorVisitSheetProps = {
     recording?: boolean;
     onClosed?: () => void;
     inChair?: boolean;
+    /** Whole minutes since they checked in or sat down, whichever they are doing now. */
+    minutesIn?: number | null;
 };
 
 export function DoctorVisitSheet({
@@ -29,8 +35,10 @@ export function DoctorVisitSheet({
     recording = false,
     onClosed,
     inChair = false,
+    minutesIn = null,
 }: DoctorVisitSheetProps) {
     const t = useT();
+    const { wide, bar } = usePanes();
     const arrived =
         appointment?.status === 'checked_in' ||
         appointment?.status === 'awaiting_payment' ||
@@ -38,22 +46,38 @@ export function DoctorVisitSheet({
     const booked = appointment?.status === 'booked';
 
     return (
-        <Sheet
+        <SidePanel
             visible={visible}
             onClose={onClose}
             onClosed={onClosed}
             testID="doctor-visit-sheet"
+            hug={bar === 'side'}
+            heading={
+                appointment ? (
+                    <DetailHeading
+                        key={appointment.patient.id}
+                        patient={appointment.patient}
+                        line={standingLine(appointment, inChair, minutesIn, t)}
+                        dot={inChair ? 'success' : appointment.status === 'checked_in' ? 'due' : undefined}
+                    />
+                ) : undefined
+            }
             footer={
                 appointment ? (
-                    <View style={styles.footer}>
+                    <View style={wide ? styles.pair : styles.footer}>
                         {arrived ? (
                             <Button
                                 label={
                                     appointment.status === 'done'
-                                        ? 'Edit what was done'
-                                        : 'Record what was done'
+                                        ? wide
+                                            ? 'Edit visit'
+                                            : 'Edit what was done'
+                                        : wide
+                                          ? 'Record visit'
+                                          : 'Record what was done'
                                 }
                                 block
+                                style={wide ? styles.half : undefined}
                                 loading={recording}
                                 onPress={() => onRecord(appointment)}
                                 writes="edit"
@@ -64,15 +88,17 @@ export function DoctorVisitSheet({
                             <Button
                                 label="Edit booking"
                                 block
+                                style={wide ? styles.half : undefined}
                                 onPress={() => onEditBooking(appointment)}
                                 writes="booking"
                                 testID="doctor-edit-booking"
                             />
                         ) : null}
                         <Button
-                            label="Open patient record"
-                            variant={arrived || booked ? 'ghost' : undefined}
+                            label={wide ? 'Open record' : 'Open patient record'}
+                            variant={arrived || booked ? (wide ? 'secondary' : 'ghost') : undefined}
                             block
+                            style={wide ? styles.half : undefined}
                             onPress={() => onOpenRecord(appointment)}
                             testID="open-record"
                         />
@@ -80,7 +106,8 @@ export function DoctorVisitSheet({
                 ) : null
             }
         >
-            {appointment ? (
+            {appointment && wide ? <DoctorCard appointment={appointment} /> : null}
+            {appointment && !wide ? (
                 <>
                     <Identity appointment={appointment} inChair={inChair} />
 
@@ -98,7 +125,49 @@ export function DoctorVisitSheet({
                     ) : null}
                 </>
             ) : null}
-        </Sheet>
+        </SidePanel>
+    );
+}
+
+function standingLine(
+    appointment: Appointment,
+    inChair: boolean,
+    minutes: number | null,
+    t: (copy: string, vars?: CopyVars) => string,
+): string {
+    if (minutes !== null && inChair) return t('In the chair, {minutes} min', { minutes });
+    if (minutes !== null && appointment.status === 'checked_in')
+        return t('Waiting, {minutes} min', { minutes });
+    return slotLabel(appointment);
+}
+
+/** On a foldable the card stays short; a tablet has the height for the clinic's questions and more visits. */
+function DoctorCard({ appointment }: { appointment: Appointment }) {
+    const t = useT();
+    const { bar, roomy } = usePanes();
+    const tall = bar === 'bottom';
+    const past = (
+        <PastVisits patientId={appointment.patient.id} except={appointment.id} count={tall ? 7 : 2} />
+    );
+    return (
+        <View style={roomy ? styles.columns : styles.column}>
+            <View style={[styles.column, roomy && styles.side]}>
+                <PlanTiles procedures={appointment.procedures} minutes={appointment.durationMinutes} />
+                {appointment.note ? (
+                    <View>
+                        <Text variant="subhead" weight="semibold" tone="muted">
+                            {t('Note from the desk')}
+                        </Text>
+                        <Text variant="body" tone="ink2">
+                            {appointment.note}
+                        </Text>
+                    </View>
+                ) : null}
+                {tall ? <AboutPatient patientId={appointment.patient.id} /> : null}
+                {roomy ? null : past}
+            </View>
+            {roomy ? <View style={[styles.side, styles.second]}>{past}</View> : null}
+        </View>
     );
 }
 
@@ -138,6 +207,13 @@ function slotLabel(appointment: Appointment): string {
 
 const styles = StyleSheet.create({
     footer: { gap: space[2] },
+    pair: { flexDirection: 'row', gap: space[2] },
+    half: { flex: 1, minWidth: 0 },
+    columns: { flexDirection: 'row', gap: space[7] },
+    // A width, not a flex: turning a stack into a row, Yoga keeps the height it had measured as the flex basis.
+    side: { width: '50%', flexShrink: 1, minWidth: 0 },
+    column: { gap: space[4] },
+    second: { paddingStart: space[7], borderStartWidth: border.hair, borderStartColor: color.line },
     identity: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3.5] },
     tile: {
         width: 64,

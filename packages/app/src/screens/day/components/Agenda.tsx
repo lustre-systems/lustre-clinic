@@ -9,14 +9,16 @@ import {
     easing,
     duration as motionDuration,
     noteBlockedWrite,
+    usePanes,
     useReducedMotion,
     writesPausedNow,
 } from '../../../components/ui';
 import { useT } from '../../../i18n';
-import { border, color, radius, size, space, Text } from '../../../theme';
+import { border, color, radius, shadow, size, space, Text } from '../../../theme';
 import { rowSummary } from '../agenda';
 import type { Appointment } from '../data';
 import { type DayDelay, isProjected, ON_TIME, projectedStart } from '../delay';
+import { useIsSelected } from '../selected';
 import { clock12, minutesOfDay, time12 } from '../time';
 import {
     ArrowBackIcon,
@@ -123,7 +125,9 @@ function RowBody({
     const { time, meridiem } = time12(appointment.startsAt);
     const slipped = projectedMinutes !== null && projectedMinutes > minutesOfDay(appointment.startsAt);
     const shown = slipped ? clock12(projectedMinutes) : { time, meridiem };
-    const tint = dim ? undefined : inChair ? CHAIR_TINT : TINT[appointment.status];
+    const selected = useIsSelected(appointment.id);
+    const { wide } = usePanes();
+    const tint = dim || wide ? undefined : inChair ? CHAIR_TINT : TINT[appointment.status];
 
     return (
         <Pressable
@@ -134,11 +138,13 @@ function RowBody({
                 statusLabel(appointment.status, inChair),
                 ...(appointment.labStatus === 'pending' ? [t('Lab not back yet')] : []),
             ].join(', ')}
+            accessibilityState={{ selected }}
             onPress={onPress}
             style={({ pressed }) => [
                 styles.row,
                 dim && styles.dim,
                 tint && [styles.tinted, { backgroundColor: tint }],
+                selected && [styles.tinted, styles.selected],
                 pressed && styles.pressed,
             ]}
         >
@@ -198,6 +204,9 @@ type CheckInControlProps = {
 
 function CheckInControl({ appointment, loading, inChair, onCheckIn }: CheckInControlProps) {
     const t = useT();
+    const { wide } = usePanes();
+    // Beside the card a tap opens the appointment, and checking in is the button there.
+    if (wide && appointment.status === 'booked') return <Chevron size={8} tone="muted" />;
     if (appointment.status === 'booked') {
         return (
             <Button
@@ -219,8 +228,8 @@ function CheckInControl({ appointment, loading, inChair, onCheckIn }: CheckInCon
     const Icon = inChair ? ChairIcon : appointment.status === 'awaiting_payment' ? PaymentIcon : WaitingIcon;
 
     return (
-        <View style={styles.chip} pointerEvents="none">
-            <Icon size={13} stroke={tone} />
+        <View style={wide ? null : styles.chip} pointerEvents="none">
+            {wide ? null : <Icon size={13} stroke={tone} />}
             <Text variant="callout" weight="semibold" tone={seated ? 'accent' : 'due'}>
                 {label}
             </Text>
@@ -407,6 +416,7 @@ const styles = StyleSheet.create({
         borderRadius: radius.lg,
         borderBottomColor: 'transparent',
     },
+    selected: { opacity: 1, backgroundColor: color.surface, boxShadow: shadow.pill },
     swipe: { position: 'relative' },
     behind: {
         position: 'absolute',

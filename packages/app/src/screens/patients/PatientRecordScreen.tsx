@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MoneyValue } from '../../components/domain';
 import {
     Banner,
+    BesideTabs,
     Button,
     Callout,
     Chevron,
@@ -14,6 +15,7 @@ import {
     SegmentedControl,
     SkeletonRows,
     Toast,
+    usePanes,
     usePullToRefresh,
 } from '../../components/ui';
 import { useT } from '../../i18n';
@@ -74,6 +76,8 @@ export function PatientRecordScreen({
     notice,
 }: PatientRecordScreenProps) {
     const t = useT();
+    const { wide, bar, roomy } = usePanes();
+    const both = bar === 'bottom';
     const [tab, setTab] = useState<Tab>('visits');
     const [toast, setToast] = useState<string | null>(null);
     const [payingOpen, setPayingOpen] = useState(false);
@@ -143,9 +147,35 @@ export function PatientRecordScreen({
         onBack();
     }
 
+    const owes = (
+        <Outstanding
+            amount={outstanding}
+            onRecordPayment={() => {
+                settle.reset();
+                setPayingOpen(true);
+            }}
+        />
+    );
+    const visitsList = (
+        <History history={history} chairId={arrived ? chair.data : null} onOpenVisit={onOpenVisit} />
+    );
+    const details =
+        record.data && patient ? (
+            <Details
+                notes={patient.notes}
+                answers={patient.custom}
+                gaps={record.data.questionnaireGaps}
+                questions={questions}
+                onEdit={edit}
+                onSelfFill={onSelfFill}
+            />
+        ) : null;
+
     return (
-        <View style={styles.screen}>
-            <RecordBar onBack={onBack} backLabel={backLabel} onMore={openMenu} moreRef={more} />
+        <View style={[styles.screen, wide && styles.card]}>
+            {wide ? null : (
+                <RecordBar onBack={onBack} backLabel={backLabel} onMore={openMenu} moreRef={more} />
+            )}
 
             {record.error && record.data && !gone && (
                 <Banner tone="warning" message="Could not refresh this record. Showing what was last read." />
@@ -172,8 +202,15 @@ export function PatientRecordScreen({
                     {...pull.scrollProps}
                     showsVerticalScrollIndicator={false}
                 >
-                    <View style={styles.top}>
-                        <PatientHeader patient={patient} branch={branchLabel} onFailed={setToast} />
+                    <View style={[styles.top, wide && styles.cardTop]}>
+                        <View style={wide ? styles.heading : undefined}>
+                            <View style={wide ? styles.who : undefined}>
+                                <PatientHeader patient={patient} branch={branchLabel} onFailed={setToast} />
+                            </View>
+                            {wide ? <MoreButton onPress={openMenu} innerRef={more} plain /> : null}
+                        </View>
+
+                        {wide ? owes : null}
 
                         <Openers
                             patient={patient}
@@ -183,40 +220,30 @@ export function PatientRecordScreen({
                             }
                         />
 
-                        <Outstanding
-                            amount={outstanding}
-                            onRecordPayment={() => {
-                                settle.reset();
-                                setPayingOpen(true);
-                            }}
-                        />
+                        {wide ? null : owes}
 
-                        <View style={styles.tabs}>
-                            <SegmentedControl
-                                segments={segments(visits, t)}
-                                value={tab}
-                                onChange={setTab}
-                                size="sm"
-                                accessibilityLabel="Record section"
-                            />
-                        </View>
+                        {both ? null : (
+                            <View style={styles.tabs}>
+                                <SegmentedControl
+                                    segments={segments(visits, t)}
+                                    value={tab}
+                                    onChange={setTab}
+                                    size="sm"
+                                    accessibilityLabel="Record section"
+                                />
+                            </View>
+                        )}
                     </View>
 
-                    {tab === 'visits' ? (
-                        <History
-                            history={history}
-                            chairId={arrived ? chair.data : null}
-                            onOpenVisit={onOpenVisit}
-                        />
+                    {both ? (
+                        <View style={roomy ? styles.columns : styles.stack}>
+                            <View style={roomy && styles.column}>{roomy ? visitsList : details}</View>
+                            <View style={roomy && [styles.column, styles.second]}>
+                                {roomy ? details : visitsList}
+                            </View>
+                        </View>
                     ) : (
-                        <Details
-                            notes={patient.notes}
-                            answers={patient.custom}
-                            gaps={record.data.questionnaireGaps}
-                            questions={questions}
-                            onEdit={edit}
-                            onSelfFill={onSelfFill}
-                        />
+                        <BesideTabs>{tab === 'visits' ? visitsList : details}</BesideTabs>
                     )}
                 </ScrollView>
             ) : null}
@@ -318,18 +345,33 @@ function RecordBar({
                 {t('PATIENT')}
             </Text>
 
-            <Pressable
-                ref={moreRef}
-                accessibilityRole="button"
-                accessibilityLabel={t('More')}
-                onPress={onMore}
-                hitSlop={10}
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                testID="record-more"
-            >
-                <MoreIcon size={16} stroke={color.ink} />
-            </Pressable>
+            <MoreButton onPress={onMore} innerRef={moreRef} />
         </View>
+    );
+}
+
+function MoreButton({
+    onPress,
+    innerRef,
+    plain = false,
+}: {
+    onPress: () => void;
+    innerRef: RefObject<View | null>;
+    plain?: boolean;
+}) {
+    const t = useT();
+    return (
+        <Pressable
+            ref={innerRef}
+            accessibilityRole="button"
+            accessibilityLabel={t('More')}
+            onPress={onPress}
+            hitSlop={10}
+            style={({ pressed }) => [styles.iconButton, plain && styles.iconPlain, pressed && styles.pressed]}
+            testID="record-more"
+        >
+            <MoreIcon size={plain ? 20 : 16} stroke={color.ink} />
+        </Pressable>
     );
 }
 
@@ -342,10 +384,11 @@ function Openers({
     onBook: (patient: Patient) => void;
     onOldVisit: () => void;
 }) {
+    const { wide } = usePanes();
     return (
         <View style={styles.openers}>
             <Button
-                label="Book appointment"
+                label={wide ? 'Book' : 'Book appointment'}
                 writes="booking"
                 size="md"
                 icon={<BookIcon size={16} stroke={color.inverse} />}
@@ -375,7 +418,28 @@ function segments(visits: number, t: (copy: string) => string) {
 
 function Outstanding({ amount, onRecordPayment }: { amount: number; onRecordPayment: () => void }) {
     const t = useT();
+    const { wide } = usePanes();
     if (amount <= 0) return null;
+
+    if (wide) {
+        return (
+            <View style={styles.owes}>
+                <View style={styles.owesText}>
+                    <Text variant="subhead" weight="medium" tone="dueText">
+                        {t('Still owes')}
+                    </Text>
+                    <MoneyValue piastres={amount} tone="dueText" variant="title3" weight="semibold" />
+                </View>
+                <Button
+                    label="Take payment"
+                    writes="payment"
+                    size="md"
+                    onPress={onRecordPayment}
+                    testID="record-payment"
+                />
+            </View>
+        );
+    }
 
     return (
         <View style={styles.strip}>
@@ -432,6 +496,7 @@ function History({
     onOpenVisit?: (entry: PatientHistoryEntry) => void;
 }) {
     const t = useT();
+    const { wide } = usePanes();
     const years = useMemo(() => groupByYear(history), [history]);
     const paid = history.reduce((total, entry) => total + (entry.paidTotal ?? 0), 0);
 
@@ -447,7 +512,7 @@ function History({
 
     return (
         <View>
-            <View style={styles.summary}>
+            <View style={[styles.summary, wide && styles.summaryInCard]}>
                 <Text variant="footnote" tone="muted">
                     {sinceLabel(history, t)}
                 </Text>
@@ -463,7 +528,7 @@ function History({
 
             {years.map(([year, rows]) => (
                 <View key={year}>
-                    <View style={styles.band}>
+                    <View style={[styles.band, wide && styles.bandInCard]}>
                         <Text variant="eyebrow" tone="muted">
                             {year}
                         </Text>
@@ -619,6 +684,7 @@ function Details({ notes, answers, gaps, questions, onEdit, onSelfFill }: Detail
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: color.canvas },
+    card: { backgroundColor: color.surface },
     content: { paddingBottom: size.nav + space[6] },
     deleteError: { marginTop: space[3] },
 
@@ -640,10 +706,31 @@ const styles = StyleSheet.create({
         borderWidth: border.hair,
         borderColor: color.line,
     },
+    iconPlain: { marginTop: space[1], borderWidth: 0 },
     barEyebrow: { flex: 1 },
     pressed: { opacity: 0.6 },
 
     top: { paddingHorizontal: size.gutter, paddingTop: space[2] },
+    cardTop: { paddingTop: space[5] },
+    heading: { flexDirection: 'row', alignItems: 'flex-start', gap: space[1] },
+    who: { flex: 1 },
+    owes: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: space[3],
+        marginTop: space[4],
+        padding: space[4],
+        borderRadius: radius.xl3,
+        backgroundColor: color.dueSoft,
+    },
+    owesText: { gap: space[0.5] },
+    stack: { gap: space[4], paddingTop: space[4] },
+    columns: { flexDirection: 'row', paddingTop: space[4] },
+    // A width, not a flex: turning a stack into a row, Yoga keeps the height it had measured as the flex basis.
+    column: { width: '50%', flexShrink: 1, minWidth: 0 },
+    second: { borderStartWidth: border.hair, borderStartColor: color.line },
     openers: { flexDirection: 'row', gap: space[2], marginTop: space[4] },
     opener: { flex: 1, minHeight: size.button },
 
@@ -693,6 +780,8 @@ const styles = StyleSheet.create({
         borderColor: color.line,
     },
 
+    bandInCard: { borderTopWidth: 0, backgroundColor: color.transparent },
+    summaryInCard: { borderTopWidth: 0 },
     details: { paddingTop: space[2] },
     sectionHead: {
         flexDirection: 'row',

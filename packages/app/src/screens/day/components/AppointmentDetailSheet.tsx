@@ -4,16 +4,20 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MoneyValue, StatusPill } from '../../../components/domain';
 import {
+    BesideTabs,
     Button,
     Callout,
     noteBlockedWrite,
-    Sheet,
+    SidePanel,
     Switch,
     Tag,
+    usePanes,
     writesPausedNow,
 } from '../../../components/ui';
 import { useT } from '../../../i18n';
-import { color, radius, size, space, Text } from '../../../theme';
+import { useUnsaved } from '../../../shell/unsaved';
+import { border, color, radius, size, space, Text } from '../../../theme';
+import { PastVisits } from '../../patients/components/PatientGlimpse';
 import { bookingActions } from '../actions';
 import {
     type Appointment,
@@ -25,8 +29,10 @@ import {
     visitForAppointment,
 } from '../data';
 import { describeError } from '../errors';
-import { formatSpan, minutesOfDay, todayKey } from '../time';
+import { dateKey, formatSpan, minutesOfDay, relativeDayLabel, todayKey } from '../time';
+import { DetailHeading } from './DetailHeading';
 import { CancelAppointmentIcon, CheckIcon, LabIcon, NoShowIcon, RescheduleIcon } from './icons';
+import { PlanTiles } from './PlanTiles';
 
 export type AppointmentDetailSheetProps = {
     visible: boolean;
@@ -62,6 +68,7 @@ export function AppointmentDetailSheet({
     inChair = false,
 }: AppointmentDetailSheetProps) {
     const t = useT();
+    const { wide, bar, roomy } = usePanes();
     const [confirming, setConfirming] = useState<Confirming>(null);
 
     const awaitPayment = useLocalMutation(api.awaitPayment);
@@ -84,6 +91,7 @@ export function AppointmentDetailSheet({
 
     const labWriting = setNeedsLab.pending || labReady.pending;
     const writing = awaitPayment.pending || cancel.pending || noShow.pending || labWriting;
+    useUnsaved(false, { busy: writing });
     const writeError = awaitPayment.error ?? cancel.error ?? noShow.error;
     const labError = setNeedsLab.error ?? labReady.error;
 
@@ -99,10 +107,11 @@ export function AppointmentDetailSheet({
     }
 
     if (!appointment) {
-        return <Sheet visible={visible} onClose={close} onClosed={onClosed} title="Appointment" />;
+        return <SidePanel visible={visible} onClose={close} onClosed={onClosed} title="Appointment" />;
     }
 
     const startMinutes = minutesOfDay(appointment.startsAt);
+    const span = formatSpan(startMinutes, startMinutes + appointment.durationMinutes);
     const labStatus =
         labWrite && Date.parse(appointment.updatedAt) < labWrite.at ? labWrite.status : appointment.labStatus;
 
@@ -111,43 +120,15 @@ export function AppointmentDetailSheet({
         onChanged();
     }
 
-    return (
-        <Sheet
-            visible={visible}
-            onClose={close}
-            onClosed={onClosed}
-            dismissable={!writing}
-            title={appointment.patient.name}
-            subtitle={`${formatSpan(
-                startMinutes,
-                startMinutes + appointment.durationMinutes,
-            )} · ${t('{minutes} min', { minutes: appointment.durationMinutes })}`}
-            onTitlePress={
-                writing
-                    ? undefined
-                    : () => {
-                          close();
-                          onOpenRecord(appointment);
-                      }
-            }
-            titleAccessibilityLabel={t("Open {name}'s record", { name: appointment.patient.name })}
-            testID="appointment-detail"
-            footer={
-                confirming ? null : (
-                    <PrimaryAction
-                        appointment={appointment}
-                        visit={visit.data ?? null}
-                        visitLoading={visit.status === 'loading'}
-                        checkingIn={false}
-                        onCheckIn={() => {
-                            close();
-                            onCheckIn(appointment);
-                        }}
-                        onCheckOut={(loaded) => onCheckOut(appointment, loaded)}
-                    />
-                )
-            }
-        >
+    const openRecord = writing
+        ? undefined
+        : () => {
+              close();
+              onOpenRecord(appointment);
+          };
+
+    const main = (
+        <>
             <View style={styles.headline}>
                 <StatusPill status={appointment.status} inChair={inChair} withDot />
                 {appointment.channel === 'walk_in' ? <Tag tone="muted">WALK-IN</Tag> : null}
@@ -157,10 +138,14 @@ export function AppointmentDetailSheet({
             </View>
 
             <View style={styles.facts}>
-                <Text variant="headline" weight="semibold">
-                    {planLine(appointment.procedures) ??
-                        t('Nothing planned — it will be decided in the chair.')}
-                </Text>
+                {wide ? (
+                    <PlanTiles procedures={appointment.procedures} minutes={appointment.durationMinutes} />
+                ) : (
+                    <Text variant="headline" weight="semibold">
+                        {planLine(appointment.procedures) ??
+                            t('Nothing planned — it will be decided in the chair.')}
+                    </Text>
+                )}
                 {appointment.note ? (
                     <Text variant="subhead" tone="ink2">
                         {appointment.note}
@@ -223,7 +208,67 @@ export function AppointmentDetailSheet({
                     onReschedule(appointment);
                 }}
             />
-        </Sheet>
+        </>
+    );
+    const past =
+        wide && !confirming ? (
+            <BesideTabs>
+                <PastVisits
+                    patientId={appointment.patient.id}
+                    except={appointment.id}
+                    count={bar === 'side' ? 6 : 12}
+                    money
+                />
+            </BesideTabs>
+        ) : null;
+
+    return (
+        <SidePanel
+            visible={visible}
+            onClose={close}
+            onClosed={onClosed}
+            dismissable={!writing}
+            title={appointment.patient.name}
+            subtitle={`${span} · ${t('{minutes} min', { minutes: appointment.durationMinutes })}`}
+            onTitlePress={openRecord}
+            heading={
+                <DetailHeading
+                    key={appointment.patient.id}
+                    patient={appointment.patient}
+                    line={`${relativeDayLabel(dateKey(appointment.startsAt))} · ${span}`}
+                    onOpenRecord={openRecord}
+                />
+            }
+            titleAccessibilityLabel={t("Open {name}'s record", { name: appointment.patient.name })}
+            testID="appointment-detail"
+            footer={
+                confirming ? null : (
+                    <PrimaryAction
+                        appointment={appointment}
+                        visit={visit.data ?? null}
+                        visitLoading={visit.status === 'loading'}
+                        checkingIn={false}
+                        onCheckIn={() => {
+                            close();
+                            onCheckIn(appointment);
+                        }}
+                        onCheckOut={(loaded) => onCheckOut(appointment, loaded)}
+                    />
+                )
+            }
+        >
+            {roomy ? (
+                <View style={styles.columns}>
+                    <View style={styles.column}>{main}</View>
+                    <View style={[styles.column, styles.second]}>{past}</View>
+                </View>
+            ) : (
+                <>
+                    {main}
+                    {past}
+                </>
+            )}
+        </SidePanel>
     );
 }
 
@@ -596,6 +641,9 @@ function planLine(procedures: readonly AppointmentProcedure[]): string | null {
 const styles = StyleSheet.create({
     headline: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
     facts: { gap: space[1.5] },
+    columns: { flexDirection: 'row', gap: space[7] },
+    column: { flex: 1, minWidth: 0, gap: space[4] },
+    second: { paddingStart: space[7], borderStartWidth: border.hair, borderStartColor: color.line },
     lab: {
         paddingVertical: space[3],
         paddingHorizontal: space[3.5],

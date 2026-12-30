@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MoneyValue, phoneText, ToothGroupCard } from '../../components/domain';
 import { Button, Callout, Chevron, StepView, useKeyboardHeight } from '../../components/ui';
 import { useT } from '../../i18n';
+import { useHideTabs } from '../../shell/tabsHidden';
+import { useUnsaved } from '../../shell/unsaved';
 import { border, color, radius, size, space, Text } from '../../theme';
 import { CalendarIcon, PatientIcon } from '../day/components/icons';
 import { type PlanCopy, ProcedurePlan } from '../day/components/ProcedurePlan';
@@ -61,6 +63,9 @@ export function OldVisitScreen({ patientId, onBack, onSavingChange, onRecorded }
     const save = useMutation(patientsApi.addOldVisit);
     const catalogue = useLocalQuery('procedure-tree', dayApi.procedureTree);
     const general = useGeneralClinic();
+
+    useHideTabs();
+    useUnsaved([plan, performedOn], { busy: save.pending });
 
     const patient = record.data?.patient;
     const name = patient?.name ?? '';

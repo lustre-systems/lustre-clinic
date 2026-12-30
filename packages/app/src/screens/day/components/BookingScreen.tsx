@@ -12,8 +12,11 @@ import {
     StepView,
     Textarea,
     useKeyboardHeight,
+    usePanes,
 } from '../../../components/ui';
 import { useT } from '../../../i18n';
+import { useHideTabs } from '../../../shell/tabsHidden';
+import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, radius, size, space, Text } from '../../../theme';
 import { bookingActions } from '../actions';
 import {
@@ -201,6 +204,13 @@ export function BookingScreen({
             );
         }
     }
+
+    useHideTabs();
+    const { wide } = usePanes();
+    useUnsaved([index, plan, timing, date, slotMinutes, duration, note, needsLab, branch], {
+        ready: planSeeded && owedSeeded,
+        busy: pending,
+    });
 
     const workingDays = useMemo(
         () => daysOffered(today, STRIP_DAYS, farDay, schedule, branch),
@@ -392,7 +402,7 @@ export function BookingScreen({
             </Text>
             <View style={styles.durations}>
                 {lengths.map((option) => (
-                    <View key={option} style={styles.duration}>
+                    <View key={option} style={[styles.duration, wide && styles.durationInCard]}>
                         <Chip
                             label={t('{minutes} min', { minutes: option })}
                             grow
@@ -918,6 +928,7 @@ const styles = StyleSheet.create({
     grow: { flex: 1, minWidth: 0 },
     durations: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
     duration: { width: '23%' },
+    durationInCard: { width: '48%' },
 
     head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
 

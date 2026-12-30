@@ -23,6 +23,7 @@ import {
     SkeletonRows,
     Toast,
     useKeyboardHeight,
+    usePanes,
     usePullToRefresh,
 } from '../../components/ui';
 import { useT } from '../../i18n';
@@ -45,6 +46,7 @@ export type PatientListScreenProps = {
     onOpen: (patientId: string) => void;
     onNewPatient?: (prefill?: PatientPrefill) => void;
     goHome?: number;
+    selectedId?: string | null;
 };
 
 const DEBOUNCE_MS = 250;
@@ -58,9 +60,15 @@ const MODE_LABEL: Record<ListMode, string> = {
     owes: 'Who owes',
 };
 
-export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientListScreenProps) {
+export function PatientListScreen({
+    onNewPatient,
+    onOpen,
+    goHome = 0,
+    selectedId = null,
+}: PatientListScreenProps) {
     const t = useT();
     const keyboard = useKeyboardHeight();
+    const { foot } = usePanes();
     const [term, setTerm] = useState('');
     const [toast, setToast] = useState<string | null>(null);
     const [mode, setMode] = useState<ListMode>('recent');
@@ -170,7 +178,7 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
                 ref={scroller}
                 data={listed}
                 keyExtractor={(row) => `${view}:${row.id}`}
-                extraData={dueByPatient}
+                extraData={[dueByPatient, selectedId]}
                 renderItem={({ item, index }) => {
                     const fresh = !seen.current.ids.has(item.id);
                     seen.current.ids.add(item.id);
@@ -184,6 +192,7 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
                                         ? branchLabelOf(item.branchId, branches.data, t)
                                         : undefined
                                 }
+                                selected={item.id === selectedId}
                                 onPress={() => openPatient(item.id)}
                             />
                         </FadeUp>
@@ -193,7 +202,7 @@ export function PatientListScreen({ onNewPatient, onOpen, goHome = 0 }: PatientL
                     if (!owing && !list.moreError) list.loadMore();
                 }}
                 onEndReachedThreshold={2}
-                contentContainerStyle={{ paddingBottom: space[12] + keyboard }}
+                contentContainerStyle={{ paddingBottom: space[12] + foot + keyboard }}
                 keyboardShouldPersistTaps="handled"
                 refreshControl={pull.refreshControl}
                 {...pull.scrollProps}

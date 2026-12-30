@@ -1,4 +1,4 @@
-export { useStatsOverview, useStatsTrend, useTakings } from './hooks';
+export { useOutstanding, useStatsOverview, useStatsTrend, useTakings } from './hooks';
 export type {
     MethodTaking,
     OutstandingReport,

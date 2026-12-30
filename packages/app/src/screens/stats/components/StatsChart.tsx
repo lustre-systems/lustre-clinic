@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { duration, easing, useReducedMotion } from '../../../components/ui';
+import { duration, easing, usePanes, useReducedMotion } from '../../../components/ui';
 import { useIsRTL, useLocale, useT } from '../../../i18n';
 import { color, radius, shadow, space, Text } from '../../../theme';
 import { currencyOf, formatEgp } from '../money';
 import { chartPoints, type Delta, isMoney, METRIC_LABEL, type Metric } from '../stats';
-import { SKIN } from './skin';
+import { ChartHead } from './ChartHead';
+import { chartHeight, SKIN, WIDE_LINE } from './skin';
 
-const HEIGHT = 150;
 const PAD = 18;
 const TOP = 34;
 const BOTTOM = 30;
@@ -19,6 +19,7 @@ const TAG = 84;
 const TAG_HEIGHT = 22;
 const TAG_GAP = 10;
 const LABELS = 7;
+const ROOMY = 640;
 
 export type StatsChartProps = {
     metric: Metric;
@@ -50,7 +51,9 @@ export function StatsChart({
     const t = useT();
     const rtl = useIsRTL();
     const locale = useLocale();
-    const skin = SKIN[metric];
+    const { wide, bar } = usePanes();
+    const skin = { ...SKIN[metric], ...(wide ? WIDE_LINE[metric] : null) };
+    const HEIGHT = chartHeight(bar);
     const [width, setWidth] = useState(0);
 
     const series = labels.join('|');
@@ -71,7 +74,7 @@ export function StatsChart({
             ? `${line} L${drawX(last.x)},${HEIGHT - AXIS} L${drawX(first.x)},${HEIGHT - AXIS} Z`
             : '';
     const focus = selected >= 0 && reaches(selected) ? points[selected] : undefined;
-    const every = Math.ceil(points.length / LABELS);
+    const every = Math.ceil(points.length / (width > ROOMY ? 2 * LABELS : LABELS));
     const axis = Math.min(64, points.length > 1 ? ((width - 2 * PAD) / (points.length - 1)) * every : 64);
 
     const figure = (amount: number, compact = false) =>
@@ -79,51 +82,16 @@ export function StatsChart({
 
     return (
         <View style={[styles.card, { experimental_backgroundImage: skin.glow }]} testID="stats-chart">
-            <View style={styles.head}>
-                <View style={styles.titles}>
-                    <Text variant="eyebrow" script="sans" weight="bold" tone="inverse" style={styles.dim}>
-                        {`${t(METRIC_LABEL[metric])} · ${name}`}
-                    </Text>
-                    <View style={styles.figure}>
-                        <Text variant="display" weight="semibold" tone="inverse" testID="stats-chart-value">
-                            {figure(value)}
-                        </Text>
-                        {isMoney(metric) ? (
-                            <Text variant="footnote" weight="semibold" tone="inverse" style={styles.unit}>
-                                {currencyOf(locale)}
-                            </Text>
-                        ) : null}
-                    </View>
-                </View>
-
-                {delta && against ? (
-                    <View
-                        style={[
-                            styles.delta,
-                            delta.flat ? styles.deltaFlat : delta.good ? styles.deltaGood : styles.deltaBad,
-                        ]}
-                    >
-                        <Text
-                            variant="footnote"
-                            weight="semibold"
-                            tone={delta.flat ? 'inverse' : delta.good ? 'successOnDark' : 'dueOnDark'}
-                            style={delta.flat ? styles.dim : null}
-                            testID="stats-chart-delta"
-                        >
-                            {delta.flat
-                                ? t('{percent}% vs {point}', { percent: delta.percent, point: against })
-                                : t('{arrow} {percent}% vs {point}', {
-                                      arrow: delta.up ? '▲' : '▼',
-                                      percent: delta.percent,
-                                      point: against,
-                                  })}
-                        </Text>
-                    </View>
-                ) : null}
-            </View>
+            <ChartHead
+                title={`${t(METRIC_LABEL[metric])} · ${name}`}
+                figure={figure(value)}
+                unit={isMoney(metric) ? currencyOf(locale) : undefined}
+                delta={delta}
+                against={against}
+            />
 
             <View
-                style={styles.plot}
+                style={{ height: HEIGHT }}
                 onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
             >
                 {width > 0 ? (
@@ -220,7 +188,7 @@ export function StatsChart({
                         <View
                             // biome-ignore lint/suspicious/noArrayIndexKey: a point is its position
                             key={i}
-                            style={[styles.axis, { start: p.x - axis / 2, width: axis }]}
+                            style={[styles.axis, { top: HEIGHT - 16, start: p.x - axis / 2, width: axis }]}
                             pointerEvents="none"
                         >
                             <Text
@@ -352,22 +320,6 @@ const styles = StyleSheet.create({
         backgroundColor: color.inkDeep,
         boxShadow: shadow.hero,
     },
-    head: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        gap: space[2],
-        paddingHorizontal: space[1.5],
-    },
-    titles: { flexShrink: 1, gap: space[1], alignItems: 'flex-start' },
-    dim: { opacity: 0.55 },
-    figure: { flexDirection: 'row', alignItems: 'baseline', gap: space[1] },
-    unit: { opacity: 0.6 },
-    delta: { paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.full },
-    deltaGood: { backgroundColor: color.successOnDarkSoft },
-    deltaBad: { backgroundColor: color.dueOnDarkSoft },
-    deltaFlat: { backgroundColor: color.onDarkTrack },
-    plot: { height: HEIGHT },
     svg: { position: 'absolute', top: 0, start: 0 },
     tag: {
         position: 'absolute',
@@ -381,7 +333,7 @@ const styles = StyleSheet.create({
         borderColor: color.onDarkLine,
     },
     hit: { position: 'absolute', width: HIT, height: HIT },
-    axis: { position: 'absolute', top: HEIGHT - 16, alignItems: 'center' },
+    axis: { position: 'absolute', alignItems: 'center' },
     axisDim: { opacity: 0.5 },
     hint: { opacity: 0.45, textAlign: 'center' },
 });

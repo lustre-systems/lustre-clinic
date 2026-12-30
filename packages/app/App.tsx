@@ -18,7 +18,7 @@ import {
     usePendingJoin,
     useServerSetup,
 } from './src/shell';
-import { color, useAppFonts } from './src/theme';
+import { color, noteRootLayout, useAppFonts } from './src/theme';
 
 export default function App() {
     const fontsLoaded = useAppFonts();
@@ -27,7 +27,7 @@ export default function App() {
     if (!fontsLoaded || !ready) return <View style={styles.screen} />;
 
     return (
-        <GestureHandlerRootView style={styles.screen}>
+        <GestureHandlerRootView style={styles.screen} onLayout={noteRootLayout}>
             <SafeAreaProvider>
                 <LocaleProvider>
                     <ApiProvider>
