@@ -141,6 +141,8 @@ function DayScreenView({
     const unsaved = useUnsavedGuard();
     const tabVisible = usePaneVisible();
     const showingNow = useRef<string | null>(null);
+    /** The row whose visit is loading, until something else is opened. */
+    const awaited = useRef<string | null>(null);
     const detailDone = useAfterSheet(panes.wide);
 
     const routes = useRouteStack<Route>({
@@ -168,6 +170,7 @@ function DayScreenView({
 
     if (open && open.seq !== seenOpen) {
         setSeenOpen(open.seq);
+        awaited.current = null;
         setBooking((current) => ({ ...current, open: false }));
         closeDetail();
         routes.resetTo({
@@ -192,6 +195,7 @@ function DayScreenView({
     }
 
     function pushPage(route: Route) {
+        awaited.current = null;
         closeDetail();
         routes.push(route);
         const under = routes.stack.open.some((entry) => entry.route.name === 'booking');
@@ -199,6 +203,7 @@ function DayScreenView({
     }
 
     function resetToPage(route: Route) {
+        awaited.current = null;
         closeDetail();
         setBooking((current) => ({ ...current, open: false }));
         if (panes.wide) history.close();
@@ -304,6 +309,7 @@ function DayScreenView({
     };
 
     function openBooking() {
+        awaited.current = null;
         if (panes.wide) {
             closeDetail();
             clearPane();
@@ -332,6 +338,7 @@ function DayScreenView({
     }
 
     function select(appointment: Appointment) {
+        awaited.current = null;
         clearPane();
         setBooking((current) => ({ ...current, open: false }));
         setSelected({ appointment, open: true });
@@ -346,9 +353,11 @@ function DayScreenView({
             return;
         }
 
+        if (openRow.pending) return;
+        awaited.current = appointment.id;
         openRow.mutate(appointment.id, {
             onSuccess: (loaded) => {
-                if (blocked()) return;
+                if (awaited.current !== appointment.id || blocked()) return;
                 if (loaded) {
                     openVisit(appointment, loaded, finished ? 'view' : 'checkout');
                     return;

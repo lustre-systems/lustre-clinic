@@ -39,7 +39,7 @@ import {
     type ShellRoute,
 } from './routes';
 import { TabsHiddenContext } from './tabsHidden';
-import { createUnsavedGuard, UnsavedContext } from './unsaved';
+import { createUnsavedGuard, UNSAVED_COPY, UnsavedContext, type UnsavedGuard } from './unsaved';
 import { BackStackContext } from './useBackHandler';
 import { useClinicClock } from './useClinicClock';
 import { useDailyDriveBackup } from './useDailyDriveBackup';
@@ -63,7 +63,8 @@ export function AppShell() {
     const [licenseAsked, setLicenseAsked] = useState(0);
     const [recoveryAsked, setRecoveryAsked] = useState(0);
 
-    const { bar } = usePanes();
+    const { bar, wide } = usePanes();
+    const [dayGuard] = useState(createUnsavedGuard);
     const [bookingAsked, setBookingAsked] = useState(0);
     const [tabsHidden, setTabsHidden] = useState(0);
     const hideTabs = useCallback((by: 1 | -1) => setTabsHidden((count) => count + by), []);
@@ -141,11 +142,17 @@ export function AppShell() {
 
     const openBooking = useCallback(
         (patient: PatientTarget, timing: BookingTiming) => {
+            // Beside the day a record is one tap away, so its booking could replace a half-filled visit.
+            if (wide && dayGuard.held()) {
+                reveal('day');
+                setToast(UNSAVED_COPY);
+                return;
+            }
             setBooked((current) => ask(current, { patient, timing }));
             reveal('day');
             setBooking(true);
         },
-        [reveal],
+        [reveal, wide, dayGuard],
     );
 
     const invalidatePatients = useInvalidatePatients();
@@ -208,6 +215,7 @@ export function AppShell() {
                         visible={!away && tab === 'day'}
                         mounted={visited.includes('day')}
                         back={stacks.day}
+                        guard={dayGuard}
                     >
                         <NotificationsBanner />
                         {local ? <RecoveryCodeNudge onOpen={openRecoveryCode} /> : null}
@@ -317,21 +325,24 @@ function Pane({
     visible,
     mounted,
     back,
+    guard,
     children,
 }: {
     tab: TabKey;
     visible: boolean;
     mounted: boolean;
     back: BackStack;
+    /** Given where the shell itself has to ask it. */
+    guard?: UnsavedGuard;
     children: React.ReactNode;
 }) {
-    const [guard] = useState(createUnsavedGuard);
+    const [ownGuard] = useState(createUnsavedGuard);
     if (!mounted) return null;
     return (
         <View style={[styles.pane, !visible && styles.hidden]} pointerEvents={visible ? 'auto' : 'none'}>
             <BackStackContext.Provider value={back}>
                 <PaneVisibleContext.Provider value={visible}>
-                    <UnsavedContext.Provider value={guard}>
+                    <UnsavedContext.Provider value={guard ?? ownGuard}>
                         <ErrorBoundary
                             title="This tab stopped"
                             message="Something on this tab went wrong. The other tabs still work — reload this one to try again."

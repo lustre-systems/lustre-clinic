@@ -39,6 +39,14 @@ describe('createScreenChanges', () => {
         expect(screen.count()).toBe(2);
     });
 
+    test('counts a fold undone before its layout came', () => {
+        const screen = createScreenChanges(CLOSED);
+        screen.windowChanged(OPEN);
+        screen.windowChanged(CLOSED);
+        screen.rootLaidOut(CLOSED.width);
+        expect(screen.count()).toBe(1);
+    });
+
     test('ignores the keyboard, which changes no width', () => {
         const screen = createScreenChanges(CLOSED);
         screen.rootLaidOut(CLOSED.width);

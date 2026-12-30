@@ -13,12 +13,18 @@ export function createScreenChanges(start: ScreenWindow) {
     let settled = start;
     let rootWidth = start.width;
     let count = 0;
+    let changing = false;
     const listeners = new Set<() => void>();
 
     function settle() {
-        if (Math.abs(rootWidth - current.width) >= SAME_WIDTH) return;
+        if (Math.abs(rootWidth - current.width) >= SAME_WIDTH) {
+            changing = true;
+            return;
+        }
         const sameWidth = Math.abs(settled.width - current.width) < SAME_WIDTH;
-        if (sameWidth && settled.scale === current.scale) return;
+        // A fold undone halfway ends where it began, and still has to be heard.
+        if (!changing && sameWidth && settled.scale === current.scale) return;
+        changing = false;
         settled = current;
         count += 1;
         for (const listener of listeners) listener();

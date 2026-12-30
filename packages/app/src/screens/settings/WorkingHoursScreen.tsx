@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { type RouterOutput, useTRPC } from '../../api';
 import { formatSpan } from '../../components/domain';
@@ -44,6 +44,9 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
     const schedule = useQuery(trpc.settings.schedule.queryOptions());
     const branches = useQuery(trpc.branch.list.queryOptions({ includeInactive: true }));
     const { wide } = usePanes();
+    // A save can finish after a fold, so it asks for the layout of that moment.
+    const wideNow = useRef(wide);
+    wideNow.current = wide;
     const unsaved = useUnsavedGuard();
     const [picked, setEditing] = useState<number | null>(null);
     // Beside the week the editor is always open, so it starts on today.
@@ -126,7 +129,7 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
                             inline={wide}
                             onClose={() => setEditing(null)}
                             onSaved={(message) => {
-                                setEditing(wide ? editing : null);
+                                setEditing(wideNow.current ? editing : null);
                                 setToast(message);
                             }}
                         />
@@ -193,6 +196,7 @@ function hoursOf(day: ClinicDay | undefined, branches: Branch[]): Hours {
 }
 
 function sameHours(a: Hours, b: Hours): boolean {
+    if (!a.open && !b.open) return true;
     return a.open === b.open && a.branchId === b.branchId && a.opens === b.opens && a.closes === b.closes;
 }
 
@@ -247,11 +251,19 @@ function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: D
     useUnsaved(dirty, { busy: pending });
     const failure = setDay.error ?? clearDay.error;
 
+    // The schedule is read again before a save returns. If that already moved
+    // `saved`, it is what the server holds, perhaps from another device.
+    function markSaved() {
+        setSaved((current) => (current === saved ? draft : current));
+    }
+
     function onSave() {
+        setDay.reset();
+        clearDay.reset();
         if (!open) {
             write.run(async () => {
                 await clearDay.mutateAsync({ weekday });
-                setSaved(draft);
+                markSaved();
                 onSaved(t('{day} marked closed', { day: name }));
             });
             return;
@@ -264,7 +276,7 @@ function DayEditor({ weekday, name, day, branches, inline, onClose, onSaved }: D
                 opensAt: timeFromMinutes(opens),
                 closesAt: timeFromMinutes(closes),
             });
-            setSaved(draft);
+            markSaved();
             onSaved(t('{day} saved', { day: name }));
         });
     }

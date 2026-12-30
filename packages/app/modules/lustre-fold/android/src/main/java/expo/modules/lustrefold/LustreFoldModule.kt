@@ -24,6 +24,9 @@ class LustreFoldModule : Module() {
   private var screen: Configuration? = null
   private var cover: View? = null
 
+  // Written on the main thread, read on the JS thread.
+  @Volatile private var coverNumber = 0
+
   private val callbacks = object : ComponentCallbacks {
     override fun onConfigurationChanged(next: Configuration) {
       val before = screen
@@ -49,8 +52,10 @@ class LustreFoldModule : Module() {
       main.post { clear() }
     }
 
-    Function("uncover") {
-      main.post { fadeOut() }
+    Function("currentCover") { coverNumber }
+
+    Function("uncover") { number: Int ->
+      main.post { if (number == coverNumber) fadeOut() }
       Unit
     }
   }
@@ -72,6 +77,7 @@ class LustreFoldModule : Module() {
     view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     content.addView(view, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     cover = view
+    coverNumber += 1
     main.postDelayed(giveUp, GIVE_UP_MS)
   }
 
