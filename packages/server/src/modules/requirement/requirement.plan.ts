@@ -4,7 +4,7 @@ import {
     type RequirementDefaults,
     type RequirementTarget,
 } from '@lustre/shared';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Executor } from '../../db/index.ts';
 import { patientRequirements, patients } from '../../db/schema.ts';
 import { bookOf } from './requirement.book.ts';
@@ -79,6 +79,12 @@ export async function dropForProcedures(
             .where(eq(patientRequirements.id, id));
     }
     if (dropped.remove.length > 0) {
-        await tx.delete(patientRequirements).where(inArray(patientRequirements.id, dropped.remove));
+        // Another phone may have marked one of them since the book was read, and that has to stay.
+        const stillPending = and(
+            inArray(patientRequirements.id, dropped.remove),
+            eq(patientRequirements.status, 'pending'),
+            isNull(patientRequirements.removedAt),
+        );
+        await tx.delete(patientRequirements).where(stillPending);
     }
 }

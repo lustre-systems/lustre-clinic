@@ -191,7 +191,7 @@ async function patientsWithOpen(): Promise<string[]> {
 
 type RowPatch = PgUpdateSetSource<typeof patientRequirements>;
 
-async function write(ids: readonly string[], when: SQL, patch: RowPatch): Promise<void> {
+async function write(ids: readonly string[], when: SQL | undefined, patch: RowPatch): Promise<void> {
     const changed = await db
         .update(patientRequirements)
         .set(patch)
@@ -317,16 +317,23 @@ export const requirementService = {
         });
     },
 
-    /** Marking a done one again only changes its note, so the first "done by" stands. */
+    /**
+     * Marking a done one again only changes its note, so the first "done by" stands. One statement,
+     * so a note is kept even when another phone marks it done at the same moment.
+     */
     async markDone(input: MarkDoneInput, by: string | null = null): Promise<void> {
-        const note = input.note === undefined ? undefined : input.note || null;
-        if (note !== undefined) await write(input.ids, eq(patientRequirements.status, 'done'), { note });
-        await write(input.ids, ne(patientRequirements.status, 'done'), {
-            status: 'done',
-            doneAt: new Date(),
-            doneBy: by,
-            ...(note === undefined ? {} : { note }),
-        });
+        const { status, doneAt, doneBy } = patientRequirements;
+        const now = new Date().toISOString();
+        const done = {
+            status: 'done' as const,
+            doneAt: sql`CASE WHEN ${status} = 'done' THEN ${doneAt} ELSE ${now}::timestamptz END`,
+            doneBy: sql`CASE WHEN ${status} = 'done' THEN ${doneBy} ELSE ${by}::text END`,
+        };
+        if (input.note === undefined) {
+            await write(input.ids, ne(status, 'done'), done);
+            return;
+        }
+        await write(input.ids, undefined, { ...done, note: input.note || null });
     },
 
     /** Back to what it was before it was marked done. */

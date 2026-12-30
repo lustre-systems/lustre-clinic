@@ -110,6 +110,16 @@ describe('requirements on a clinic with no server', () => {
         expect(appointmentHandlers.byId({ id: appointment.id }).requirements).toHaveLength(2);
     });
 
+    it('keep what was told when the work is swapped for other work that needs it too', () => {
+        procedureHandlers.update({ id: checkupId, requirements: [{ name: 'CBCT' }] });
+        const booked = book(implantId, 1);
+        requirementHandlers.markRequested({ ids: [idOf('CBCT')], via: 'whatsapp' }, DESK);
+        const procedures = [{ procedureId: checkupId, quantity: 1 }];
+        appointmentHandlers.update({ id: booked.id, procedures });
+        const [shown] = appointmentHandlers.byId({ id: booked.id }).requirements;
+        expect(shown).toMatchObject({ name: 'CBCT', status: 'requested' });
+    });
+
     it('go with the patient when the patient is deleted', () => {
         book(implantId, 1);
         patientHandlers.delete({ id: patientId });
