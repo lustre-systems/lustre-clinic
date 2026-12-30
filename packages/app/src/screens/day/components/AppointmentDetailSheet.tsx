@@ -20,6 +20,7 @@ import { border, color, radius, size, space, Text } from '../../../theme';
 import { PastVisits } from '../../patients/components/PatientGlimpse';
 import { RequirementsCard } from '../../requirements/components/RequirementsCard';
 import { RequirementsSheet } from '../../requirements/components/RequirementsSheet';
+import { cancelNotice, noShowNotice } from '../../requirements/copy';
 import { useRequirementWrites } from '../../requirements/useRequirementWrites';
 import { bookingActions } from '../actions';
 import {
@@ -411,12 +412,8 @@ function SecondaryActions({
                 </Text>
                 <Text variant="subhead" tone="muted" style={styles.confirmBody}>
                     {isCancel
-                        ? t(
-                              'The slot goes back on the day and the patient keeps their record. Nothing is deleted.',
-                          )
-                        : t(
-                              'They did not come. The slot goes back on the day and the visit is left unbooked.',
-                          )}
+                        ? cancelNotice(appointment.requirements, t)
+                        : noShowNotice(appointment.requirements, t)}
                 </Text>
                 <View style={styles.confirmRow}>
                     <Button

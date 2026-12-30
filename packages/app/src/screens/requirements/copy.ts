@@ -24,6 +24,28 @@ export function openOf<T extends { status: Requirement['status'] }>(rows: readon
     return (rows ?? []).filter((row) => row.status !== 'done');
 }
 
+type Translate = (copy: string) => string;
+
+/** A visit that will not happen takes the requirements its procedures brought and nobody was told about. */
+function clearsSome(rows: readonly Pick<Requirement, 'status' | 'byHand'>[] | undefined): boolean {
+    return (rows ?? []).some((row) => row.status === 'pending' && !row.byHand);
+}
+
+const CLEARED = 'Requirements they were not told about are cleared.';
+
+export function cancelNotice(rows: Parameters<typeof clearsSome>[0], t: Translate): string {
+    if (!clearsSome(rows)) {
+        return t('The slot goes back on the day and the patient keeps their record. Nothing is deleted.');
+    }
+    const slot = t('The slot goes back on the day and the patient keeps their record.');
+    return `${slot} ${t(CLEARED)}`;
+}
+
+export function noShowNotice(rows: Parameters<typeof clearsSome>[0], t: Translate): string {
+    const slot = t('They did not come. The slot goes back on the day and the visit is left unbooked.');
+    return clearsSome(rows) ? `${slot} ${t(CLEARED)}` : slot;
+}
+
 export function listOf(names: readonly string[]): string {
     return names.join(getLocale() === 'ar' ? '، ' : ', ');
 }

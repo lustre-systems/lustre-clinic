@@ -5,7 +5,17 @@ import { setRuntimeLocale } from '../../i18n/runtime';
 import type { FollowUp, FollowUpItem, PatientRequirement, RequirementName } from '../day/data/types';
 import { addDays } from '../day/time';
 import { type PickedName, pickedFrom, pickerRows, toChoices, togglePicked } from './choices';
-import { forWhat, historyOf, notDoneTitle, openOf, recordGroups, stateLine, waitingLine } from './copy';
+import {
+    cancelNotice,
+    forWhat,
+    historyOf,
+    noShowNotice,
+    notDoneTitle,
+    openOf,
+    recordGroups,
+    stateLine,
+    waitingLine,
+} from './copy';
 import { followUpLists } from './followUp';
 import { requirementMessage, whatsAppUrl } from './message';
 
@@ -165,6 +175,23 @@ describe('picking names', () => {
         expect(pickerRows(names, picked, '').rows).toHaveLength(2);
         expect(toChoices(picked)).toEqual([{ name: 'HbA1c' }]);
         expect(togglePicked(picked, typed)).toEqual([]);
+    });
+});
+
+describe('what cancelling clears', () => {
+    const say = (copy: string) => copy;
+
+    it('is said only when a procedure brought something nobody was told about', () => {
+        expect(cancelNotice([row()], say)).toContain('not told about are cleared');
+        expect(cancelNotice([row()], say)).not.toContain('Nothing is deleted');
+        expect(noShowNotice([row()], say)).toContain('not told about are cleared');
+    });
+
+    it('promises nothing is deleted when what is there stays', () => {
+        const kept = [row({ status: 'requested' }), row({ status: 'done' }), row({ byHand: true })];
+        expect(cancelNotice(kept, say)).toContain('Nothing is deleted');
+        expect(cancelNotice(undefined, say)).toContain('Nothing is deleted');
+        expect(noShowNotice(kept, say)).not.toContain('cleared');
     });
 });
 

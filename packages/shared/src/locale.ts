@@ -1285,6 +1285,9 @@ export const COPY_AR = {
         'لن تُطرح هذه الأسئلة. تُحفظ إجابات المرضى السابقة، وتعود إذا عاد السؤال.',
     'The slot goes back on the day and the patient keeps their record. Nothing is deleted.':
         'يعود الموعد متاحًا في اليوم ويبقى ملف المريض كما هو. لا يُحذف شيء.',
+    'The slot goes back on the day and the patient keeps their record.':
+        'يعود الموعد متاحًا في اليوم ويبقى ملف المريض كما هو.',
+    'Requirements they were not told about are cleared.': 'تُحذف المتطلبات التي لم يُبلَّغ بها المريض.',
     'They did not come. The slot goes back on the day and the visit is left unbooked.':
         'لم يحضر المريض. يعود الموعد متاحًا في اليوم ولا تُسجَّل زيارة.',
     'This appointment was cancelled. The slot is free.': 'أُلغي هذا الموعد. الموعد متاح الآن.',
