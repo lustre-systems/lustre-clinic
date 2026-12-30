@@ -1,6 +1,12 @@
+import { delimiter, join } from 'node:path';
 import { UpstreamError } from '../errors.ts';
 import { type RunResult, run } from '../run.ts';
 import { findElement, type Point } from './screen.ts';
+
+// The same lookup as packages/app/scripts/waydroid.sh.
+const ANDROID_HOME = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? '/opt/android-sdk';
+const ADB_PATH = [join(ANDROID_HOME, 'platform-tools'), process.env.PATH ?? ''].join(delimiter);
+const ADB = Bun.which('adb', { PATH: ADB_PATH }) ?? 'adb';
 
 const DEV_APP = 'com.lustre.clinic.dev';
 const REMOTE_VIDEO = '/sdcard/lustre-walkthrough.mp4';
@@ -40,7 +46,7 @@ export class Device {
     constructor(private readonly serial: string) {}
 
     private async adb(...args: string[]): Promise<RunResult> {
-        return run(['adb', '-s', this.serial, ...args]);
+        return run([ADB, '-s', this.serial, ...args]);
     }
 
     private async shell(command: string): Promise<string> {
@@ -66,12 +72,14 @@ export class Device {
         await this.shell(`am start -a android.intent.action.VIEW -d '${link}' ${DEV_APP}`);
     }
 
-    async closeApp(): Promise<void> {
-        await this.shell(`am force-stop ${DEV_APP}`);
+    private async closeApp(): Promise<RunResult> {
+        return this.adb('shell', `am force-stop ${DEV_APP}`);
     }
 
-    async releasePort(port: number): Promise<void> {
-        await this.adb('reverse', '--remove', `tcp:${port}`);
+    /** Never throws, so it cannot hide why a recording failed. */
+    async leave(metroPort: number): Promise<void> {
+        await this.closeApp();
+        await this.adb('reverse', '--remove', `tcp:${metroPort}`);
     }
 
     /** The first of these testIDs to show up. */
@@ -95,13 +103,7 @@ export class Device {
 
     /** Records the screen while `scene` plays, then saves the video to `path`. */
     async record(path: string, scene: () => Promise<void>): Promise<void> {
-        const command = [
-            'adb',
-            '-s',
-            this.serial,
-            'shell',
-            `screenrecord --bit-rate 6000000 ${REMOTE_VIDEO}`,
-        ];
+        const command = [ADB, '-s', this.serial, 'shell', `screenrecord --bit-rate 6000000 ${REMOTE_VIDEO}`];
         // run() reports a failure in its result, so a scene that fails first leaves no unhandled rejection.
         const recording = run(command, { timeoutMs: RECORD_TIMEOUT_MS });
         try {

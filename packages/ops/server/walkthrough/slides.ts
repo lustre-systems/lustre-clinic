@@ -7,7 +7,14 @@ const SCRIPT = 'packages/ops/scripts/walkthrough.ts';
 export const PHONES = ['secretary', 'doctor'] as const;
 export type Phone = (typeof PHONES)[number];
 
-const slideSchema = z.object({ id: z.string(), title: z.string(), steps: z.array(z.string()) });
+const slideSchema = z.object({
+    id: z.string(),
+    audience: z.string(),
+    art: z.string(),
+    title: z.string(),
+    steps: z.array(z.string()),
+    faqId: z.string().nullish(),
+});
 const walkthroughSchema = z.object({
     /** False when the release brings no slides, and these are the last ones the phones had. */
     isNew: z.boolean(),

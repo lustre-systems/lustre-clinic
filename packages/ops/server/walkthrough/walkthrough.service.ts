@@ -1,3 +1,4 @@
+import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DATA_DIR, DATABASE_PATH } from '../config.ts';
 import { readCheckout } from '../deploy/git.ts';
@@ -20,14 +21,25 @@ interface WalkthroughState {
     error: string | null;
 }
 
+async function removeOtherRecordings(folder: string): Promise<void> {
+    const folders = await readdir(VIDEO_DIR);
+    for (const other of folders) {
+        if (other !== folder) await rm(join(VIDEO_DIR, other), { recursive: true });
+    }
+}
+
 async function runRecording(next: string): Promise<void> {
     try {
         const checkout = await readCheckout();
         const walkthrough = await readWalkthrough(checkout.lastRelease ?? '0.0.0', next);
-        const phones = await recordWalkthrough(walkthrough, VIDEO_DIR);
+        const at = Date.now();
+        // Its own folder, so a recording that fails halfway leaves the last one whole.
+        const folder = String(at);
+        const phones = await recordWalkthrough(walkthrough, join(VIDEO_DIR, folder));
         const key = slidesKey(walkthrough);
         const commit = checkout.dirty ? `${checkout.commit} plus uncommitted changes` : checkout.commit;
-        store.save({ at: Date.now(), commit, slidesKey: key, phones });
+        store.save({ at, folder, commit, slidesKey: key, phones });
+        await removeOtherRecordings(folder);
     } catch (error) {
         console.error('walkthrough recording failed', error);
         lastError = error instanceof Error ? error.message : 'Unknown error';
@@ -56,6 +68,7 @@ export const walkthroughService = {
     /** The file behind `<phone>.mp4`, for the phones that exist. */
     videoFile(name: string): string | null {
         const phone = PHONES.find((entry) => `${entry}.mp4` === name);
-        return phone ? videoPath(VIDEO_DIR, phone) : null;
+        const recording = store.read();
+        return phone && recording ? videoPath(join(VIDEO_DIR, recording.folder), phone) : null;
     },
 };

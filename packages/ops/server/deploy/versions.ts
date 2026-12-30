@@ -37,6 +37,12 @@ async function readOption(kind: DeployKind): Promise<DeployOption> {
     return parseNext(kind, result.stdout, result.stderr);
 }
 
+/** `bun ship` finds nothing to release under any other number once the changelog is cut for one. */
+export function onlyCutVersion(option: DeployOption, cut: string | null): DeployOption {
+    if (!cut || !option.version || option.version === cut) return option;
+    return { ...option, version: null, refusal: `CHANGELOG.md is already cut for ${cut}. Ship that one.` };
+}
+
 // Working out an update's number hashes the whole native project, so it is not asked for twice.
 async function readUpdateOptions(): Promise<DeployOption[]> {
     const patch = await readOption('patch');

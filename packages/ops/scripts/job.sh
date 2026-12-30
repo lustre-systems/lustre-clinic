@@ -8,4 +8,6 @@ shift 2
 trap '[ -z "$secret" ] || rm -f "$secret"' EXIT
 "$@"
 code=$?
-echo "$code" >"$exit_file"
+# Renamed into place, so the dashboard never reads it half written.
+echo "$code" >"$exit_file.part"
+mv "$exit_file.part" "$exit_file"

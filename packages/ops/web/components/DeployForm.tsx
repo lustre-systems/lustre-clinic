@@ -43,8 +43,11 @@ export function DeployForm({ action, version, clinics, passwordNeeded, disabled 
             }}
         >
             <p className="mb-4 max-w-prose">
-                This tags {version}, pushes main and restarts the live server at {clinics.join(', ')}. The
-                clinic’s server is down for about a second.
+                {action === 'retry'
+                    ? `This sends ${version} again without tagging or pushing,`
+                    : `This tags ${version}, pushes main`}{' '}
+                and restarts the live server at {clinics.join(', ')}. The clinic’s server is down for about a
+                second.
             </p>
             {passwordNeeded && (
                 <div className="mb-4">

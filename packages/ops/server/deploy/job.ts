@@ -44,6 +44,14 @@ export function startJob({ command, directory, env, secretPath }: JobOptions): J
     return { pid: child.pid, logPath, exitPath, ended: child.exited };
 }
 
+export function stopJob(pid: number): void {
+    try {
+        process.kill(-pid, 'SIGKILL');
+    } catch {
+        // It already ended.
+    }
+}
+
 function isAlive(pid: number): boolean {
     try {
         process.kill(pid, 0);

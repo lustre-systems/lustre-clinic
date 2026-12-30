@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../run.ts';
@@ -19,4 +19,8 @@ export async function writePasswordFile(password: string): Promise<string> {
     const path = join(directory, `lustre-ops-${randomUUID()}`);
     await writeFile(path, `${password}\n`, { mode: 0o600, flag: 'wx' });
     return path;
+}
+
+export async function removePasswordFile(path: string | null): Promise<void> {
+    if (path) await rm(path, { force: true });
 }

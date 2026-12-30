@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { deployBlockers } from '../server/deploy/blockers.ts';
-import { parseChangelog, pendingEntries } from '../server/deploy/changelog.ts';
+import { deployBlockers, retryBlockers } from '../server/deploy/blockers.ts';
+import { cutVersion, parseChangelog, pendingSections } from '../server/deploy/changelog.ts';
 import { jobStatus, readableLog, readLog, startJob } from '../server/deploy/job.ts';
 import { writePasswordFile } from '../server/deploy/password.ts';
-import { parseNext } from '../server/deploy/versions.ts';
+import { onlyCutVersion, parseNext } from '../server/deploy/versions.ts';
 
 const CHECKOUT = { commit: 'abc', branch: 'main', dirty: false, lastRelease: '1.0.0', released: false };
 
@@ -23,14 +23,24 @@ describe('what the next deploy brings', () => {
     ];
 
     test('the unreleased entries', () => {
-        const sections = parseChangelog(source.join('\n'));
-        expect(pendingEntries(sections, '1.0.0')).toEqual(['One goes on', 'Two']);
+        const pending = pendingSections(parseChangelog(source.join('\n')), '1.0.0');
+        expect(pending).toEqual([{ name: 'Unreleased', entries: ['One goes on', 'Two'] }]);
+        expect(cutVersion(pending)).toBeNull();
     });
 
     test('entries already cut for a version that was never tagged', () => {
         const cut = source.toSpliced(2, 0, '## [1.0.1] - x');
-        const sections = parseChangelog(cut.join('\n'));
-        expect(pendingEntries(sections, '1.0.0')).toEqual(['One goes on', 'Two']);
+        const pending = pendingSections(parseChangelog(cut.join('\n')), '1.0.0');
+        expect(pending).toEqual([{ name: '1.0.1', entries: ['One goes on', 'Two'] }]);
+        expect(cutVersion(pending)).toBe('1.0.1');
+    });
+
+    test('a changelog cut for one version ships only as that version', () => {
+        const patch = { kind: 'patch' as const, version: '1.0.1', refusal: null };
+        const major = { kind: 'major' as const, version: '2.0.0', refusal: null };
+        expect(onlyCutVersion(patch, '1.0.1')).toEqual(patch);
+        expect(onlyCutVersion(major, '1.0.1').version).toBeNull();
+        expect(onlyCutVersion(major, null)).toEqual(major);
     });
 });
 
@@ -42,6 +52,12 @@ describe('blockers', () => {
     test('everything bun ship would stop on', () => {
         const checkout = { ...CHECKOUT, branch: 'other', dirty: true };
         expect(deployBlockers({ checkout, clinics: 2, entries: 0 })).toHaveLength(4);
+    });
+
+    test('a released commit with uncommitted changes cannot be sent again', () => {
+        const checkout = { ...CHECKOUT, released: true, dirty: true };
+        expect(retryBlockers(checkout, 1)).toHaveLength(1);
+        expect(deployBlockers({ checkout, clinics: 1, entries: 1 })).toHaveLength(1);
     });
 
     test('a released commit can be sent again whatever the changelog says', () => {
@@ -68,7 +84,7 @@ describe('a deploy job', () => {
         const secretPath = await writePasswordFile('hunter2');
         const env = { ...process.env, SECRET: secretPath };
         const { ended, ...job } = startJob({ command, directory, env, secretPath });
-        const saved = { ...job, action: 'patch' as const, version: '1.0.1', startedAt: 0 };
+        const saved = { ...job, secretPath, action: 'patch' as const, version: '1.0.1', startedAt: 0 };
         const during = await jobStatus(saved);
         await ended;
         const status = await jobStatus(saved);
@@ -92,7 +108,8 @@ describe('a deploy job', () => {
         const { ended, ...job } = startJob({ command, directory, env: process.env, secretPath: null });
         process.kill(-job.pid, 'SIGKILL');
         await ended;
-        const saved = { ...job, action: 'patch' as const, version: '1.0.1', startedAt: 0 };
+        const base = { secretPath: null, action: 'patch' as const, version: '1.0.1', startedAt: 0 };
+        const saved = { ...job, ...base };
         expect(await jobStatus(saved)).toBe('interrupted');
     });
 });

@@ -23,10 +23,15 @@ test('a release without slides falls back to the newest ones and says so', async
     expect(walkthrough.versions.length).toBe(1);
 });
 
-test('slidesKey changes with the text of a slide', async () => {
+test('the fallback is the newest release, not the last one listed', async () => {
+    const walkthrough = await readWalkthrough('1.14.0', '1.14.1');
+    expect(walkthrough.versions).toEqual(['1.14.0']);
+});
+
+test('slidesKey changes with the picture on a slide', async () => {
     const walkthrough = await readWalkthrough('1.12.0', '1.13.0');
     const edited = structuredClone(walkthrough);
     const slide = edited.slides.doctor[0];
-    if (slide) slide.title = 'Other';
+    if (slide) slide.art = 'other';
     expect(slidesKey(edited)).not.toBe(slidesKey(walkthrough));
 });

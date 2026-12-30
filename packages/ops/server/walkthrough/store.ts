@@ -8,6 +8,8 @@ const SCHEMA =
 
 const recordingSchema = z.object({
     at: z.number(),
+    /** The folder under the video directory that holds this recording. */
+    folder: z.string(),
     commit: z.string(),
     slidesKey: z.string(),
     phones: z.array(z.enum(PHONES)),

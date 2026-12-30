@@ -25,11 +25,14 @@ export function parseChangelog(source: string): ChangelogSection[] {
  * What the next deploy brings. A ship that failed while building has already moved the entries under their
  * version, and shipping again keeps them there, so that section counts while its version has no tag.
  */
-export function pendingEntries(sections: ChangelogSection[], lastTag: string | null): string[] {
-    const entries: string[] = [];
-    for (const section of sections) {
-        if (section.name === lastTag) break;
-        entries.push(...section.entries);
-    }
-    return entries;
+export function pendingSections(sections: ChangelogSection[], lastTag: string | null): ChangelogSection[] {
+    const released = sections.findIndex((section) => section.name === lastTag);
+    const pending = released === -1 ? sections : sections.slice(0, released);
+    return pending.filter((section) => section.entries.length > 0);
+}
+
+/** The only version that can ship when every pending entry is already under one, or null for any. */
+export function cutVersion(pending: ChangelogSection[]): string | null {
+    const [newest] = pending;
+    return newest && newest.name !== 'Unreleased' ? newest.name : null;
 }

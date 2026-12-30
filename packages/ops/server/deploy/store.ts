@@ -13,6 +13,7 @@ const deploySchema = z.object({
     pid: z.number(),
     logPath: z.string(),
     exitPath: z.string(),
+    secretPath: z.string().nullable(),
 });
 
 export type SavedDeploy = z.infer<typeof deploySchema>;

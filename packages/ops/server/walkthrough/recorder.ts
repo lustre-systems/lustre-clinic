@@ -1,4 +1,4 @@
-import { mkdir, rename } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { METRO_PORT, startBundler } from './bundler.ts';
 import { Device, isSessionRunning, readSerial, stopSession } from './device.ts';
@@ -24,13 +24,10 @@ async function playSlides(device: Device, slideCount: number): Promise<void> {
 
 async function recordPhone(device: Device, phone: Phone, slides: number, directory: string): Promise<void> {
     const opener = await device.waitFor([`walkthrough-${phone}`], FIRST_BUNDLE_MS);
-    const path = videoPath(directory, phone);
-    const unfinished = `${path}.part`;
-    await device.record(unfinished, async () => {
+    await device.record(videoPath(directory, phone), async () => {
         await device.tap(opener.at);
         await playSlides(device, slides);
     });
-    await rename(unfinished, path);
 }
 
 async function recordPhones(device: Device, walkthrough: Walkthrough, directory: string): Promise<Phone[]> {
@@ -54,10 +51,11 @@ export async function recordWalkthrough(walkthrough: Walkthrough, directory: str
         try {
             const device = new Device(await readSerial());
             await device.assertAppInstalled();
-            const recorded = await recordPhones(device, walkthrough, directory);
-            await device.closeApp();
-            await device.releasePort(METRO_PORT);
-            return recorded;
+            try {
+                return await recordPhones(device, walkthrough, directory);
+            } finally {
+                await device.leave(METRO_PORT);
+            }
         } finally {
             bundler.stop();
         }

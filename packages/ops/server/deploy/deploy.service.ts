@@ -4,13 +4,13 @@ import { listClinics } from '../clinics/inventory.ts';
 import { DATA_DIR, DATABASE_PATH, REPO_ROOT } from '../config.ts';
 import { ConflictError } from '../errors.ts';
 import { deployBlockers, retryBlockers } from './blockers.ts';
-import { parseChangelog, pendingEntries } from './changelog.ts';
+import { type ChangelogSection, cutVersion, parseChangelog, pendingSections } from './changelog.ts';
 import { type Checkout, readCheckout } from './git.ts';
-import { type DeployStatus, jobStatus, readLog, startJob } from './job.ts';
+import { type DeployStatus, jobStatus, readLog, startJob, stopJob } from './job.ts';
 import { type DeployAction, SHIP_ARGS } from './kinds.ts';
-import { hasPasswordFile, PASSWORD_VARIABLE, writePasswordFile } from './password.ts';
+import { hasPasswordFile, PASSWORD_VARIABLE, removePasswordFile, writePasswordFile } from './password.ts';
 import { DeployStore, type SavedDeploy } from './store.ts';
-import { type DeployOption, readOptions } from './versions.ts';
+import { type DeployOption, onlyCutVersion, readOptions } from './versions.ts';
 
 const store = new DeployStore(DATABASE_PATH);
 let starting = false;
@@ -38,12 +38,11 @@ interface DeployRequest {
     password: string | null;
 }
 
-async function readEntries(checkout: Checkout): Promise<string[]> {
+async function readSections(checkout: Checkout): Promise<ChangelogSection[]> {
     const source = await Bun.file(join(REPO_ROOT, 'CHANGELOG.md')).text();
     const sections = parseChangelog(source);
-    if (!checkout.released) return pendingEntries(sections, checkout.lastRelease);
-    const release = sections.find((section) => section.name === checkout.lastRelease);
-    return release?.entries ?? [];
+    if (!checkout.released) return pendingSections(sections, checkout.lastRelease);
+    return sections.filter((section) => section.name === checkout.lastRelease);
 }
 
 async function readPlan(): Promise<DeployPlan> {
@@ -52,8 +51,11 @@ async function readPlan(): Promise<DeployPlan> {
         listClinics(),
         hasPasswordFile(),
     ]);
-    const entries = await readEntries(checkout);
-    const options = checkout.released ? [] : await readOptions();
+    const sections = await readSections(checkout);
+    const entries = sections.flatMap((section) => section.entries);
+    const possible = checkout.released ? [] : await readOptions();
+    const cut = cutVersion(sections);
+    const options = possible.map((option) => onlyCutVersion(option, cut));
     const blockers = deployBlockers({ checkout, clinics: clinics.length, entries: entries.length });
     return { checkout, entries, options, blockers, passwordNeeded: !passwordFile };
 }
@@ -61,7 +63,7 @@ async function readPlan(): Promise<DeployPlan> {
 async function expectedVersion(action: DeployAction): Promise<string> {
     if (action === 'retry') {
         const [checkout, clinics] = await Promise.all([readCheckout(), listClinics()]);
-        const [blocker] = retryBlockers(clinics.length);
+        const [blocker] = retryBlockers(checkout, clinics.length);
         if (blocker) throw new ConflictError(blocker);
         if (!checkout.lastRelease) throw new ConflictError('There is no release to send again.');
         return checkout.lastRelease;
@@ -75,13 +77,15 @@ async function expectedVersion(action: DeployAction): Promise<string> {
     return option.version;
 }
 
-async function recheckWhenEnded(ended: Promise<number>): Promise<void> {
+async function finishUp(ended: Promise<number>, secretPath: string | null): Promise<void> {
     await ended;
     try {
+        // job.sh deletes it too, unless it was killed.
+        await removePasswordFile(secretPath);
         await clinicsService.checkAll();
     } catch (error) {
         // The regular check runs again within minutes.
-        console.error('clinic check after a deploy failed', error);
+        console.error('tidying up after a deploy failed', error);
     }
 }
 
@@ -101,10 +105,19 @@ async function launch({ action, version, password }: DeployRequest): Promise<voi
     const secretPath = password ? await writePasswordFile(password) : null;
     const env = secretPath ? { ...process.env, [PASSWORD_VARIABLE]: secretPath } : process.env;
     const command = ['bun', 'scripts/ship.ts', ...SHIP_ARGS[action]];
-    const job = startJob({ command, directory: join(DATA_DIR, 'deploys'), env, secretPath });
-    const { pid, logPath, exitPath, ended } = job;
-    store.save({ pid, logPath, exitPath, action, version, startedAt: Date.now() });
-    void recheckWhenEnded(ended);
+    let started: number | null = null;
+    try {
+        const job = startJob({ command, directory: join(DATA_DIR, 'deploys'), env, secretPath });
+        const { pid, logPath, exitPath, ended } = job;
+        started = pid;
+        store.save({ pid, logPath, exitPath, secretPath, action, version, startedAt: Date.now() });
+        void finishUp(ended, secretPath);
+    } catch (error) {
+        // A deploy nobody can see must not go on.
+        if (started) stopJob(started);
+        await removePasswordFile(secretPath);
+        throw error;
+    }
 }
 
 async function describeRun(saved: SavedDeploy): Promise<DeployRun> {
@@ -115,6 +128,13 @@ async function describeRun(saved: SavedDeploy): Promise<DeployRun> {
 }
 
 export const deployService = {
+    /** For a deploy that was killed while the dashboard was closed. */
+    async removeLeftoverPassword(): Promise<void> {
+        const saved = store.read();
+        if (!saved || (await jobStatus(saved)) === 'running') return;
+        await removePasswordFile(saved.secretPath);
+    },
+
     plan: readPlan,
 
     async current(): Promise<DeployRun | null> {

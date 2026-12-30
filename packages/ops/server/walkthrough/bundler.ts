@@ -26,6 +26,9 @@ async function isAnswering(): Promise<boolean> {
 
 /** Starts Waydroid if it is down, then Metro with the walkthrough on screen instead of the clinic. */
 export async function startBundler(versions: string[], logPath: string): Promise<Bundler> {
+    // Another checkout's slides would end up in the video.
+    if (await isAnswering()) throw new UpstreamError(`Another bundler is already on port ${METRO_PORT}.`);
+
     const log = openSync(logPath, 'w');
     const child = Bun.spawn(['bash', SCRIPT, '--start'], {
         cwd: REPO_ROOT,
