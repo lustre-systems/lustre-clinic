@@ -9,6 +9,7 @@ import { ErrorBoundary } from './src/components/ui';
 import { LocaleProvider, useT } from './src/i18n';
 import { UnlockClinicScreen, useLocalStoreLock } from './src/recovery';
 import { renderErrorReporter } from './src/reporting';
+import { WalkthroughPreview } from './src/screens/dev/WalkthroughPreview';
 import {
     AppShell,
     DevBanner,
@@ -19,6 +20,9 @@ import {
     useServerSetup,
 } from './src/shell';
 import { color, noteRootLayout, useAppFonts } from './src/theme';
+
+// Set by packages/ops when it records the What's new video. Never on in a shipped build.
+const WALKTHROUGH_VERSIONS = __DEV__ ? process.env.EXPO_PUBLIC_WALKTHROUGH : undefined;
 
 export default function App() {
     const fontsLoaded = useAppFonts();
@@ -32,7 +36,13 @@ export default function App() {
                 <LocaleProvider>
                     <ApiProvider>
                         <BottomSheetModalProvider>
-                            <LocalizedRoot showSetup={showSetup} />
+                            {WALKTHROUGH_VERSIONS ? (
+                                <SafeAreaView style={styles.screen}>
+                                    <WalkthroughPreview versions={WALKTHROUGH_VERSIONS} />
+                                </SafeAreaView>
+                            ) : (
+                                <LocalizedRoot showSetup={showSetup} />
+                            )}
                         </BottomSheetModalProvider>
                     </ApiProvider>
                 </LocaleProvider>
