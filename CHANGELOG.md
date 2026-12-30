@@ -13,7 +13,6 @@ listed.
 - A visit says what is not done yet: on the day, on the appointment, and when checking the patient in. It is only a warning, and "Check in anyway" is always there. Cancelling a visit, or marking a no-show, clears what the patient was never told about and keeps the rest.
 - Settings › Requirements turns names off without touching old records, and changes the WhatsApp message.
 - The card for the next patient on the Day tab now says what they are in for next to how long until they are due.
-
 - On an unfolded foldable or a tablet, the app now uses the whole screen. The day and the patients stay on the left, and what you tap opens in a card on the right: an appointment with the last visits and check-in, a booking, a payment, or a patient's record. The tabs float by your thumb on a foldable and along the bottom, with their names, on a tablet.
 - On those screens, Stats shows a full-width chart, twelve months at a time on a tablet lying down, and a new card with who still owes money. Tap Revenue and then Cost to see both on the chart, with the profit between them, or switch to a table of the last twelve months.
 - On those screens, Settings and the page you open from it use the whole screen, and working hours are edited next to the week. On a tablet the doctor also sees the patient's answers to the clinic's questions.
