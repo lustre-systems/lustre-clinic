@@ -1,6 +1,6 @@
 # Lustre
 
-Dental clinic app. Bun monorepo: `packages/app` (Expo), `packages/server` (tRPC), `packages/shared`.
+Dental clinic app. Bun monorepo: `packages/app` (Expo), `packages/server` (tRPC), `packages/shared`, `packages/ops` (operator dashboard).
 Full docs on Notion: https://app.notion.com/p/3b7541c6b44181d8a6aee73ec9b34dcc
 
 Read the matching file before working in that area:
@@ -20,6 +20,21 @@ Read the matching file before working in that area:
 - Never log patient data: no names, phones, notes or amounts. IDs and error codes only. This applies to pino, Discord alerts and GlitchTip (allow-list, never strip).
 - No `any` unless strictly needed.
 - Comment sparingly. Write a comment only for what the code can't say: a non-obvious constraint, a spec reference, or why the obvious approach was rejected. Default to none.
+
+## Stack
+
+Decided. Do not swap, add a competing library, or drop one of these without asking first.
+
+`packages/ops`, the operator's local dashboard (`bun ops`):
+- Server: Bun + tRPC on `127.0.0.1` only, no login. Run it on the operator's PC, never on a public host.
+- UI: React + Vite, TanStack Query and Router, Tailwind
+- Look: Topr's colors and Geist, light and dark through `light-dark()` tokens in `web/styles.css`
+- Storage: `bun:sqlite`, in `~/.local/share/lustre-ops`
+- Clinic list: `infra/ansible/inventory.yml`. Rows are keyed by its host name.
+- Clinic access: HTTP for polling. SSH only on a click, because each login posts to Discord.
+- Dependencies: Renovate's issue and pull requests through `gh`, and `bun audit`
+- Advice: the local `claude` CLI with web tools only. It weighs updates against `packages/ops/PLANS.txt`: update that file when what is coming up changes.
+- Upgrade agent: `t3 thread start`, one agent and worktree for the whole batch
 
 ## Releasing
 

@@ -7,7 +7,9 @@
         "packages/app/src/screens/dev/GalleryScreen.tsx",
         // Run by path from scripts/ship.ts and the Ansible play.
         "scripts/pushBinary.ts",
-        "scripts/pushReleases.ts"
+        "scripts/pushReleases.ts",
+        // Loaded by packages/ops/web/index.html, which is Vite's root.
+        "packages/ops/web/main.tsx"
     ],
     "rules": {
         // Props types are exported beside their component by convention; unused ones are not worth blocking on.

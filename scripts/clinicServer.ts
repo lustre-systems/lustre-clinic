@@ -26,12 +26,12 @@ export function stackOption(script: string): Stack {
     return stack;
 }
 
-interface Clinics {
+export interface Clinics {
     hosts?: Record<string, { ansible_host?: string }>;
     vars?: { ansible_user?: string; lustre_stacks?: { name?: string; api_port?: number }[] };
 }
 
-async function clinics(): Promise<Clinics | undefined> {
+export async function clinics(): Promise<Clinics | undefined> {
     const inventory = Bun.YAML.parse(await Bun.file(join(ROOT, 'infra/ansible/inventory.yml')).text()) as {
         all?: { children?: { clinics?: Clinics } };
     };
