@@ -3,15 +3,12 @@ import { type Advice, parseReply } from '../server/advice/claude.ts';
 import { AdviceStore } from '../server/advice/store.ts';
 
 const ADVICE: Advice = {
-    summary: 'Do SDK 58 first.',
     items: [
         {
             branch: 'renovate/x',
-            verdict: 'now',
-            headline: 'Go to 58 before iOS.',
-            reasons: ['iOS starts soon.'],
-            checks: ['Open every sheet.'],
-            effort: 'large',
+            verdict: 'breaks',
+            line: 'Every sheet needs retesting.',
+            details: ['Gesture handler moves to 3.'],
             needsApk: true,
             sources: ['https://expo.dev/changelog/sdk-58'],
         },

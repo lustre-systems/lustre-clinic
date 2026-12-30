@@ -28,6 +28,9 @@ export class AdviceStore {
 
     read(): SavedAdvice | null {
         const row = this.db.query<{ body: string }, []>('SELECT body FROM advice WHERE id = 1').get();
-        return row ? savedAdviceSchema.parse(JSON.parse(row.body)) : null;
+        if (!row) return null;
+        // Advice saved in an older format is worth asking for again, not migrating.
+        const saved = savedAdviceSchema.safeParse(JSON.parse(row.body));
+        return saved.success ? saved.data : null;
     }
 }

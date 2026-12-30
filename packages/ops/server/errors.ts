@@ -17,3 +17,9 @@ export class NotFoundError extends TRPCError {
 export class ForbiddenError extends Error {
     readonly status = 403;
 }
+
+export class ConflictError extends TRPCError {
+    constructor(message: string) {
+        super({ code: 'CONFLICT', message });
+    }
+}

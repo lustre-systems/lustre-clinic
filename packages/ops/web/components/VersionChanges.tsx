@@ -52,6 +52,10 @@ function ChangeList({ changes }: { changes: VersionChange[] }) {
     );
 }
 
+export function mainChange(changes: VersionChange[]): VersionChange | undefined {
+    return changes.toSorted(byImportance)[0];
+}
+
 export function VersionChanges({ changes }: { changes: VersionChange[] }) {
     if (changes.length === 0) return <p className="mt-2 text-muted text-xs">Renovate lists no versions.</p>;
     const sorted = changes.toSorted(byImportance);

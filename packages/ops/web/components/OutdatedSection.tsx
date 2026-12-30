@@ -1,15 +1,14 @@
 import type { Dependency } from '../../server/dependencies/renovate.ts';
-import { Note, Section } from './ui.tsx';
+import { Collapsed, Note } from './ui.tsx';
 import { VersionArrow } from './VersionChanges.tsx';
 
 const CELL = 'px-4 py-2.5 text-left';
 
 export function OutdatedSection({ dependencies }: { dependencies: Dependency[] }) {
     const outdated = dependencies.filter((dependency) => dependency.updates.length > 0);
-    const count = `${outdated.length} of ${dependencies.length}`;
 
     return (
-        <Section title="Outdated packages" aside={<span className="text-muted">{count}</span>}>
+        <Collapsed title={`Outdated packages (${outdated.length})`}>
             {outdated.length === 0 && <Note>Everything is up to date.</Note>}
             {outdated.length > 0 && (
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need focus here to scroll the table.
@@ -40,6 +39,6 @@ export function OutdatedSection({ dependencies }: { dependencies: Dependency[] }
                     </table>
                 </section>
             )}
-        </Section>
+        </Collapsed>
     );
 }

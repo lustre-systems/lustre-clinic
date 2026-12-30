@@ -207,10 +207,10 @@ the clinic tailnet, and the SSH key the deploys use.
   the heartbeat: nothing is checked while it is closed.
 - **Dependencies:** Renovate's issue and pull requests, plus `bun audit`. "Open a
   PR" ticks that update's box in the issue.
-- **Advice:** "Ask Claude" reads the release notes and weighs the updates against
-  `packages/ops/PLANS.md`, using your Claude Code sign-in. Takes a minute or two.
-- **Agents:** "Have an agent upgrade and test it" starts a T3 Code thread in its
-  own worktree. It tests, then opens a draft PR; it never merges or ships.
+- **Advice:** "Sort updates" has Claude read the release notes and group the updates by
+  whether to ship them now, given `packages/ops/PLANS.md`. It uses your Claude Code sign-in.
+- **Agents:** "Upgrade and test" gives every ticked update to one T3 Code
+  agent in its own worktree. It opens one draft PR; it never merges or ships.
 
 Check history is kept for 30 days in `~/.local/share/lustre-ops/ops.sqlite`.
 

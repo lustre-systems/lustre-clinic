@@ -33,7 +33,7 @@ Decided. Do not swap, add a competing library, or drop one of these without aski
 - Clinic access: HTTP for polling. SSH only on a click, because each login posts to Discord.
 - Dependencies: Renovate's issue and pull requests through `gh`, and `bun audit`
 - Advice: the local `claude` CLI with web tools only. It weighs updates against `packages/ops/PLANS.md`: update that file when what is coming up changes.
-- Upgrade agents: `t3 thread start`, one worktree each
+- Upgrade agent: `t3 thread start`, one agent and worktree for the whole batch
 
 ## Releasing
 

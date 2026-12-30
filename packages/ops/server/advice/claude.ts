@@ -8,16 +8,15 @@ const WEB_TOOLS = 'WebSearch,WebFetch';
 
 const itemSchema = z.object({
     branch: z.string(),
-    verdict: z.enum(['now', 'later', 'skip']),
-    headline: z.string().describe('The advice in one short sentence'),
-    reasons: z.array(z.string()).describe('Why, at most 3'),
-    checks: z.array(z.string()).describe('What to test or watch for in this app, at most 4'),
-    effort: z.enum(['small', 'medium', 'large']),
+    verdict: z.enum(['safe', 'later', 'breaks']),
+    line: z
+        .string()
+        .describe('At most 12 words. safe: what you gain. later: what to wait for. breaks: what breaks.'),
+    details: z.array(z.string()).describe('At most 4 short sentences: why, and what to test'),
     needsApk: z.boolean(),
     sources: z.array(z.string()).describe('URLs of the pages that decided this'),
 });
 export const adviceSchema = z.object({
-    summary: z.string().describe('What to do overall, in at most 3 short sentences'),
     items: z.array(itemSchema),
 });
 

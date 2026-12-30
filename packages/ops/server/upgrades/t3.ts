@@ -23,6 +23,12 @@ async function t3(args: string[], stdin = ''): Promise<string> {
     return result.stdout;
 }
 
+// The time keeps a new batch from colliding with the last one's branch.
+export function batchBranch(now: Date): string {
+    const stamp = now.toISOString().slice(0, 16).replace(/\D/g, '');
+    return `upgrade/batch-${stamp}`;
+}
+
 export function parseStarted(output: string): string {
     return startedSchema.parse(JSON.parse(output)).threadId;
 }

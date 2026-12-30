@@ -2,14 +2,9 @@ import type { Database } from 'bun:sqlite';
 import { openDatabase } from '../database.ts';
 
 const SCHEMA =
-    'CREATE TABLE IF NOT EXISTS upgrade_threads (branch TEXT PRIMARY KEY, thread_id TEXT NOT NULL)';
+    'CREATE TABLE IF NOT EXISTS upgrade_batch (id INTEGER PRIMARY KEY CHECK (id = 1), thread_id TEXT NOT NULL)';
 
-export interface UpgradeThread {
-    branch: string;
-    threadId: string;
-}
-
-/** The newest agent thread for each Renovate branch. */
+/** Remembers the thread of the newest batch. */
 export class UpgradeStore {
     private readonly db: Database;
 
@@ -17,14 +12,14 @@ export class UpgradeStore {
         this.db = openDatabase(path, SCHEMA);
     }
 
-    save({ branch, threadId }: UpgradeThread): void {
-        this.db.run('INSERT OR REPLACE INTO upgrade_threads VALUES (?, ?)', [branch, threadId]);
+    save(threadId: string): void {
+        this.db.run('INSERT OR REPLACE INTO upgrade_batch VALUES (1, ?)', [threadId]);
     }
 
-    all(): UpgradeThread[] {
-        const query = this.db.query<UpgradeThread, []>(
-            'SELECT branch, thread_id AS threadId FROM upgrade_threads',
+    threadId(): string | null {
+        const query = this.db.query<{ threadId: string }, []>(
+            'SELECT thread_id AS threadId FROM upgrade_batch WHERE id = 1',
         );
-        return query.all();
+        return query.get()?.threadId ?? null;
     }
 }

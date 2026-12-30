@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { trpc } from '../trpc.ts';
-import { Button, ErrorNote } from './ui.tsx';
+import { Button, Collapsed, ErrorNote } from './ui.tsx';
 
 export function PlansEditor({ plans }: { plans: string }) {
     const cache = useQueryClient();
@@ -17,9 +17,8 @@ export function PlansEditor({ plans }: { plans: string }) {
     const text = draft ?? plans;
 
     return (
-        <details className="border-line border-t">
-            <summary className="cursor-pointer px-4 py-3 font-medium">Your plans</summary>
-            <div className="px-4 pb-4">
+        <Collapsed title="Your plans">
+            <div className="p-4">
                 <label htmlFor="plans" className="mb-2 block text-muted text-xs">
                     What you are about to work on. Saved in packages/ops/PLANS.md.
                 </label>
@@ -38,6 +37,6 @@ export function PlansEditor({ plans }: { plans: string }) {
                 </Button>
             </div>
             {save.error && <ErrorNote message={save.error.message} />}
-        </details>
+        </Collapsed>
     );
 }

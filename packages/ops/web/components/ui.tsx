@@ -37,6 +37,15 @@ export function Button({ onClick, disabled, children }: ButtonProps) {
     );
 }
 
+export function Collapsed({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <details className="mb-3 overflow-hidden rounded-xl border border-line bg-surface">
+            <summary className="cursor-pointer px-4 py-3 font-medium">{title}</summary>
+            <div className="border-line border-t">{children}</div>
+        </details>
+    );
+}
+
 interface SectionProps {
     title: string;
     aside?: ReactNode;

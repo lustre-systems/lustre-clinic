@@ -2,29 +2,27 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpc } from '../trpc.ts';
 import { Button, ErrorNote, ExternalLink } from './ui.tsx';
 
-export function AgentControl({ branch }: { branch: string }) {
+export function BatchControl({ branches }: { branches: string[] }) {
     const cache = useQueryClient();
-    const threads = useQuery(trpc.upgrades.threads.queryOptions(undefined, { refetchInterval: 15_000 }));
+    const current = useQuery(trpc.upgrades.current.queryOptions(undefined, { refetchInterval: 15_000 }));
     const start = useMutation(
         trpc.upgrades.start.mutationOptions({
-            onSuccess: () => cache.invalidateQueries(trpc.upgrades.threads.queryFilter()),
+            onSuccess: () => cache.invalidateQueries(trpc.upgrades.current.queryFilter()),
         }),
     );
-    const thread = threads.data?.[branch];
-    const error = start.error ?? threads.error;
+    const thread = current.data;
+    const running = thread?.status === 'running';
+    const error = start.error ?? current.error;
+    const count = branches.length === 1 ? '1 update' : `${branches.length} updates`;
 
     return (
-        <div className="mt-3">
+        <div className="mb-6">
             <div className="flex flex-wrap items-center gap-3">
                 <Button
-                    onClick={() => start.mutate({ branch })}
-                    disabled={start.isPending || thread?.status === 'running'}
+                    onClick={() => start.mutate({ branches })}
+                    disabled={branches.length === 0 || running || start.isPending}
                 >
-                    {start.isPending
-                        ? 'Starting…'
-                        : thread
-                          ? 'Start another agent'
-                          : 'Have an agent upgrade and test it'}
+                    {start.isPending ? 'Starting…' : `Upgrade and test ${count}`}
                 </Button>
                 {thread && (
                     <span className="text-muted">

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { VulnerablePackage } from '../../server/dependencies/audit.ts';
 import { trpc } from '../trpc.ts';
-import { Badge, ErrorNote, ExternalLink, Note, Section, type Tone } from './ui.tsx';
+import { Badge, Collapsed, ErrorNote, ExternalLink, Note, type Tone } from './ui.tsx';
 
 const TONES: Record<VulnerablePackage['severity'], Tone> = {
     critical: 'danger',
@@ -38,8 +38,10 @@ function VulnerableRow({ vulnerable }: { vulnerable: VulnerablePackage }) {
 export function AuditSection() {
     const audit = useQuery(trpc.dependencies.audit.queryOptions(undefined, { staleTime: 10 * 60_000 }));
 
+    const title = audit.data ? `Known vulnerabilities (${audit.data.length})` : 'Known vulnerabilities';
+
     return (
-        <Section title="Known vulnerabilities">
+        <Collapsed title={title}>
             {audit.isPending && <Note>Running bun audit…</Note>}
             {audit.error && <ErrorNote message={audit.error.message} />}
             {audit.data?.length === 0 && <Note>None found.</Note>}
@@ -48,6 +50,6 @@ export function AuditSection() {
                     <VulnerableRow key={vulnerable.name} vulnerable={vulnerable} />
                 ))}
             </ul>
-        </Section>
+        </Collapsed>
     );
 }
