@@ -12,9 +12,9 @@ import {
     NumericField,
     SectionLabel,
     TextField,
-    Toast,
     usePendingAction,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { space, Text } from '../../theme';
 import { Pane } from './components/Pane';
@@ -44,7 +44,7 @@ export function ClinicScreen({ onBack }: { onBack: () => void }) {
     const [patientNumber, setPatientNumber] = useState<string>();
     const [clinicType, setClinicType] = useState<ClinicType>();
     const [submitted, setSubmitted] = useState(false);
-    const [toast, setToast] = useState(false);
+    const { toast, showToast, hideToast } = useToast();
 
     const data = clinic.data;
     const nameValue = name ?? data?.clinicName ?? '';
@@ -77,7 +77,7 @@ export function ClinicScreen({ onBack }: { onBack: () => void }) {
             setPatientNumber(undefined);
             setClinicType(undefined);
             setSubmitted(false);
-            setToast(true);
+            showToast('Clinic saved');
         });
     }
 
@@ -86,7 +86,7 @@ export function ClinicScreen({ onBack }: { onBack: () => void }) {
             title="Clinic"
             onBack={write.pending ? () => {} : onBack}
             testID="settings-clinic"
-            overlay={<Toast visible={toast} message="Clinic saved" onDismiss={() => setToast(false)} />}
+            overlay={<StatusToast toast={toast} onDismiss={hideToast} />}
             footer={
                 data ? (
                     <ActionBar

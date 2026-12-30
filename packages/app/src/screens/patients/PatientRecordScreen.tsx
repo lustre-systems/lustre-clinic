@@ -14,10 +14,10 @@ import {
     RefreshView,
     SegmentedControl,
     SkeletonRows,
-    Toast,
     usePanes,
     usePullToRefresh,
 } from '../../components/ui';
+import { playCue, StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { border, color, radius, size, space, Text } from '../../theme';
 import { dateKey, formatMonth, todayKey } from '../day/time';
@@ -79,12 +79,12 @@ export function PatientRecordScreen({
     const { wide, bar, roomy } = usePanes();
     const both = bar === 'bottom';
     const [tab, setTab] = useState<Tab>('visits');
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const [payingOpen, setPayingOpen] = useState(false);
     const [seenNotice, setSeenNotice] = useState(notice?.seq);
     if (notice && notice.seq !== seenNotice) {
         setSeenNotice(notice.seq);
-        setToast(notice.message);
+        showToast(notice.message);
     }
     const [menuOpen, setMenuOpen] = useState(false);
     const more = useRef<View>(null);
@@ -125,7 +125,7 @@ export function PatientRecordScreen({
         if (arrived) chair.refetch();
     }, record.loading || questions.loading);
 
-    const edit = onEdit ?? (() => setToast('Editing a patient is not wired up from here yet.'));
+    const edit = onEdit ?? (() => showToast('Editing a patient is not wired up from here yet.', 'note'));
 
     const outstanding = history.reduce((total, entry) => total + Math.max(entry.balance ?? 0, 0), 0);
     const visits = history.filter((entry) => entry.visitId !== null).length;
@@ -136,12 +136,13 @@ export function PatientRecordScreen({
 
         setPayingOpen(false);
         record.refetch();
-        setToast(paymentReceipt(report));
+        showToast(paymentReceipt(report));
     }
 
     async function deletePatient() {
         const done = await remove.mutate(patientId);
         if (done === undefined) return;
+        playCue('done');
         setDeleting(false);
         setGone(true);
         onBack();
@@ -205,7 +206,11 @@ export function PatientRecordScreen({
                     <View style={[styles.top, wide && styles.cardTop]}>
                         <View style={wide ? styles.heading : undefined}>
                             <View style={wide ? styles.who : undefined}>
-                                <PatientHeader patient={patient} branch={branchLabel} onFailed={setToast} />
+                                <PatientHeader
+                                    patient={patient}
+                                    branch={branchLabel}
+                                    onFailed={(message) => showToast(message, 'problem')}
+                                />
                             </View>
                             {wide ? <MoreButton onPress={openMenu} innerRef={more} plain /> : null}
                         </View>
@@ -216,7 +221,8 @@ export function PatientRecordScreen({
                             patient={patient}
                             onBook={onBook}
                             onOldVisit={
-                                onOldVisit ?? (() => setToast('Old visit is not wired up from here yet.'))
+                                onOldVisit ??
+                                (() => showToast('Old visit is not wired up from here yet.', 'note'))
                             }
                         />
 
@@ -308,7 +314,7 @@ export function PatientRecordScreen({
                 testID="record-delete-confirm"
             />
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }

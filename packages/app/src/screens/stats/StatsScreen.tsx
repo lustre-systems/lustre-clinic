@@ -2,7 +2,8 @@
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { serverNow } from '../../api/serverClock';
-import { BesideTabs, PushView, ScreenHeader, Toast, usePanes, usePullToRefresh } from '../../components/ui';
+import { BesideTabs, PushView, ScreenHeader, usePanes, usePullToRefresh } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useLocale, useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { color, size, space } from '../../theme';
@@ -77,7 +78,7 @@ function StatsScreenView({ goHome = 0, onScreen = true, onOpenRecord }: StatsScr
     const comparison = useStatsOverview(before?.range ?? whole, { enabled: before !== null, withExpenses });
     const expenseStack = useRouteStack<ExpenseRoute>();
     const [expenseMonth, setExpenseMonth] = useState(monthOf(today));
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
 
     const trims = period === 'year' || allTime;
     const lead = trims && trend.data ? emptyLead(trend.data) : 0;
@@ -338,14 +339,14 @@ function StatsScreenView({ goHome = 0, onScreen = true, onOpenRecord }: StatsScr
                             }}
                             onSaved={() => {
                                 expenseStack.pop();
-                                setToast(t(route.expense ? 'Expense saved' : 'Expense added'));
+                                showToast(t(route.expense ? 'Expense saved' : 'Expense added'));
                             }}
                         />
                     )}
                 </PushView>
             ))}
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }

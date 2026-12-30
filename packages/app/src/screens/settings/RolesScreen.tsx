@@ -26,10 +26,10 @@ import {
     Tag,
     type TagTone,
     TextField,
-    Toast,
     usePendingAction,
     usePullToRefresh,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { space, Text } from '../../theme';
 import { Pane } from './components/Pane';
@@ -62,7 +62,7 @@ export function RolesScreen({ onBack }: { onBack: () => void }) {
     const settings = useQuery(trpc.settings.get.queryOptions());
     const pull = usePullToRefresh(grants.refetch, grants.isFetching);
 
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const [making, setMaking] = useState(false);
     const [revoking, setRevoking] = useState<Grant | null>(null);
     const [requiring, setRequiring] = useState(false);
@@ -78,9 +78,9 @@ export function RolesScreen({ onBack }: { onBack: () => void }) {
     const withdraw = usePendingAction(async (grant: Grant) => {
         try {
             await revoke.mutateAsync({ grantId: grant.id });
-            setToast(t('Code for {label} withdrawn', { label: grant.label }));
+            showToast(t('Code for {label} withdrawn', { label: grant.label }));
         } catch (error) {
-            setToast(errorText(error));
+            showToast(errorText(error), 'problem');
         } finally {
             setRevoking(null);
         }
@@ -90,7 +90,7 @@ export function RolesScreen({ onBack }: { onBack: () => void }) {
         try {
             await require.mutateAsync({ required });
         } catch (error) {
-            setToast(errorText(error));
+            showToast(errorText(error), 'problem');
         } finally {
             setRequiring(false);
         }
@@ -114,7 +114,7 @@ export function RolesScreen({ onBack }: { onBack: () => void }) {
             }
             overlay={
                 <>
-                    <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+                    <StatusToast toast={toast} onDismiss={hideToast} />
                     <MakeCodeSheet visible={making} onClose={() => setMaking(false)} onMade={refresh} />
                     <ConfirmSheet
                         visible={revoking !== null}

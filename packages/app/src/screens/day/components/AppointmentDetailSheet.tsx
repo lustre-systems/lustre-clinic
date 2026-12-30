@@ -14,6 +14,7 @@ import {
     usePanes,
     writesPausedNow,
 } from '../../../components/ui';
+import { playCue } from '../../../feedback';
 import { useT } from '../../../i18n';
 import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, radius, size, space, Text } from '../../../theme';
@@ -96,6 +97,7 @@ export function AppointmentDetailSheet({
     const labError = setNeedsLab.error ?? labReady.error;
 
     function after() {
+        playCue('done');
         setConfirming(null);
         onChanged();
         onClose();
@@ -168,7 +170,12 @@ export function AppointmentDetailSheet({
                 }}
                 onReady={() => {
                     setNeedsLab.reset();
-                    labReady.mutate(appointment.id, { onSuccess: labWritten });
+                    labReady.mutate(appointment.id, {
+                        onSuccess: (result) => {
+                            playCue('done');
+                            labWritten(result);
+                        },
+                    });
                 }}
             />
 

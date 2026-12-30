@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { InteractionManager, StyleSheet, View } from 'react-native';
 import { useConnection, useCredential, useDeviceBackend } from '../api';
 import { BottomTabBar, FloatingTabs, GLYPH, showsStats, type TabKey } from '../components/domain';
-import { ErrorBoundary, Toast, useHardwareBack, usePanes } from '../components/ui';
+import { ErrorBoundary, useHardwareBack, usePanes } from '../components/ui';
+import { StatusToast, useToast } from '../feedback';
 import { LicenseGateScreen, useLicenseShell } from '../license';
 import {
     useAlarmOpen,
@@ -59,7 +60,8 @@ export function AppShell() {
     const [booked, setBooked] = useState<OpenBookingRequest | undefined>(undefined);
     const [home, setHome] = useState<HomeSignals>(NO_HOME);
     const [remindersAsked, setRemindersAsked] = useState(0);
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
+    const refuse = useCallback((reason: string) => showToast(reason, 'note'), [showToast]);
     const [licenseAsked, setLicenseAsked] = useState(0);
     const [recoveryAsked, setRecoveryAsked] = useState(0);
 
@@ -81,7 +83,7 @@ export function AppShell() {
     const wanted = nextRoute(route, status);
     if (wanted !== route) setRoute(wanted);
     const disconnected = route === 'offline';
-    const license = useLicenseShell(setToast);
+    const license = useLicenseShell(refuse);
     const outdated = !disconnected && license.gate === 'update';
     const refused = !disconnected && !outdated && refusal !== 'none';
     const locked = !disconnected && !refused && (license.gate === 'lock' || license.gate === 'waiting');
@@ -135,9 +137,9 @@ export function AppShell() {
             setRecord((current) => ask(current, { patientId, backLabel }));
             reveal('patients');
             setBooking(false);
-            if (said) setToast(said);
+            if (said) showToast(said);
         },
-        [reveal],
+        [reveal, showToast],
     );
 
     const openBooking = useCallback(
@@ -145,14 +147,14 @@ export function AppShell() {
             // Beside the day a record is one tap away, so its booking could replace a half-filled visit.
             if (wide && dayGuard.held()) {
                 reveal('day');
-                setToast(UNSAVED_COPY);
+                showToast(UNSAVED_COPY, 'note');
                 return;
             }
             setBooked((current) => ask(current, { patient, timing }));
             reveal('day');
             setBooking(true);
         },
-        [reveal, wide, dayGuard],
+        [reveal, wide, dayGuard, showToast],
     );
 
     const invalidatePatients = useInvalidatePatients();
@@ -161,9 +163,9 @@ export function AppShell() {
             reveal('patients');
             setBooking(false);
             invalidatePatients();
-            if (said) setToast(said);
+            if (said) showToast(said);
         },
-        [reveal, invalidatePatients],
+        [reveal, invalidatePatients, showToast],
     );
 
     const openLicense = useCallback(() => {
@@ -186,7 +188,6 @@ export function AppShell() {
         [openRecord],
     );
     const bookLater = useCallback((patient: PatientTarget) => openBooking(patient, 'later'), [openBooking]);
-    const clearToast = useCallback(() => setToast(null), []);
 
     const held = useRef<BackStacks | null>(null);
     held.current ??= createBackStacks();
@@ -280,17 +281,16 @@ export function AppShell() {
                         />
                     </Pane>
 
-                    <Toast
-                        visible={!disconnected && toast !== null}
-                        message={toast ?? ''}
-                        onDismiss={clearToast}
+                    <StatusToast
+                        toast={{ ...toast, visible: toast.visible && !disconnected }}
+                        onDismiss={hideToast}
                         testID="shell-toast"
                     />
 
                     {disconnected ? <OfflineScreen /> : null}
                     {refused ? <ProvisionScreen refusal={refusal} /> : null}
                     {outdated || locked ? <LicenseGateScreen license={license} /> : null}
-                    {disconnected ? null : <JoinSheet onDone={setToast} />}
+                    {disconnected ? null : <JoinSheet onDone={showToast} />}
                 </View>
 
                 {away || bar ? null : (

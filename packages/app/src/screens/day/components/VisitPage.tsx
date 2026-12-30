@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Banner, Button, PushView } from '../../../components/ui';
+import { playCue } from '../../../feedback';
 import { useT } from '../../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../../navigation';
 import { color, size, space, Text } from '../../../theme';
@@ -84,6 +85,7 @@ export function VisitPage({ appointmentId, visitId, onClose, onChanged }: VisitP
                 onBack={close}
                 onEdit={() => routes.push('treatment')}
                 onDeleted={() => {
+                    playCue('done');
                     paid.current = true;
                     close();
                 }}

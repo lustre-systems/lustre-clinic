@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Banner, Button } from '../../../components/ui';
+import { playCue } from '../../../feedback';
 import { useT } from '../../../i18n';
 import { color, size, space, Text } from '../../../theme';
 import { api, useLocalQuery } from '../data';
@@ -86,11 +87,13 @@ export function ReschedulePage({ appointmentId, onClose, onChanged }: Reschedule
             dateKey={todayKey()}
             nowMinutes={nowMinutes}
             onBack={() => close()}
-            onBooked={() => {
+            onBooked={(_message, tone = 'done') => {
+                if (tone !== 'note') playCue(tone);
                 appointment.refetch();
                 close(true);
             }}
             onCancelled={() => {
+                playCue('done');
                 appointment.refetch();
                 close(true);
             }}

@@ -14,6 +14,7 @@ import {
     useKeyboardHeight,
     usePanes,
 } from '../../../components/ui';
+import type { ToastTone } from '../../../feedback';
 import { useT } from '../../../i18n';
 import { useHideTabs } from '../../../shell/tabsHidden';
 import { useUnsaved } from '../../../shell/unsaved';
@@ -84,7 +85,7 @@ export type BookingScreenProps = {
     dateKey: string;
     nowMinutes: number;
     onBack: () => void;
-    onBooked: (message: string) => void;
+    onBooked: (message: string, tone?: ToastTone) => void;
     onCancelled?: (message: string) => void;
 };
 
@@ -293,7 +294,7 @@ export function BookingScreen({
             const at = slotMinutes;
             if (at === null) return;
             if (!timeChanged && !lengthChanged && !branchChanged && !planChanged && !noteEdited) {
-                onBooked(t("{name}'s booking is unchanged", { name }));
+                onBooked(t("{name}'s booking is unchanged", { name }), 'note');
                 return;
             }
             move.mutate(

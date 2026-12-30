@@ -12,6 +12,7 @@ import {
     usePendingAction,
     writesPausedNow,
 } from '../../../components/ui';
+import { playCue } from '../../../feedback';
 import { useLocale, useT } from '../../../i18n';
 import { forgetAlarmDismissal, useRearmReminderNudges, useRemindersOffToday } from '../../../notifications';
 import { border, color, size, space, Text } from '../../../theme';
@@ -70,6 +71,7 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
             }
             rearm();
         } catch {
+            playCue('problem');
             forget(reminder.id);
             setFailed({ name: reminder.patient.name, what: 'reminder' });
         }
@@ -85,7 +87,9 @@ export function Reminders({ query, pull, onOpenRecord }: RemindersProps) {
 
         try {
             await api.markLabReady(reminder.appointmentId);
+            playCue('done');
         } catch {
+            playCue('problem');
             setLabBack((current) => {
                 const next = new Set(current);
                 next.delete(reminder.id);

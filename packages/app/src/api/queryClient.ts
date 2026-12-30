@@ -1,7 +1,9 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
+import { playCue } from '../feedback/cue';
 import { classifyError } from './errors';
 
 export const queryClient = new QueryClient({
+    mutationCache: new MutationCache({ onError: () => playCue('problem') }),
     defaultOptions: {
         queries: {
             staleTime: 120_000,

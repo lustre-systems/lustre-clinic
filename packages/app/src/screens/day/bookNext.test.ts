@@ -34,7 +34,7 @@ describe('the book-next prompt after a check-in', () => {
         expect(stayOnDay).not.toBe('');
         expect(stayOnDay).not.toContain('onOpenRecord');
         expect(stayOnDay).not.toContain('pushPage');
-        expect(stayOnDay).toContain('setToast');
+        expect(stayOnDay).toContain('showToast');
     });
 
     it('still takes Book next now into the booking page', async () => {

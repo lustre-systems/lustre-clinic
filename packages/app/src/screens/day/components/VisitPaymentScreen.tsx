@@ -1,9 +1,9 @@
 import { PAYMENT_METHODS, type PaymentMethod } from '@lustre/shared';
 import { useMemo, useState } from 'react';
-import type { ViewStyle } from 'react-native';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { formatMoney, MethodIcon } from '../../../components/domain';
-import { Button, Callout, Chevron, Sheet, Toast, useKeyboardHeight } from '../../../components/ui';
+import { Button, Callout, Chevron, duration, Sheet, useKeyboardHeight } from '../../../components/ui';
+import { DrawnMark, playCue, StatusToast, useToast } from '../../../feedback';
 import { useIsRTL, useT } from '../../../i18n';
 import { useHideTabs } from '../../../shell/tabsHidden';
 import { useUnsaved } from '../../../shell/unsaved';
@@ -83,8 +83,13 @@ export function VisitPaymentScreen({
     const [methodNote, setMethodNote] = useState(() => held[0]?.methodNote ?? '');
     const [picked, setPicked] = useState(false);
     const [showProcedures, setShowProcedures] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const [done, setDone] = useState<Done | null>(null);
+
+    function finish(result: Done) {
+        setDone(result);
+        playCue(result.tone === 'settled' ? 'settled' : 'done');
+    }
 
     const checkOut = useLocalMutation(closeVisit);
     const setPaidTotal = useLocalMutation(api.setPaid);
@@ -111,12 +116,13 @@ export function VisitPaymentScreen({
         const next = typedEntry(typed, ceiling);
         setEntry(next.entry);
         if (next.capped) {
-            setToast(
+            showToast(
                 t(
                     correcting
                         ? 'They cannot have paid more than the visit charges'
                         : 'They cannot pay more than the amount due',
                 ),
+                'note',
             );
         }
     }
@@ -173,7 +179,7 @@ export function VisitPaymentScreen({
                     onWritingChange?.(false);
                     const balance = closed.balance;
                     if (balance === null) {
-                        setDone({
+                        finish({
                             tone: nothing ? 'none' : 'settled',
                             title: t('Visit closed'),
                             message: nothing
@@ -189,7 +195,7 @@ export function VisitPaymentScreen({
                         return;
                     }
                     if (correcting) {
-                        setDone({
+                        finish({
                             tone: balance > 0 ? 'owing' : 'settled',
                             title: t('Visit updated'),
                             message:
@@ -211,7 +217,7 @@ export function VisitPaymentScreen({
                         return;
                     }
                     if (nothing) {
-                        setDone({
+                        finish({
                             tone: 'none',
                             title: t('Visit closed'),
                             message: t('No payment recorded — {balance} outstanding on this visit.', {
@@ -224,7 +230,7 @@ export function VisitPaymentScreen({
                         return;
                     }
                     if (balance > 0) {
-                        setDone({
+                        finish({
                             tone: 'owing',
                             title: t('Visit closed'),
                             message: t('{amount} {method} — {balance} still owed on this visit.', {
@@ -238,7 +244,7 @@ export function VisitPaymentScreen({
                         });
                         return;
                     }
-                    setDone({
+                    finish({
                         tone: 'settled',
                         title: t('Paid in full'),
                         message: t('{amount} {method}. Nothing left on this visit.', {
@@ -621,9 +627,16 @@ export function VisitPaymentScreen({
                 }
             >
                 <View style={styles.doneBody}>
-                    <View style={[styles.doneRing, done ? RING_STYLE[done.tone] : null]}>
-                        <CheckIcon size={28} stroke={done ? RING_TONE[done.tone] : color.success} />
-                    </View>
+                    {done ? (
+                        <DrawnMark
+                            shape="check"
+                            size={RING_SIZE}
+                            stroke={RING[done.tone].stroke}
+                            fill={RING[done.tone].fill}
+                            delay={duration.sheet / 2}
+                            style={styles.doneRing}
+                        />
+                    ) : null}
                     <Text variant="title2" weight="bold">
                         {done?.title ?? ''}
                     </Text>
@@ -633,7 +646,7 @@ export function VisitPaymentScreen({
                 </View>
             </Sheet>
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }
@@ -859,17 +872,7 @@ const styles = StyleSheet.create({
     stripAmount: { marginStart: 'auto' },
 
     doneBody: { alignItems: 'center', gap: space[1.5], paddingTop: space[3] },
-    doneRing: {
-        width: 60,
-        height: 60,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radius.full,
-        marginBottom: space[2.5],
-    },
-    doneSettled: { backgroundColor: color.successSoft },
-    doneOwing: { backgroundColor: color.dueSoft },
-    doneNone: { backgroundColor: color.surface2 },
+    doneRing: { marginBottom: space[2.5] },
     doneMessage: { textAlign: 'center', maxWidth: 260, marginBottom: space[2] },
 
     notice: { paddingHorizontal: size.gutter, paddingBottom: space[2] },
@@ -881,14 +884,10 @@ const styles = StyleSheet.create({
     pressed: { opacity: 0.72 },
 });
 
-const RING_STYLE: Record<DoneTone, ViewStyle> = {
-    settled: styles.doneSettled,
-    owing: styles.doneOwing,
-    none: styles.doneNone,
-};
+const RING_SIZE = 60;
 
-const RING_TONE: Record<DoneTone, string> = {
-    settled: color.success,
-    owing: color.due,
-    none: color.muted,
+const RING: Record<DoneTone, { stroke: string; fill: string }> = {
+    settled: { stroke: color.success, fill: color.successSoft },
+    owing: { stroke: color.due, fill: color.dueSoft },
+    none: { stroke: color.muted, fill: color.surface2 },
 };

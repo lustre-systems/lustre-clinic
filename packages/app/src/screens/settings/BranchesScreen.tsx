@@ -18,10 +18,10 @@ import {
     Tag,
     Textarea,
     TextField,
-    Toast,
     usePendingAction,
     usePullToRefresh,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { useBackHandler } from '../../shell/useBackHandler';
@@ -39,7 +39,7 @@ export function BranchesScreen({ onBack }: { onBack: () => void }) {
 
     const branches = useQuery(trpc.branch.list.queryOptions({ includeInactive: true }));
     const editing = useRouteStack<Branch | 'new'>();
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
 
     const active = branches.data?.filter((b) => b.active) ?? [];
     const inactive = branches.data?.filter((b) => !b.active) ?? [];
@@ -65,9 +65,7 @@ export function BranchesScreen({ onBack }: { onBack: () => void }) {
                         />
                     ) : undefined
                 }
-                overlay={
-                    <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
-                }
+                overlay={<StatusToast toast={toast} onDismiss={hideToast} />}
             >
                 {branches.isLoading ? <SkeletonRows count={3} /> : null}
 
@@ -131,7 +129,7 @@ export function BranchesScreen({ onBack }: { onBack: () => void }) {
                         onClose={editing.pop}
                         onSaved={(message) => {
                             editing.pop();
-                            setToast(message);
+                            showToast(message);
                         }}
                     />
                 </PushView>

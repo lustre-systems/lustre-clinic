@@ -1,5 +1,5 @@
 // biome-ignore lint/style/noRestrictedImports: two of them, both external — the slide `Animated.timing` with its unmount callback, and the `setTimeout` that dismisses the toast
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useT } from '../../i18n';
 import { color, radius, size, space, Text } from '../../theme';
@@ -9,6 +9,7 @@ import { useReducedMotion } from './useReducedMotion';
 export type ToastProps = {
     visible: boolean;
     message: string;
+    mark?: ReactNode;
     actionLabel?: string;
     onAction?: () => void;
     onDismiss: () => void;
@@ -26,6 +27,7 @@ const FADE_UP = 48;
 export function Toast({
     visible,
     message,
+    mark,
     actionLabel,
     onAction,
     onDismiss,
@@ -183,6 +185,7 @@ export function Toast({
                     },
                 ]}
             >
+                {mark}
                 <Text variant="callout" tone="inverse" style={styles.message}>
                     {t(message)}
                 </Text>

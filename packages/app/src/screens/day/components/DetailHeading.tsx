@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Dot, type DotTone, Toast } from '../../../components/ui';
+import { Dot, type DotTone } from '../../../components/ui';
+import { StatusToast, useToast } from '../../../feedback';
 import { useT } from '../../../i18n';
 import { color, radius, space, Text } from '../../../theme';
 import { PatientContact } from '../../patients/components/PatientContact';
@@ -15,7 +15,7 @@ export type DetailHeadingProps = {
 /** The top of the card beside the day: who it is, and the two ways to reach them. */
 export function DetailHeading({ patient, line, dot, onOpenRecord }: DetailHeadingProps) {
     const t = useT();
-    const [problem, setProblem] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     return (
         <View style={styles.heading}>
             <Pressable
@@ -38,13 +38,8 @@ export function DetailHeading({ patient, line, dot, onOpenRecord }: DetailHeadin
                     </Text>
                 </View>
             </Pressable>
-            <PatientContact patient={patient} onFailed={setProblem} />
-            <Toast
-                visible={problem !== null}
-                message={problem ?? ''}
-                onDismiss={() => setProblem(null)}
-                offset={0}
-            />
+            <PatientContact patient={patient} onFailed={(message) => showToast(message, 'problem')} />
+            <StatusToast toast={toast} onDismiss={hideToast} offset={0} />
         </View>
     );
 }

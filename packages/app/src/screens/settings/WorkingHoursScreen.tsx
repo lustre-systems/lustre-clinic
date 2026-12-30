@@ -13,11 +13,11 @@ import {
     Sheet,
     Switch,
     Tag,
-    Toast,
     usePanes,
     usePendingAction,
     usePullToRefresh,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useLocale, useT } from '../../i18n';
 import { UNSAVED_COPY, useUnsaved, useUnsavedGuard } from '../../shell/unsaved';
 import { color, size, space, Text } from '../../theme';
@@ -57,7 +57,7 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
         setWasWide(wide);
         if (picked === null && unsaved()) setEditing(today);
     }
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
 
     const loading = schedule.isLoading || branches.isLoading;
     const error = schedule.error ?? branches.error;
@@ -76,9 +76,7 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
             title="Working hours"
             onBack={onBack}
             pull={pull}
-            overlay={
-                <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
-            }
+            overlay={<StatusToast toast={toast} onDismiss={hideToast} />}
         >
             {loading ? <SkeletonRows count={7} trailing /> : null}
 
@@ -104,7 +102,7 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
                                         selected={wide && weekday === editing}
                                         onPress={() => {
                                             if (weekday === editing) return;
-                                            if (unsaved()) setToast(UNSAVED_COPY);
+                                            if (unsaved()) showToast(UNSAVED_COPY, 'note');
                                             else setEditing(weekday);
                                         }}
                                     />
@@ -130,7 +128,7 @@ export function WorkingHoursScreen({ onBack }: { onBack: () => void }) {
                             onClose={() => setEditing(null)}
                             onSaved={(message) => {
                                 setEditing(wideNow.current ? editing : null);
-                                setToast(message);
+                                showToast(message);
                             }}
                         />
                     ) : null}

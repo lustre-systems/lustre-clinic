@@ -2,15 +2,8 @@ import { PIASTRES_PER_POUND, type Tooth } from '@lustre/shared';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { formatMoney } from '../../../components/domain';
-import {
-    Button,
-    Callout,
-    Chevron,
-    duration,
-    Textarea,
-    Toast,
-    useKeyboardHeight,
-} from '../../../components/ui';
+import { Button, Callout, Chevron, duration, Textarea, useKeyboardHeight } from '../../../components/ui';
+import { StatusToast, useToast } from '../../../feedback';
 import { useLocale, useT } from '../../../i18n';
 import { useHideTabs } from '../../../shell/tabsHidden';
 import { useUnsaved } from '../../../shell/unsaved';
@@ -129,7 +122,7 @@ export function VisitScreen({
     const [note, setNote] = useState(() => noteDraft(appointment.note));
     const [asking, setAsking] = useState<Asking>(null);
     const [collapsed, setCollapsed] = useState<readonly string[]>([]);
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const [edited, setEdited] = useState(false);
 
     const catalogue = useLocalQuery('procedure-tree', api.procedureTree);
@@ -291,7 +284,7 @@ export function VisitScreen({
 
     function save(then: (priced: Visit) => void) {
         if (empty && !planning) {
-            setToast('Add at least one procedure before continuing');
+            showToast('Add at least one procedure before continuing', 'note');
             return;
         }
         if (!visit) return;
@@ -738,7 +731,7 @@ export function VisitScreen({
                 tooth={asking?.step === 'procedure' ? asking.tooth : null}
             />
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }

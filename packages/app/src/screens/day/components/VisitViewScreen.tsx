@@ -7,8 +7,8 @@ import {
     IconButton,
     PopoverMenu,
     SegmentedControl,
-    Toast,
 } from '../../../components/ui';
+import { playCue, StatusToast, useToast } from '../../../feedback';
 import { useT } from '../../../i18n';
 import { getLocale } from '../../../i18n/runtime';
 import { useHideTabs } from '../../../shell/tabsHidden';
@@ -79,7 +79,7 @@ export function VisitViewScreen({
     }
     const [deletingVisit, setDeletingVisit] = useState(false);
     const [deletingPayment, setDeletingPayment] = useState<VisitPayment | null>(null);
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
 
     const deleteVisit = useLocalMutation(api.deleteVisit);
     const deletePayment = useLocalMutation(api.deletePayment);
@@ -92,7 +92,7 @@ export function VisitViewScreen({
             },
             onError: (error) => {
                 setDeletingVisit(false);
-                setToast(describeError(error).body ?? describeError(error).title);
+                showToast(describeError(error).body ?? describeError(error).title, 'problem');
             },
         });
     }
@@ -102,11 +102,12 @@ export function VisitViewScreen({
         deletePayment.mutate(deletingPayment.id, {
             onSuccess: (updated) => {
                 setDeletingPayment(null);
+                playCue('done');
                 onPaymentDeleted(updated);
             },
             onError: (error) => {
                 setDeletingPayment(null);
-                setToast(describeError(error).title);
+                showToast(describeError(error).title, 'problem');
             },
         });
     }
@@ -413,10 +414,11 @@ export function VisitViewScreen({
                         onPress: () => {
                             setMenuOpen(false);
                             if (payments && payments.length > 0) {
-                                setToast(
+                                showToast(
                                     t(
                                         'This visit has payments on it. Remove them first if they were entered by mistake.',
                                     ),
+                                    'note',
                                 );
                                 return;
                             }
@@ -463,7 +465,7 @@ export function VisitViewScreen({
                 testID="visit-view-payment-delete-confirm"
             />
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }

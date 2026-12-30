@@ -21,10 +21,10 @@ import {
     Switch,
     Tag,
     TextField,
-    Toast,
     usePendingAction,
     usePullToRefresh,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useLocale, useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { useBackHandler } from '../../shell/useBackHandler';
@@ -59,7 +59,7 @@ export function PatientFieldsScreen({ onBack }: { onBack: () => void }) {
 
     const questions = useQuery(trpc.customQuestion.list.queryOptions({ includeInactive: true }));
     const [reordering, setReordering] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
 
     useBackHandler(() => {
         if (!reordering) return false;
@@ -115,9 +115,7 @@ export function PatientFieldsScreen({ onBack }: { onBack: () => void }) {
                         />
                     ) : null
                 }
-                overlay={
-                    <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
-                }
+                overlay={<StatusToast toast={toast} onDismiss={hideToast} />}
             >
                 <FixedDetailsCard />
 
@@ -229,7 +227,7 @@ export function PatientFieldsScreen({ onBack }: { onBack: () => void }) {
                         onClose={editing.pop}
                         onSaved={(message) => {
                             editing.pop();
-                            setToast(message);
+                            showToast(message);
                         }}
                     />
                 </PushView>

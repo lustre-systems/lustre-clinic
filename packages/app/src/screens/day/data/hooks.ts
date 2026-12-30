@@ -1,6 +1,7 @@
 // biome-ignore lint/style/noRestrictedImports: this file is the query layer — one effect is the fetch the key subscribes to, one follows the other phone's writes over `/ws`, the last tracks mount so a late answer does not set state on a gone screen
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { dataGeneration, onServerChange, subscribeToDataReset } from '../../../api';
+import { playCue } from '../../../feedback/cue';
 import { asRequestError, type RequestError } from './client';
 
 export type QueryStatus = 'loading' | 'success' | 'error';
@@ -117,6 +118,7 @@ export function useLocalMutation<I, T>(run: (input: I) => Promise<T>): MutationR
                 if (mounted.current) handlers?.onSuccess?.(result);
             } catch (err) {
                 if (!mounted.current) return;
+                playCue('problem');
                 const failure = asRequestError(err);
                 setError(failure);
                 handlers?.onError?.(failure);

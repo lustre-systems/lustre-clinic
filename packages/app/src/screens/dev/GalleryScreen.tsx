@@ -35,13 +35,13 @@ import {
     Tag,
     Textarea,
     TextField,
-    Toast,
     TopBar,
 } from '../../components/ui';
+import { StatusToast, type ToastTone, useToast } from '../../feedback';
 import { color, size, space, Text } from '../../theme';
 
 export function GalleryScreen() {
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
 
     return (
         <View style={styles.screen}>
@@ -56,17 +56,11 @@ export function GalleryScreen() {
                 <Editors />
                 <Surfaces />
                 <Feedback />
-                <Overlays onToast={setToast} />
+                <Overlays onToast={showToast} />
                 <Chrome />
             </ScrollView>
 
-            <Toast
-                visible={toast !== null}
-                message={toast ?? ''}
-                actionLabel="Undo"
-                onAction={noop}
-                onDismiss={() => setToast(null)}
-            />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }
@@ -362,7 +356,7 @@ function Feedback() {
     );
 }
 
-function Overlays({ onToast }: { onToast: (message: string) => void }) {
+function Overlays({ onToast }: { onToast: (message: string, tone?: ToastTone) => void }) {
     const [sheet, setSheet] = useState(false);
     const [confirm, setConfirm] = useState(false);
     const [confirming, setConfirming] = useState(false);
@@ -391,6 +385,12 @@ function Overlays({ onToast }: { onToast: (message: string) => void }) {
                 <Button label="Popover" variant="ghost" size="md" onPress={() => setPopover(true)} />
                 <Button label="Dropdown" variant="ghost" size="md" onPress={() => setDropdown(true)} />
                 <Button label="Toast" variant="ghost" size="md" onPress={() => onToast('Visit deleted')} />
+                <Button
+                    label="Problem toast"
+                    variant="ghost"
+                    size="md"
+                    onPress={() => onToast('Could not save', 'problem')}
+                />
             </Row>
 
             <Sheet

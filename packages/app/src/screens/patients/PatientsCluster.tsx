@@ -1,5 +1,6 @@
 import { memo, useRef, useState } from 'react';
-import { PushView, SplitPanes, Toast, usePanes } from '../../components/ui';
+import { PushView, SplitPanes, usePanes } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { beneath, isOpen, isTop, rendered, useRouteStack } from '../../navigation';
 import type { PatientTarget } from '../../shell/routes';
 import { UNSAVED_COPY, useUnsavedGuard } from '../../shell/unsaved';
@@ -43,7 +44,7 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
 
     const panes = usePanes();
     const unsaved = useUnsavedGuard();
-    const [refused, setRefused] = useState(false);
+    const { toast, showToast, hideToast } = useToast();
     const routes = useRouteStack<Route>({ locked: saving });
 
     const live = useRef(routes.stack);
@@ -56,7 +57,7 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
 
     if (open && open.seq !== seen) {
         setSeen(open.seq);
-        if (panes.wide && (saving || unsaved())) setRefused(true);
+        if (panes.wide && (saving || unsaved())) showToast(UNSAVED_COPY, 'note');
         else routes.resetTo({ name: 'record', patientId: open.patientId, backLabel: open.backLabel });
     }
 
@@ -74,7 +75,7 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
             return;
         }
         if (saving || unsaved()) {
-            setRefused(true);
+            showToast(UNSAVED_COPY, 'note');
             return;
         }
         if (routes.current?.name === 'record' && routes.current.patientId === patientId) return;
@@ -189,7 +190,7 @@ function PatientsClusterView({ open, goHome = 0, onBook }: PatientsClusterProps)
                 </PushView>
             ))}
 
-            <Toast visible={refused} message={UNSAVED_COPY} onDismiss={() => setRefused(false)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </>
     );
 }

@@ -21,11 +21,11 @@ import {
     type MenuAnchor,
     SearchField,
     SkeletonRows,
-    Toast,
     useKeyboardHeight,
     usePanes,
     usePullToRefresh,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { useRole } from '../../shell/useRole';
 import { color, radius, size, space, Text } from '../../theme';
@@ -70,7 +70,7 @@ export function PatientListScreen({
     const keyboard = useKeyboardHeight();
     const { foot } = usePanes();
     const [term, setTerm] = useState('');
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const [mode, setMode] = useState<ListMode>('recent');
     const [branch, setBranch] = useState<BranchFilter>(ALL_BRANCHES);
     const [procedureId, setProcedureId] = useState<string | null>(null);
@@ -168,7 +168,8 @@ export function PatientListScreen({
         onOpen(patientId);
     }
 
-    const register = onNewPatient ?? (() => setToast('Registering a patient is not wired up here yet.'));
+    const register =
+        onNewPatient ?? (() => showToast('Registering a patient is not wired up here yet.', 'note'));
 
     const unmatched = searching ? query.trim() : '';
 
@@ -286,7 +287,7 @@ export function PatientListScreen({
                 }
             />
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }

@@ -25,10 +25,10 @@ import {
     Switch,
     Tag,
     TextField,
-    Toast,
     usePendingAction,
     usePullToRefresh,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
 import { useBackHandler } from '../../shell/useBackHandler';
@@ -59,7 +59,7 @@ export function ProceduresScreen({ onBack }: { onBack: () => void }) {
     const general = settings.data?.clinicType === 'general';
     const [namingCategory, setNamingCategory] = useState(false);
     const [reordering, setReordering] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
 
     useBackHandler(() => {
         if (!reordering) return false;
@@ -122,9 +122,7 @@ export function ProceduresScreen({ onBack }: { onBack: () => void }) {
                         />
                     )
                 }
-                overlay={
-                    <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
-                }
+                overlay={<StatusToast toast={toast} onDismiss={hideToast} />}
             >
                 {tree.isLoading ? <SkeletonRows count={4} trailing /> : null}
 
@@ -278,7 +276,7 @@ export function ProceduresScreen({ onBack }: { onBack: () => void }) {
                         onClose={editor.pop}
                         onSaved={(message) => {
                             editor.pop();
-                            setToast(message);
+                            showToast(message);
                         }}
                     />
                 </PushView>

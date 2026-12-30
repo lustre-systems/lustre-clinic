@@ -7,11 +7,11 @@ import {
     RefreshView,
     SegmentedControl,
     SplitPanes,
-    Toast,
     useAfterSheet,
     usePanes,
     usePullToRefresh,
 } from '../../components/ui';
+import { playCue, StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { LicenseBanner } from '../../license/LicenseBanner';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
@@ -135,7 +135,7 @@ function DayScreenView({
         seq: number;
     } | null>(null);
     const [bookNextOpen, setBookNextOpen] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const bookNextDone = useAfterSheet();
     const panes = usePanes();
     const unsaved = useUnsavedGuard();
@@ -225,7 +225,7 @@ function DayScreenView({
     const day = useLocalQuery(`day:${dateKey}`, () => api.byDate(dateKey));
     const history = useDayLastDone({
         goHome,
-        covered: routes.stack.open.length > 0 || toast !== null || bookNextOpen,
+        covered: routes.stack.open.length > 0 || toast.visible || bookNextOpen,
         onOpenRecord,
         onChanged: () => day.refetch(),
     });
@@ -319,7 +319,7 @@ function DayScreenView({
 
     function blocked(): boolean {
         if (!registering && !paying && !unsaved()) return false;
-        setToast(UNSAVED_COPY);
+        showToast(UNSAVED_COPY, 'note');
         return true;
     }
 
@@ -397,7 +397,7 @@ function DayScreenView({
 
     function stayOnDay(patient: EmbeddedPatient, standing: string) {
         setBookNextOpen(false);
-        setToast(t('{name} is {standing}', { name: patient.name, standing }));
+        showToast(t('{name} is {standing}', { name: patient.name, standing }), 'note');
     }
 
     function bookNextOn(patient: EmbeddedPatient) {
@@ -415,6 +415,7 @@ function DayScreenView({
     function offerBookNext(patient: EmbeddedPatient) {
         setBookNext((current) => ({ patient, seated: seated(), seq: (current?.seq ?? 0) + 1 }));
         setBookNextOpen(true);
+        playCue('done');
     }
 
     function markNoShow(appointment: Appointment) {
@@ -425,7 +426,7 @@ function DayScreenView({
                     closeDetail();
                     clearPane();
                 }
-                setToast(t('{name} marked as a no-show', { name: appointment.patient.name }));
+                showToast(t('{name} marked as a no-show', { name: appointment.patient.name }));
                 day.refetch();
             },
         });
@@ -707,7 +708,7 @@ function DayScreenView({
                                 day.refetch();
                                 if (route.from === 'record' && returnToRecord(message)) return;
                                 routes.pop();
-                                setToast(message);
+                                showToast(message);
                             }}
                         />
                     ) : null}
@@ -724,14 +725,14 @@ function DayScreenView({
                             dateKey={dateKey}
                             nowMinutes={nowMinutes}
                             onBack={routes.pop}
-                            onBooked={(message) => {
+                            onBooked={(message, tone) => {
                                 routes.pop();
-                                setToast(message);
+                                showToast(message, tone);
                                 day.refetch();
                             }}
                             onCancelled={(message) => {
                                 routes.pop();
-                                setToast(message);
+                                showToast(message);
                                 day.refetch();
                             }}
                         />
@@ -746,7 +747,7 @@ function DayScreenView({
                             onEdit={() => pushPage({ name: 'treatment' })}
                             onDeleted={() => {
                                 routes.popToRoot();
-                                setToast('Visit deleted.');
+                                showToast('Visit deleted.');
                                 day.refetch();
                             }}
                             onPaymentDeleted={(updated) => {
@@ -783,7 +784,7 @@ function DayScreenView({
                                 }
                                 if (visit.standing === 'waiting') {
                                     routes.popToRoot();
-                                    setToast(
+                                    showToast(
                                         t('{name} is still waiting', {
                                             name: visit.appointment.patient.name,
                                         }),
@@ -796,7 +797,7 @@ function DayScreenView({
                             }}
                             onSentToDesk={(message) => {
                                 routes.popToRoot();
-                                setToast(message);
+                                showToast(message);
                                 day.refetch();
                             }}
                         />
@@ -812,7 +813,7 @@ function DayScreenView({
                             onBack={routes.pop}
                             onClosed={(message) => {
                                 routes.popToRoot();
-                                setToast(message);
+                                showToast(message, 'note');
                                 day.refetch();
                             }}
                         />
@@ -822,7 +823,7 @@ function DayScreenView({
 
             {history.layer}
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }

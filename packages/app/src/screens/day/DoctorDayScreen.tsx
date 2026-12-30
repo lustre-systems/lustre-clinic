@@ -7,11 +7,11 @@ import {
     PushView,
     RefreshView,
     SplitPanes,
-    Toast,
     useAfterSheet,
     usePanes,
     usePullToRefresh,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { useT } from '../../i18n';
 import { LicenseBanner } from '../../license/LicenseBanner';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
@@ -79,7 +79,7 @@ function DoctorDayScreenView({
         appointment: null,
         sheet: false,
     });
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const [editing, setEditing] = useState<{
         appointment: Appointment;
         visit: Visit;
@@ -142,7 +142,7 @@ function DoctorDayScreenView({
     const day = useLocalQuery(`day:${dateKey}`, () => api.byDate(dateKey));
     const history = useDayLastDone({
         goHome,
-        covered: routes.stack.open.length > 0 || toast !== null,
+        covered: routes.stack.open.length > 0 || toast.visible,
         onOpenRecord,
         onChanged: () => day.refetch(),
     });
@@ -218,7 +218,7 @@ function DoctorDayScreenView({
 
     function blocked(): boolean {
         if (!unsaved()) return false;
-        setToast(UNSAVED_COPY);
+        showToast(UNSAVED_COPY, 'note');
         return true;
     }
 
@@ -263,7 +263,7 @@ function DoctorDayScreenView({
                 }
                 if (!loaded) {
                     closeFinishSheet();
-                    setToast('This visit could not be found');
+                    showToast('This visit could not be found', 'problem');
                     return;
                 }
                 setEditing((current) => ({
@@ -304,7 +304,7 @@ function DoctorDayScreenView({
                     closePanel();
                     clearPane();
                 }
-                setToast(t('{name} is at the desk', { name: appointment.patient.name }));
+                showToast(t('{name} is at the desk', { name: appointment.patient.name }));
                 day.refetch();
             },
         });
@@ -525,7 +525,7 @@ function DoctorDayScreenView({
                                 day.refetch();
                                 if (returnToRecord(message)) return;
                                 routes.popToRoot();
-                                setToast(message);
+                                showToast(message);
                             }}
                         />
                     ) : null}
@@ -543,9 +543,9 @@ function DoctorDayScreenView({
                             dateKey={dateKey}
                             nowMinutes={nowMinutes}
                             onBack={routes.pop}
-                            onBooked={(message) => {
+                            onBooked={(message, tone) => {
                                 routes.popToRoot();
-                                setToast(message);
+                                showToast(message, tone);
                                 day.refetch();
                             }}
                         />
@@ -562,14 +562,14 @@ function DoctorDayScreenView({
                             onBack={routes.pop}
                             onConfirm={(priced) => {
                                 routes.popToRoot();
-                                setToast(
+                                showToast(
                                     t('Saved · {amount}', { amount: formatMoney(priced.chargedTotal ?? 0) }),
                                 );
                                 day.refetch();
                             }}
                             onSentToDesk={(message) => {
                                 routes.popToRoot();
-                                setToast(message);
+                                showToast(message);
                                 day.refetch();
                             }}
                         />
@@ -579,7 +579,7 @@ function DoctorDayScreenView({
 
             {history.layer}
 
-            <Toast visible={toast !== null} message={toast ?? ''} onDismiss={() => setToast(null)} />
+            <StatusToast toast={toast} onDismiss={hideToast} />
         </View>
     );
 }

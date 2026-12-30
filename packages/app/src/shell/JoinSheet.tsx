@@ -1,10 +1,11 @@
 import { grantCredential, trpcClient } from '../api';
 import { ConfirmSheet, usePendingAction } from '../components/ui';
+import type { ToastTone } from '../feedback';
 import { useT } from '../i18n';
 import { errorText, GRANT_REFUSED, ROLE_NAME } from '../screens/settings';
 import { clearPendingJoin, usePendingJoin } from './joinLink';
 
-export function JoinSheet({ onDone }: { onDone: (message: string) => void }) {
+export function JoinSheet({ onDone }: { onDone: (message: string, tone: ToastTone) => void }) {
     const t = useT();
     const join = usePendingJoin();
 
@@ -12,9 +13,9 @@ export function JoinSheet({ onDone }: { onDone: (message: string) => void }) {
         try {
             const granted = await trpcClient.device.redeem.mutate({ code });
             grantCredential(granted);
-            onDone(t('This phone is now {role}', { role: t(ROLE_NAME[granted.role]) }));
+            onDone(t('This phone is now {role}', { role: t(ROLE_NAME[granted.role]) }), 'done');
         } catch (error) {
-            onDone(errorText(error, GRANT_REFUSED));
+            onDone(errorText(error, GRANT_REFUSED), 'problem');
         } finally {
             clearPendingJoin();
         }

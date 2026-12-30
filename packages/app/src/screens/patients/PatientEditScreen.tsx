@@ -11,6 +11,7 @@ import {
     Textarea,
     useKeyboardHeight,
 } from '../../components/ui';
+import { playCue } from '../../feedback';
 import { useLocale, useT } from '../../i18n';
 import { useHideTabs } from '../../shell/tabsHidden';
 import { useUnsaved } from '../../shell/unsaved';
@@ -223,6 +224,7 @@ export function PatientEditScreen({
             const saved = await create.mutate(input);
             onSavingChange?.(false);
             if (!saved) return;
+            playCue('done');
             onSaved(saved.id, { name: input.name, phone: input.phone });
             return;
         }
@@ -259,6 +261,7 @@ export function PatientEditScreen({
         }
 
         onSavingChange?.(false);
+        playCue('done');
         onSaved(patientId);
     };
 
@@ -344,7 +347,9 @@ export function PatientEditScreen({
         onSavingChange?.(true);
         const saved = await update.mutate(matchPatch);
         onSavingChange?.(false);
-        if (saved) onSaved(match.id, basics);
+        if (!saved) return;
+        playCue('done');
+        onSaved(match.id, basics);
     };
 
     const saveReview = () => {

@@ -24,10 +24,10 @@ import {
     ScreenHeader,
     SectionLabel,
     SegmentedControl,
-    Toast,
     usePanes,
     usePendingAction,
 } from '../../components/ui';
+import { StatusToast, useToast } from '../../feedback';
 import { setLocale, useLocale, useT } from '../../i18n';
 import { LicenseScreen, licenseLine, useLicenseStatus } from '../../license';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
@@ -154,19 +154,20 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
             .signIn()
             .catch(() => ({ kind: 'failed' as const, code: 'INTERNAL' }));
         if (result.kind === 'cancelled') return;
-        setToast(
+        showToast(
             result.kind === 'linked'
                 ? result.account
                     ? t('Backups now go to {account}', { account: result.account })
                     : 'Google Drive linked'
                 : driveSignInError(result.code),
+            result.kind === 'linked' ? 'done' : 'problem',
         );
     }
 
     const isDoctor = role === 'doctor';
     const setsUp = granted ? managesClinic(granted) : isDoctor;
 
-    const [toast, setToast] = useState<string | null>(null);
+    const { toast, showToast, hideToast } = useToast();
     const [whatsNewOpen, setWhatsNewOpen] = useState(false);
     const onScreen = usePaneVisible();
     const latest = latestRelease(INSTALLED.version ?? '0.0.0');
@@ -177,10 +178,11 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
 
     function report() {
         const result = reportProblem();
-        setToast(
+        showToast(
             result.queued
                 ? t('Report queued · ref {ref}', { ref: result.ref })
                 : t('Problem reports are off on this build'),
+            result.queued ? 'done' : 'note',
         );
     }
 
@@ -651,7 +653,7 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
                             onBack={back}
                             onGranted={(next) => {
                                 routes.popToRoot();
-                                setToast(t('This phone is now {role}', { role: t(ROLE_NAME[next]) }));
+                                showToast(t('This phone is now {role}', { role: t(ROLE_NAME[next]) }));
                             }}
                         />
                     ) : null}
@@ -666,12 +668,7 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
                 onDone={() => setWhatsNewOpen(false)}
             />
 
-            <Toast
-                visible={toast !== null}
-                message={toast ?? ''}
-                onDismiss={() => setToast(null)}
-                testID="settings-toast"
-            />
+            <StatusToast toast={toast} onDismiss={hideToast} testID="settings-toast" />
         </View>
     );
 }
