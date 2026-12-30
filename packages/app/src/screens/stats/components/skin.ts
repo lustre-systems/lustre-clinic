@@ -1,5 +1,5 @@
 import { GLYPH, type Glyph } from '../../../components/domain';
-import { color, gradient, shadow, type TextTone } from '../../../theme';
+import { type BarPlace, color, gradient, shadow, type TextTone } from '../../../theme';
 import type { Metric } from '../stats';
 
 type Skin = {
@@ -65,3 +65,21 @@ export const SKIN: Record<Metric, Skin> = {
         fillOpacity: 0.1,
     },
 };
+
+/** On a wide screen revenue and cost share the chart, so each keeps one line colour alone or together. */
+export const WIDE_LINE: Partial<
+    Record<Metric, Pick<Skin, 'onDark' | 'onDarkTone' | 'glow' | 'fillOpacity'>>
+> = {
+    revenue: {
+        onDark: color.successOnDark,
+        onDarkTone: 'successOnDark',
+        glow: gradient.glowProfit,
+        fillOpacity: 0.1,
+    },
+    cost: { onDark: color.dueLight, onDarkTone: 'dueLight', glow: gradient.glowProfit, fillOpacity: 0.1 },
+};
+
+/** A foldable keeps the chart above its tabs; a tablet lets it grow with its width. */
+export function chartHeight(bar: BarPlace | null): number {
+    return bar === 'bottom' ? 280 : 150;
+}

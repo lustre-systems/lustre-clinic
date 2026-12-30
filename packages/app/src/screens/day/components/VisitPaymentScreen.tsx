@@ -5,6 +5,8 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { formatMoney, MethodIcon } from '../../../components/domain';
 import { Button, Callout, Chevron, Sheet, Toast, useKeyboardHeight } from '../../../components/ui';
 import { useIsRTL, useT } from '../../../i18n';
+import { useHideTabs } from '../../../shell/tabsHidden';
+import { useUnsaved } from '../../../shell/unsaved';
 import { border, color, font, radius, size, space, Text, type } from '../../../theme';
 import { type Appointment, api, closeVisit, useLocalMutation, useLocalQuery } from '../data';
 import { describeError } from '../errors';
@@ -88,6 +90,9 @@ export function VisitPaymentScreen({
     const setPaidTotal = useLocalMutation(api.setPaid);
     const setPaidMethod = useLocalMutation(api.setPaidMethod);
     const writing = checkOut.pending || setPaidTotal.pending || setPaidMethod.pending;
+
+    useHideTabs();
+    useUnsaved([entry.piastres, method, methodNote, done !== null], { busy: writing });
 
     const paidPiastres = entry.piastres;
     const remaining = Math.max(ceiling - paidPiastres, 0);

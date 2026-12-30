@@ -1,6 +1,6 @@
 import { type ClientRole, leadDaysOf, managesClinic, type Role } from '@lustre/shared';
 import { useQuery } from '@tanstack/react-query';
-import { memo, useState } from 'react';
+import { Fragment, memo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import {
     allowsDemo,
@@ -25,6 +25,7 @@ import {
     SectionLabel,
     SegmentedControl,
     Toast,
+    usePanes,
     usePendingAction,
 } from '../../components/ui';
 import { setLocale, useLocale, useT } from '../../i18n';
@@ -125,6 +126,7 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
         routes.resetTo('recoveryCode');
     }
 
+    const { wide, bar, roomy, foot } = usePanes();
     const demo = useDemoMode();
     const local = useDeviceBackend().backend === 'local';
     const recoveryOwed = useRecoveryCodeOwed();
@@ -245,312 +247,370 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
         </Group>
     );
 
-    return (
-        <View style={styles.screen}>
-            <ScreenHeader
-                title={t('Settings')}
-                trailing={<BrandMark variant="lockup" size={13} tone="muted" />}
-            />
-
-            <IdentityCard
-                roleName={ROLE_NAME[shown]}
-                roleInitial={ROLE_INITIAL[shown]}
-                clinicName={summary.data?.clinicName ?? ''}
-                connection={connection}
-                onScanCode={() => routes.push('scan')}
-                solo={local}
-                soloLine={localBackups}
-                onOpenBackups={driveClientId() ? () => routes.push('driveBackups') : undefined}
-                testID="settings-identity"
-            />
-
-            <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-                {local ? <RecoveryCodeNudge onOpen={() => routes.push('recoveryCode')} /> : null}
-                {local ? <BackupsNudge onOpen={() => routes.push('driveBackups')} /> : null}
-                {apkUpdate ? (
-                    <Card padded style={styles.update} testID="settings-apk-update">
-                        <View style={styles.updateText}>
-                            <Text variant="body" weight="semibold">
-                                {t('New version ready')}
-                            </Text>
-                            <Text variant="footnote" tone="muted">
-                                {t('Lustre {version} (build {build}). Download it, then tap Install.', {
-                                    version: apkUpdate.version,
-                                    build: apkUpdate.versionCode,
-                                })}
-                            </Text>
-                        </View>
-                        <Button
-                            label="Download"
-                            size="md"
-                            onPress={() => void Linking.openURL(apkUpdate.url)}
-                            testID="settings-apk-download"
-                        />
-                    </Card>
-                ) : null}
-
-                {setsUp && !local && backups?.tone === 'reauthorize' ? (
-                    <Card padded style={styles.backupAlert} testID="settings-backup-alert">
-                        <View style={styles.backupIcon}>
-                            <DriveAlertIcon />
-                        </View>
-                        <View style={styles.updateText}>
-                            <Text variant="body" weight="semibold">
-                                {backups.sub}
-                            </Text>
-                            <Text variant="footnote" tone="muted">
-                                {backups.detail}
-                            </Text>
-                        </View>
-                    </Card>
-                ) : null}
-
-                <LanguageBlock locale={locale} onChange={setLocale} />
-
-                {summary.loading ? <SkeletonRows count={3} /> : null}
-
-                {summary.error ? (
-                    <ErrorState
-                        message={errorText(summary.error)}
-                        onRetry={summary.reload}
-                        retrying={summary.reloading}
-                    />
-                ) : null}
-
-                {summary.data ? (
-                    <>
-                        <Group title={t('GENERAL')}>
-                            {local ? null : (
-                                <>
-                                    <SettingsRow
-                                        icon={<SettingsIcon glyph="app" />}
-                                        label="App"
-                                        sub={t('Server connection')}
-                                        onPress={() => routes.push('app')}
-                                        testID="settings-app-row"
-                                    />
-                                    <CardDivider />
-                                    {license ? (
-                                        <>
-                                            <SettingsRow
-                                                icon={<SettingsIcon glyph="license" />}
-                                                label="License"
-                                                sub={licenseLine(license, t)}
-                                                onPress={() => routes.push('license')}
-                                                testID="settings-license-row"
-                                            />
-                                            <CardDivider />
-                                        </>
-                                    ) : null}
-                                </>
-                            )}
-                            <SettingsRow
-                                icon={<SettingsIcon glyph="appointments" />}
-                                label="Appointments"
-                                sub={t('Durations · default {minutes} min', {
-                                    minutes: summary.data.defaultDuration,
-                                })}
-                                onPress={() => routes.push('appointments')}
-                                testID="settings-appointments-row"
-                            />
-                            {(isDoctor || granted === 'admin') && !local ? null : (
-                                <>
-                                    <CardDivider />
-                                    <SettingsRow
-                                        icon={<SettingsIcon glyph="reminders" />}
-                                        label="Reminders"
-                                        sub={t(
-                                            leadDaysOf(summary.data.leadHours) === 1
-                                                ? 'Due 1 day before · notify {time}'
-                                                : 'Due {days} days before · notify {time}',
-                                            {
-                                                days: leadDaysOf(summary.data.leadHours),
-                                                time: formatClock12(summary.data.notifyAt, locale),
-                                            },
-                                        )}
-                                        onPress={() => routes.push('reminders')}
-                                        testID="settings-reminders-row"
-                                    />
-                                </>
-                            )}
-                        </Group>
-
-                        {setsUp ? (
-                            <Group title={t('CLINIC')}>
-                                <SettingsRow
-                                    icon={<SettingsIcon glyph="clinic" />}
-                                    label="Clinic"
-                                    sub={t('Name, phone')}
-                                    onPress={() => routes.push('clinic')}
-                                    testID="settings-clinic-row"
-                                />
-                                <CardDivider />
-                                <SettingsRow
-                                    icon={<SettingsIcon glyph="branches" />}
-                                    label="Branches"
-                                    sub={t('{active} active · {inactive} inactive', {
-                                        active: summary.data.activeBranches,
-                                        inactive: summary.data.inactiveBranches,
-                                    })}
-                                    onPress={() => routes.push('branches')}
-                                    testID="settings-branches"
-                                />
-                                <CardDivider />
-                                <SettingsRow
-                                    icon={<SettingsIcon glyph="hours" />}
-                                    label="Working hours"
-                                    sub={t('{count} days open', { count: summary.data.openDays })}
-                                    onPress={() => routes.push('hours')}
-                                    testID="settings-hours"
-                                />
-                                {local ? (
-                                    <>
-                                        {driveClientId() ? (
-                                            <>
-                                                <CardDivider />
-                                                <SettingsRow
-                                                    icon={<SettingsIcon glyph="backups" />}
-                                                    label="Backups"
-                                                    sub={localBackups}
-                                                    onPress={() => routes.push('driveBackups')}
-                                                    testID="settings-drive-backups"
-                                                />
-                                            </>
-                                        ) : null}
-                                        <CardDivider />
-                                        <SettingsRow
-                                            icon={<SettingsIcon glyph="recoveryCode" />}
-                                            label="Recovery code"
-                                            sub={recoveryOwed ? 'Not written down yet' : 'Written down'}
-                                            onPress={() => routes.push('recoveryCode')}
-                                            testID="settings-recovery-code"
-                                        />
-                                    </>
-                                ) : (
-                                    <>
-                                        <CardDivider />
-                                        <SettingsRow
-                                            icon={<SettingsIcon glyph="backups" />}
-                                            label="Backups"
-                                            sub={backups?.sub ?? 'Checking…'}
-                                            onPress={() => {
-                                                if (!backups) return;
-                                                if (backups.canSignIn && !backups.linked)
-                                                    setLinkingDrive(true);
-                                                else routes.push('backups');
-                                            }}
-                                            testID="settings-backups"
-                                        />
-                                    </>
-                                )}
-                                <CardDivider />
-                                <SettingsRow
-                                    icon={<SettingsIcon glyph="procedures" />}
-                                    label="Procedures & prices"
-                                    sub={t('{count} procedures · {active} active', {
-                                        count: summary.data.procedures,
-                                        active: summary.data.activeProcedures,
-                                    })}
-                                    onPress={() => routes.push('procedures')}
-                                    testID="settings-procedures"
-                                />
-                                <CardDivider />
-                                <SettingsRow
-                                    icon={<SettingsIcon glyph="fields" />}
-                                    label="Patient fields"
-                                    sub={t('{count} questions · {required} required', {
-                                        count: summary.data.questions,
-                                        required: summary.data.requiredQuestions,
-                                    })}
-                                    onPress={() => routes.push('patientFields')}
-                                    testID="settings-patient-fields"
-                                />
-                            </Group>
-                        ) : null}
-
-                        {granted === 'admin' && !local ? (
-                            <Group title={t('ADMIN')}>
-                                <View style={styles.viewRow}>
-                                    <Text variant="body" weight="semibold">
-                                        {t('Day view')}
-                                    </Text>
-                                    <SegmentedControl<ClientRole>
-                                        segments={[
-                                            { value: 'doctor', label: 'Doctor' },
-                                            { value: 'secretary', label: 'Secretary' },
-                                        ]}
-                                        value={role}
-                                        onChange={setAdminView}
-                                        accessibilityLabel="Day view"
-                                        size="sm"
-                                        testID="settings-admin-view"
-                                    />
-                                </View>
-                                <CardDivider />
-                                <SettingsRow
-                                    icon={<SettingsIcon glyph="roles" />}
-                                    label="Phones & role codes"
-                                    sub={t('Give a phone its role, or withdraw it')}
-                                    onPress={() => routes.push('roles')}
-                                    testID="settings-roles"
-                                />
-                            </Group>
-                        ) : null}
-
-                        {local ? (
-                            leaveLocal
-                        ) : demo.enabled ? (
-                            <Group title={t('DEMO')}>
-                                <SettingsRow
-                                    icon={<ResetDemoIcon />}
-                                    label="Reset demo data"
-                                    sub={t('Back to the clinic the demo opens on')}
-                                    onPress={() => {
-                                        void resetDemoData();
-                                    }}
-                                    testID="settings-reset-demo"
-                                />
-                                <CardDivider />
-                                <SettingsRow
-                                    icon={<LeaveDemoIcon />}
-                                    label="Leave demo"
-                                    sub={t('Connect to the clinic server instead')}
-                                    onPress={() => {
-                                        void demo.disable();
-                                    }}
-                                    testID="settings-leave-demo"
-                                />
-                            </Group>
-                        ) : allowsDemo(BUILD_VARIANT) ? (
-                            <Group title={t('DEMO')}>
-                                <SettingsRow
-                                    icon={<EnterDemoIcon />}
-                                    label="Enter demo"
-                                    sub="A fake register, off the clinic server"
-                                    onPress={() => {
-                                        void demo.enable();
-                                    }}
-                                    testID="settings-enter-demo"
-                                />
-                            </Group>
-                        ) : null}
-
-                        {about}
-
-                        {problem}
-
-                        <Text variant="footnote" tone="muted" script="mono" style={styles.version}>
-                            {versionLine(INSTALLED, locale)}
+    const header = (
+        <ScreenHeader
+            title={t('Settings')}
+            trailing={<BrandMark variant="lockup" size={13} tone="muted" />}
+        />
+    );
+    const identity = (
+        <IdentityCard
+            roleName={ROLE_NAME[shown]}
+            roleInitial={ROLE_INITIAL[shown]}
+            clinicName={summary.data?.clinicName ?? ''}
+            connection={connection}
+            onScanCode={() => routes.push('scan')}
+            solo={local}
+            soloLine={localBackups}
+            onOpenBackups={driveClientId() ? () => routes.push('driveBackups') : undefined}
+            testID="settings-identity"
+        />
+    );
+    const alerts = (
+        <>
+            {local ? <RecoveryCodeNudge onOpen={() => routes.push('recoveryCode')} /> : null}
+            {local ? <BackupsNudge onOpen={() => routes.push('driveBackups')} /> : null}
+            {apkUpdate ? (
+                <Card padded style={styles.update} testID="settings-apk-update">
+                    <View style={styles.updateText}>
+                        <Text variant="body" weight="semibold">
+                            {t('New version ready')}
                         </Text>
+                        <Text variant="footnote" tone="muted">
+                            {t('Lustre {version} (build {build}). Download it, then tap Install.', {
+                                version: apkUpdate.version,
+                                build: apkUpdate.versionCode,
+                            })}
+                        </Text>
+                    </View>
+                    <Button
+                        label="Download"
+                        size="md"
+                        onPress={() => void Linking.openURL(apkUpdate.url)}
+                        testID="settings-apk-download"
+                    />
+                </Card>
+            ) : null}
+
+            {setsUp && !local && backups?.tone === 'reauthorize' ? (
+                <Card padded style={styles.backupAlert} testID="settings-backup-alert">
+                    <View style={styles.backupIcon}>
+                        <DriveAlertIcon />
+                    </View>
+                    <View style={styles.updateText}>
+                        <Text variant="body" weight="semibold">
+                            {backups.sub}
+                        </Text>
+                        <Text variant="footnote" tone="muted">
+                            {backups.detail}
+                        </Text>
+                    </View>
+                </Card>
+            ) : null}
+        </>
+    );
+    const language = <LanguageBlock locale={locale} onChange={setLocale} />;
+    const reading = (
+        <>
+            {summary.loading ? <SkeletonRows count={3} /> : null}
+
+            {summary.error ? (
+                <ErrorState
+                    message={errorText(summary.error)}
+                    onRetry={summary.reload}
+                    retrying={summary.reloading}
+                />
+            ) : null}
+        </>
+    );
+    const general = summary.data ? (
+        <Group title={t('GENERAL')}>
+            {local ? null : (
+                <>
+                    <SettingsRow
+                        icon={<SettingsIcon glyph="app" />}
+                        label="App"
+                        sub={t('Server connection')}
+                        onPress={() => routes.push('app')}
+                        testID="settings-app-row"
+                    />
+                    <CardDivider />
+                    {license ? (
+                        <>
+                            <SettingsRow
+                                icon={<SettingsIcon glyph="license" />}
+                                label="License"
+                                sub={licenseLine(license, t)}
+                                onPress={() => routes.push('license')}
+                                testID="settings-license-row"
+                            />
+                            <CardDivider />
+                        </>
+                    ) : null}
+                </>
+            )}
+            <SettingsRow
+                icon={<SettingsIcon glyph="appointments" />}
+                label="Appointments"
+                sub={t('Durations · default {minutes} min', {
+                    minutes: summary.data.defaultDuration,
+                })}
+                onPress={() => routes.push('appointments')}
+                testID="settings-appointments-row"
+            />
+            {(isDoctor || granted === 'admin') && !local ? null : (
+                <>
+                    <CardDivider />
+                    <SettingsRow
+                        icon={<SettingsIcon glyph="reminders" />}
+                        label="Reminders"
+                        sub={t(
+                            leadDaysOf(summary.data.leadHours) === 1
+                                ? 'Due 1 day before · notify {time}'
+                                : 'Due {days} days before · notify {time}',
+                            {
+                                days: leadDaysOf(summary.data.leadHours),
+                                time: formatClock12(summary.data.notifyAt, locale),
+                            },
+                        )}
+                        onPress={() => routes.push('reminders')}
+                        testID="settings-reminders-row"
+                    />
+                </>
+            )}
+        </Group>
+    ) : null;
+    const clinic =
+        summary.data && setsUp ? (
+            <Group title={t('CLINIC')}>
+                <SettingsRow
+                    icon={<SettingsIcon glyph="clinic" />}
+                    label="Clinic"
+                    sub={t('Name, phone')}
+                    onPress={() => routes.push('clinic')}
+                    testID="settings-clinic-row"
+                />
+                <CardDivider />
+                <SettingsRow
+                    icon={<SettingsIcon glyph="branches" />}
+                    label="Branches"
+                    sub={t('{active} active · {inactive} inactive', {
+                        active: summary.data.activeBranches,
+                        inactive: summary.data.inactiveBranches,
+                    })}
+                    onPress={() => routes.push('branches')}
+                    testID="settings-branches"
+                />
+                <CardDivider />
+                <SettingsRow
+                    icon={<SettingsIcon glyph="hours" />}
+                    label="Working hours"
+                    sub={t('{count} days open', { count: summary.data.openDays })}
+                    onPress={() => routes.push('hours')}
+                    testID="settings-hours"
+                />
+                {local ? (
+                    <>
+                        {driveClientId() ? (
+                            <>
+                                <CardDivider />
+                                <SettingsRow
+                                    icon={<SettingsIcon glyph="backups" />}
+                                    label="Backups"
+                                    sub={localBackups}
+                                    onPress={() => routes.push('driveBackups')}
+                                    testID="settings-drive-backups"
+                                />
+                            </>
+                        ) : null}
+                        <CardDivider />
+                        <SettingsRow
+                            icon={<SettingsIcon glyph="recoveryCode" />}
+                            label="Recovery code"
+                            sub={recoveryOwed ? 'Not written down yet' : 'Written down'}
+                            onPress={() => routes.push('recoveryCode')}
+                            testID="settings-recovery-code"
+                        />
                     </>
                 ) : (
                     <>
-                        {local ? leaveLocal : null}
-                        {about}
-                        {problem}
+                        <CardDivider />
+                        <SettingsRow
+                            icon={<SettingsIcon glyph="backups" />}
+                            label="Backups"
+                            sub={backups?.sub ?? 'Checking…'}
+                            onPress={() => {
+                                if (!backups) return;
+                                if (backups.canSignIn && !backups.linked) setLinkingDrive(true);
+                                else routes.push('backups');
+                            }}
+                            testID="settings-backups"
+                        />
                     </>
                 )}
+                <CardDivider />
+                <SettingsRow
+                    icon={<SettingsIcon glyph="procedures" />}
+                    label="Procedures & prices"
+                    sub={t('{count} procedures · {active} active', {
+                        count: summary.data.procedures,
+                        active: summary.data.activeProcedures,
+                    })}
+                    onPress={() => routes.push('procedures')}
+                    testID="settings-procedures"
+                />
+                <CardDivider />
+                <SettingsRow
+                    icon={<SettingsIcon glyph="fields" />}
+                    label="Patient fields"
+                    sub={t('{count} questions · {required} required', {
+                        count: summary.data.questions,
+                        required: summary.data.requiredQuestions,
+                    })}
+                    onPress={() => routes.push('patientFields')}
+                    testID="settings-patient-fields"
+                />
+            </Group>
+        ) : null;
+    const admin =
+        summary.data && granted === 'admin' && !local ? (
+            <Group title={t('ADMIN')}>
+                <View style={styles.viewRow}>
+                    <Text variant="body" weight="semibold">
+                        {t('Day view')}
+                    </Text>
+                    <SegmentedControl<ClientRole>
+                        segments={[
+                            { value: 'doctor', label: 'Doctor' },
+                            { value: 'secretary', label: 'Secretary' },
+                        ]}
+                        value={role}
+                        onChange={setAdminView}
+                        accessibilityLabel="Day view"
+                        size="sm"
+                        testID="settings-admin-view"
+                    />
+                </View>
+                <CardDivider />
+                <SettingsRow
+                    icon={<SettingsIcon glyph="roles" />}
+                    label="Phones & role codes"
+                    sub={t('Give a phone its role, or withdraw it')}
+                    onPress={() => routes.push('roles')}
+                    testID="settings-roles"
+                />
+            </Group>
+        ) : null;
+    const demoGroup = summary.data ? (
+        local ? (
+            leaveLocal
+        ) : demo.enabled ? (
+            <Group title={t('DEMO')}>
+                <SettingsRow
+                    icon={<ResetDemoIcon />}
+                    label="Reset demo data"
+                    sub={t('Back to the clinic the demo opens on')}
+                    onPress={() => {
+                        void resetDemoData();
+                    }}
+                    testID="settings-reset-demo"
+                />
+                <CardDivider />
+                <SettingsRow
+                    icon={<LeaveDemoIcon />}
+                    label="Leave demo"
+                    sub={t('Connect to the clinic server instead')}
+                    onPress={() => {
+                        void demo.disable();
+                    }}
+                    testID="settings-leave-demo"
+                />
+            </Group>
+        ) : allowsDemo(BUILD_VARIANT) ? (
+            <Group title={t('DEMO')}>
+                <SettingsRow
+                    icon={<EnterDemoIcon />}
+                    label="Enter demo"
+                    sub="A fake register, off the clinic server"
+                    onPress={() => {
+                        void demo.enable();
+                    }}
+                    testID="settings-enter-demo"
+                />
+            </Group>
+        ) : null
+    ) : local ? (
+        leaveLocal
+    ) : null;
+    const version = summary.data ? (
+        <Text variant="footnote" tone="muted" script="mono" style={styles.version}>
+            {versionLine(INSTALLED, locale)}
+        </Text>
+    ) : null;
+
+    const column = (...groups: React.ReactNode[]) => (
+        <View style={styles.column}>
+            {groups.map((group, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a group keeps its place
+                <Fragment key={index}>{group}</Fragment>
+            ))}
+        </View>
+    );
+    // A tablet lying down reads across in three; a foldable keeps the short column over its tabs.
+    const columns = roomy ? (
+        <View style={styles.columns}>
+            {column(identity, language, about, problem, version)}
+            {column(general, admin, demoGroup)}
+            {column(clinic)}
+        </View>
+    ) : bar === 'bottom' ? (
+        <>
+            {identity}
+            {language}
+            <View style={styles.columns}>
+                {column(general, admin, demoGroup, about)}
+                {column(clinic, problem, version)}
+            </View>
+        </>
+    ) : (
+        <View style={styles.columns}>
+            {column(general, clinic, admin, demoGroup, about, problem, version)}
+            {column(identity, language)}
+        </View>
+    );
+
+    const menu = wide ? (
+        <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[styles.wide, foot > 0 && { paddingBottom: foot + space[4] }]}
+        >
+            <View style={styles.wideHeader}>{header}</View>
+            {alerts}
+            {reading}
+            {columns}
+        </ScrollView>
+    ) : (
+        <>
+            {header}
+            <View style={styles.identity}>{identity}</View>
+            <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+                {alerts}
+                {language}
+                {reading}
+                {general}
+                {clinic}
+                {admin}
+                {demoGroup}
+                {about}
+                {problem}
+                {version}
             </ScrollView>
+        </>
+    );
+
+    return (
+        <View style={styles.screen}>
+            {menu}
 
             <DriveSignInSheet
                 visible={linkingDrive}
@@ -563,6 +623,7 @@ function SettingsScreenView({ goHome = 0, openLicense = 0, openRecoveryCode = 0 
             {rendered(routes.stack).map(({ id, route: pane }, index) => (
                 <PushView
                     key={id}
+                    broad={pane === 'hours'}
                     visible={isOpen(routes.stack, index)}
                     onClosed={routes.settled}
                     testID={`settings-pane-${pane}`}
@@ -711,6 +772,11 @@ const styles = StyleSheet.create({
         paddingBottom: space[12],
         gap: space[4.5],
     },
+    identity: { marginHorizontal: size.bleed },
+    wide: { paddingHorizontal: size.bleed, paddingBottom: space[12], gap: space[4] },
+    wideHeader: { marginHorizontal: -space[1], marginBottom: -space[2] },
+    columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[4] },
+    column: { flex: 1, minWidth: 0, gap: space[4.5] },
     group: { gap: space[2] },
     viewRow: { gap: space[2.5], padding: space[3.5] },
     version: { textAlign: 'center' },

@@ -1,17 +1,22 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { serverNow } from '../../api/serverClock';
 import {
     Banner,
     Button,
     PushView,
     RefreshView,
+    SplitPanes,
     Toast,
     useAfterSheet,
+    usePanes,
     usePullToRefresh,
 } from '../../components/ui';
 import { useT } from '../../i18n';
 import { LicenseBanner } from '../../license/LicenseBanner';
 import { isOpen, rendered, useRouteStack } from '../../navigation';
+import { usePaneVisible } from '../../shell/paneVisible';
+import { UNSAVED_COPY, useUnsavedGuard } from '../../shell/unsaved';
 import { color, size, space } from '../../theme';
 import { procedureLabel } from './agenda';
 import { CALENDAR_CLOSED, type CalendarState, closeCalendar, openCalendar } from './calendar';
@@ -27,6 +32,7 @@ import { DayEmpty, DayError, DaySkeleton } from './components/DayStates';
 import { AfterThis } from './components/DoctorAgenda';
 import { DoctorVisitSheet } from './components/DoctorVisitSheet';
 import { FinishSheet } from './components/FinishSheet';
+import { ClockIcon } from './components/icons';
 import { VisitScreen } from './components/VisitScreen';
 import { pickBranch, scheduledBranch, usePickedBranch } from './currentBranch';
 import type { OpenBookingRequest } from './DayScreen';
@@ -45,6 +51,7 @@ import { isClosed } from './hours';
 import { formatMoney } from './money';
 import { busiestBranch, holdsSlot } from './month';
 import { draftFor } from './patientDraft';
+import { SelectedAppointmentContext } from './selected';
 import { todayKey } from './time';
 import { useNowMinutes } from './useNow';
 
@@ -87,10 +94,23 @@ function DoctorDayScreenView({
     const [moving, setMoving] = useState<Appointment | null>(null);
     const [seenOpen, setSeenOpen] = useState(open?.seq ?? 0);
     const routes = useRouteStack<'treatment' | 'reschedule' | 'booking'>({
+        atRoot: () => {
+            if (!panes.wide || !opened.sheet) return false;
+            closePanel();
+            return true;
+        },
         backFrom: (route) => route === 'booking' && returnToRecord(),
     });
     const loadVisit = useLocalMutation(visitForAppointment);
-    const sheetDone = useAfterSheet();
+    const panes = usePanes();
+    const unsaved = useUnsavedGuard();
+    const tabVisible = usePaneVisible();
+    const showingNow = useRef<string | null>(null);
+    const sheetDone = useAfterSheet(panes.wide);
+
+    function closePanel() {
+        setOpened((current) => ({ ...current, sheet: false }));
+    }
 
     function returnToRecord(said?: string): boolean {
         if (!onReturn) return false;
@@ -101,14 +121,14 @@ function DoctorDayScreenView({
 
     if (open && open.seq !== seenOpen) {
         setSeenOpen(open.seq);
-        setOpened((current) => ({ ...current, sheet: false }));
+        closePanel();
         setAsking((current) => ({ ...current, open: false }));
         routes.resetTo('booking');
     }
 
     if (goHome !== seenHome) {
         setSeenHome(goHome);
-        setOpened((current) => ({ ...current, sheet: false }));
+        closePanel();
         setAsking((current) => ({ ...current, open: false }));
         setCalendar(closeCalendar);
         routes.popToRoot();
@@ -196,7 +216,23 @@ function DoctorDayScreenView({
                 ? 'waiting'
                 : 'next';
 
-    const openVisit = (appointment: Appointment) => setOpened({ appointment, sheet: true });
+    function blocked(): boolean {
+        if (!unsaved()) return false;
+        setToast(UNSAVED_COPY);
+        return true;
+    }
+
+    function clearPane() {
+        if (!panes.wide) return;
+        routes.popToRoot();
+        history.close();
+    }
+
+    function openVisit(appointment: Appointment) {
+        if (blocked()) return;
+        clearPane();
+        setOpened({ appointment, sheet: true });
+    }
 
     const pickDay = (nextDate: string, nextBranch: string | null) => {
         setDateKey(nextDate);
@@ -213,8 +249,18 @@ function DoctorDayScreenView({
 
     function recordVisit(appointment: Appointment, finishing = false) {
         if (loadVisit.pending) return;
+        if (blocked()) {
+            closeFinishSheet();
+            return;
+        }
+        const from = showingNow.current;
         loadVisit.mutate(appointment.id, {
             onSuccess: (loaded) => {
+                const since = showingNow.current;
+                if ((since !== null && since !== from) || blocked()) {
+                    closeFinishSheet();
+                    return;
+                }
                 if (!loaded) {
                     closeFinishSheet();
                     setToast('This visit could not be found');
@@ -227,8 +273,9 @@ function DoctorDayScreenView({
                     finishing,
                     seq: (current?.seq ?? 0) + 1,
                 }));
-                setOpened((current) => ({ ...current, sheet: false }));
+                closePanel();
                 closeFinishSheet();
+                if (panes.wide) history.close();
                 sheetDone.after(() => routes.resetTo('treatment'));
             },
             onError: closeFinishSheet,
@@ -237,11 +284,12 @@ function DoctorDayScreenView({
 
     function editBooking(appointment: Appointment) {
         setMoving(appointment);
-        setOpened((current) => ({ ...current, sheet: false }));
+        closePanel();
         sheetDone.after(() => routes.resetTo('reschedule'));
     }
 
     function pressFinish(appointment: Appointment) {
+        if (blocked()) return;
         const press = finishPress(settings.data?.askToEditOnFinish, finish.pending || loadVisit.pending);
         if (press === 'finish') finishVisit(appointment);
         if (press === 'ask') setAsking({ appointment, open: true });
@@ -252,14 +300,38 @@ function DoctorDayScreenView({
         setFinishing(appointment.id);
         finish.mutate(appointment.id, {
             onSuccess: () => {
+                if (showingNow.current === appointment.id && !unsaved()) {
+                    closePanel();
+                    clearPane();
+                }
                 setToast(t('{name} is at the desk', { name: appointment.patient.name }));
                 day.refetch();
             },
         });
     }
 
-    return (
-        <View style={styles.screen}>
+    function minutesIn(appointment: Appointment | null): number | null {
+        if (!isToday || !appointment) return null;
+        const since =
+            chair?.id === appointment.id
+                ? seatFor(appointment.id)
+                : arrivals.data?.checkedInAt.get(appointment.id);
+        return since === undefined
+            ? null
+            : Math.max(Math.floor((serverNow() - Date.parse(since)) / 60_000), 0);
+    }
+
+    function shownAppointment(): string | null {
+        if (history.showing) return history.showing;
+        if (routes.current === 'treatment') return editing?.appointment.id ?? null;
+        if (routes.current === 'reschedule') return moving?.id ?? null;
+        return opened.sheet ? (opened.appointment?.id ?? null) : null;
+    }
+
+    const showing = shownAppointment();
+    showingNow.current = showing;
+    const dayPane = (
+        <SelectedAppointmentContext.Provider value={panes.wide ? showing : null}>
             <DayHeader
                 dateKey={dateKey}
                 branches={branches.data ?? []}
@@ -326,7 +398,10 @@ function DoctorDayScreenView({
                     </RefreshView>
                 ) : (
                     <ScrollView
-                        contentContainerStyle={styles.agenda}
+                        contentContainerStyle={[
+                            styles.agenda,
+                            { paddingBottom: Math.max(size.nav, panes.foot + space[4]) },
+                        ]}
                         showsVerticalScrollIndicator={false}
                         refreshControl={pull.refreshControl}
                         {...pull.scrollProps}
@@ -371,6 +446,18 @@ function DoctorDayScreenView({
                     </ScrollView>
                 )}
             </View>
+        </SelectedAppointmentContext.Provider>
+    );
+
+    return (
+        <View style={styles.screen}>
+            <SplitPanes
+                list={dayPane}
+                emptyTitle="Nothing open"
+                emptyBody="Pick an appointment and it opens here."
+                emptyIcon={<ClockIcon size={22} stroke={color.ink2} />}
+                covered={opened.sheet}
+            />
 
             <CalendarSheet
                 key={`calendar:${calendar.seq}`}
@@ -384,12 +471,13 @@ function DoctorDayScreenView({
             />
 
             <DoctorVisitSheet
-                visible={opened.sheet}
+                visible={opened.sheet && (panes.wide || tabVisible)}
                 appointment={opened.appointment}
                 inChair={isToday && chair !== null && chair.id === opened.appointment?.id}
-                onClose={() => setOpened((current) => ({ ...current, sheet: false }))}
+                minutesIn={minutesIn(opened.appointment)}
+                onClose={closePanel}
                 onOpenRecord={(appointment) => {
-                    setOpened((current) => ({ ...current, sheet: false }));
+                    closePanel();
                     onOpenRecord(appointment.patientId);
                 }}
                 onRecord={recordVisit}
@@ -416,6 +504,7 @@ function DoctorDayScreenView({
             {rendered(routes.stack).map(({ id, route }, index) => (
                 <PushView
                     key={id}
+                    beside
                     visible={isOpen(routes.stack, index)}
                     onClosed={routes.settled}
                     testID={`doctor-${route}-page`}
@@ -500,5 +589,5 @@ export const DoctorDayScreen = memo(DoctorDayScreenView);
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: color.canvas },
     body: { flex: 1 },
-    agenda: { paddingBottom: size.nav, gap: space[3] },
+    agenda: { gap: space[3] },
 });

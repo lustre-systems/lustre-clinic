@@ -152,6 +152,24 @@ describe('balance.settle — allocation', () => {
     });
 });
 
+describe('balance.outstanding', () => {
+    test('dates the debt from the oldest unpaid visit, not an older one paid in full', async () => {
+        const f = await fixtures();
+        const paid = await checkedOut(f.patient.id, f.branch.id, todaySlot(), 100_000, 100_000);
+        await backdate(paid.id, 300);
+        const owed = await checkedOut(f.patient.id, f.branch.id, todaySlot(), 100_000, 40_000);
+        await backdate(owed.id, 10);
+
+        const [row] = (await balanceService.outstanding()).patients;
+        expect(row?.balance).toBe(60_000);
+        const [visit] = await sql<{ startsAt: Date }[]>`
+            SELECT starts_at AS "startsAt" FROM appointments
+            WHERE id = (SELECT appointment_id FROM visits WHERE id = ${owed.id})
+        `;
+        expect(row?.oldestUnpaidAt.getTime()).toBe(new Date(visit?.startsAt ?? 0).getTime());
+    });
+});
+
 describe('balance.settle — what it refuses', () => {
     test('refuses more than the patient owes, and writes nothing', async () => {
         const f = await fixtures();

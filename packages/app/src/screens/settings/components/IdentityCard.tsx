@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Dot } from '../../../components/ui';
 import { useT } from '../../../i18n';
-import { color, radius, size, space, Text } from '../../../theme';
+import { color, radius, space, Text } from '../../../theme';
 import type { ConnectionView } from '../data/connection';
 import { ReprobeIcon, ScanCodeIcon } from './icons';
 
@@ -112,7 +112,6 @@ export function IdentityCard({
 
 const styles = StyleSheet.create({
     card: {
-        marginHorizontal: size.bleed,
         paddingTop: space[4.5],
         paddingHorizontal: space[4.5],
         paddingBottom: space[4],

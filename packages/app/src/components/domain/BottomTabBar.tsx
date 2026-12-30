@@ -42,28 +42,34 @@ const TAB_ICON: Record<Exclude<TabKey, 'settings'>, Glyph> = {
     stats: GLYPH.stats,
 };
 
+type Tab = { key: TabKey; label: string; Glyph: Glyph };
+
+export function tabsFor(role: Role, granted: Role | null, solo = false): Tab[] {
+    const every: Tab[] = [
+        { key: 'day', label: 'Day', Glyph: TAB_ICON.day },
+        { key: 'patients', label: 'Patients', Glyph: TAB_ICON.patients },
+        { key: 'stats', label: 'Stats', Glyph: TAB_ICON.stats },
+        {
+            key: 'settings',
+            label: solo ? 'Settings' : ROLE_LABEL[role],
+            Glyph: solo ? GLYPH.clinic : ROLE_ICON[role],
+        },
+    ];
+    return every.filter((tab) => tab.key !== 'stats' || showsStats(granted, role));
+}
+
 export function BottomTabBar({ active, role, granted, solo = false, onChange }: BottomTabBarProps) {
     const t = useT();
     const insets = useSafeAreaInsets();
     const keyboard = useKeyboardHeight();
-    const RoleGlyph = solo ? GLYPH.clinic : ROLE_ICON[role];
 
     if (keyboard > 0) return null;
 
-    const every: { key: TabKey; label: string }[] = [
-        { key: 'day', label: 'Day' },
-        { key: 'patients', label: 'Patients' },
-        { key: 'stats', label: 'Stats' },
-        { key: 'settings', label: solo ? 'Settings' : ROLE_LABEL[role] },
-    ];
-    const tabs = every.filter((tab) => tab.key !== 'stats' || showsStats(granted, role));
-
     return (
         <View style={[styles.bar, { paddingBottom: space[3] + insets.bottom }]} testID="tab-bar">
-            {tabs.map((tab) => {
+            {tabsFor(role, granted, solo).map((tab) => {
                 const selected = tab.key === active;
                 const stroke = selected ? color.ink : color.muted;
-                const Glyph = tab.key === 'settings' ? RoleGlyph : TAB_ICON[tab.key];
                 return (
                     <Pressable
                         key={tab.key}
@@ -74,7 +80,7 @@ export function BottomTabBar({ active, role, granted, solo = false, onChange }: 
                         style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
                         testID={`tab-${tab.key}`}
                     >
-                        <Glyph size={SIZE} color={stroke} strokeWidth={STROKE} />
+                        <tab.Glyph size={SIZE} color={stroke} strokeWidth={STROKE} />
                         <Text
                             variant="caption"
                             weight={selected ? 'semibold' : 'medium'}

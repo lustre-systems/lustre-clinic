@@ -12,11 +12,13 @@ const TILE_RATIO = 1.45;
 
 export type MetricTilesProps = {
     figures: Record<Metric, number>;
-    metric: Metric;
+    on: readonly Metric[];
     onSelect: (metric: Metric) => void;
+    /** On a wide screen all four sit in one row under the chart. */
+    row?: boolean;
 };
 
-export function MetricTiles({ figures, metric, onSelect }: MetricTilesProps) {
+export function MetricTiles({ figures, on, onSelect, row = false }: MetricTilesProps) {
     return (
         <View style={styles.grid}>
             {METRICS.map((key) => (
@@ -24,7 +26,8 @@ export function MetricTiles({ figures, metric, onSelect }: MetricTilesProps) {
                     key={key}
                     metric={key}
                     value={figures[key]}
-                    on={key === metric}
+                    on={on.includes(key)}
+                    row={row}
                     onPress={() => onSelect(key)}
                 />
             ))}
@@ -36,11 +39,13 @@ function Tile({
     metric,
     value,
     on,
+    row,
     onPress,
 }: {
     metric: Metric;
     value: number;
     on: boolean;
+    row: boolean;
     onPress: () => void;
 }) {
     const t = useT();
@@ -56,7 +61,7 @@ function Tile({
     };
 
     return (
-        <Animated.View style={[styles.cell, { transform: [{ scale }] }]}>
+        <Animated.View style={[row ? styles.quarter : styles.cell, { transform: [{ scale }] }]}>
             <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
@@ -65,6 +70,7 @@ function Tile({
                 onPressOut={() => press(1)}
                 style={[
                     styles.tile,
+                    row ? styles.tileRow : styles.tileShape,
                     { backgroundColor: on ? skin.solid : skin.soft, boxShadow: on ? skin.lift : shadow.card },
                 ]}
                 testID={`stats-tile-${metric}`}
@@ -120,13 +126,15 @@ function Tile({
 const styles = StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2.5] },
     cell: { flexBasis: '45%', flexGrow: 1 },
+    quarter: { flex: 1, minWidth: 0 },
     tile: {
-        aspectRatio: TILE_RATIO,
         justifyContent: 'space-between',
         gap: space[2.5],
         padding: space[5],
         borderRadius: radius.xl3,
     },
+    tileShape: { aspectRatio: TILE_RATIO },
+    tileRow: { minHeight: 116, padding: space[3.5] },
     sub: { opacity: 0.75 },
     subOn: { opacity: 0.85 },
     unit: { opacity: 0.6 },

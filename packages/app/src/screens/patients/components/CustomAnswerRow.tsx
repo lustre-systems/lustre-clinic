@@ -12,7 +12,7 @@ export type CustomAnswerRowProps = {
     gap?: QuestionnaireGapReason;
 };
 
-const GAP_LABEL: Partial<Record<QuestionnaireGapReason, string>> = {
+export const GAP_LABEL: Partial<Record<QuestionnaireGapReason, string>> = {
     answer_no_longer_valid: 'ASK AGAIN',
 };
 

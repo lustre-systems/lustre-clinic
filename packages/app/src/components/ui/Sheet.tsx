@@ -8,7 +8,7 @@ import {
 } from '@gorhom/bottom-sheet';
 import type { ReactNode } from 'react';
 // biome-ignore lint/style/noRestrictedImports: drives `BottomSheetModal`'s imperative present/dismiss ref, which is the animation running outside React. The hardware back is `useHardwareBack`'s.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../../i18n';
@@ -17,6 +17,35 @@ import { Chevron } from './Chevron';
 import { duration } from './motion';
 import { useHardwareBack } from './useHardwareBack';
 import { useKeyboardHeight } from './useKeyboardHeight';
+
+// The library abandons a close that a resize interrupts, and leaves its backdrop
+// over the screen taking every tap. So a sheet a fold replaces closes after it.
+const SETTLE_MS = 300;
+
+/**
+ * The library can put a sheet back in its portal just after closing it, when the
+ * screen behind re-renders at that moment. It sits below the edge, unseen, until
+ * a fold resizes the screen and slides it back in. Its props are frozen by then,
+ * so the content asks this gate, not a prop, whether it is still open.
+ */
+function createGate() {
+    let open = false;
+    const listeners = new Set<() => void>();
+    const subscribe = (listener: () => void) => {
+        listeners.add(listener);
+        return () => {
+            listeners.delete(listener);
+        };
+    };
+    function Gate({ children }: { children?: ReactNode }) {
+        return useSyncExternalStore(subscribe, () => open) ? children : null;
+    }
+    function setOpen(next: boolean) {
+        open = next;
+        for (const listener of listeners) listener();
+    }
+    return { Gate, setOpen };
+}
 
 export type SheetProps = {
     visible: boolean;
@@ -33,6 +62,8 @@ export type SheetProps = {
     dragFromBody?: boolean;
     scrollBody?: boolean;
     testID?: string;
+    /** The screen widened and a pane shows this content now: hide at once, dismiss when it has settled. */
+    replaced?: boolean;
 };
 
 export function Sheet({
@@ -50,6 +81,7 @@ export function Sheet({
     dragFromBody = true,
     scrollBody = true,
     testID,
+    replaced = false,
 }: SheetProps) {
     const sheet = useRef<BottomSheetModal>(null);
     const insets = useSafeAreaInsets();
@@ -67,6 +99,7 @@ export function Sheet({
     const asked = useRef(visible);
     const presented = useRef(false);
     const [down, setDown] = useState(false);
+    const [gate] = useState(createGate);
 
     useEffect(() => {
         asked.current = visible;
@@ -75,6 +108,7 @@ export function Sheet({
             closing.current = false;
             presented.current = true;
             if (down) setDown(false);
+            gate.setOpen(true);
             sheet.current?.present();
             return;
         }
@@ -83,9 +117,17 @@ export function Sheet({
 
         if (closing.current) return;
 
-        closing.current = true;
-        sheet.current?.dismiss();
-    }, [visible, down]);
+        const dismiss = () => {
+            closing.current = true;
+            sheet.current?.dismiss();
+        };
+        if (!replaced) {
+            dismiss();
+            return;
+        }
+        const settled = setTimeout(dismiss, SETTLE_MS);
+        return () => clearTimeout(settled);
+    }, [visible, down, replaced, gate]);
 
     useHardwareBack(visible, () => {
         if (dismissable) onClose();
@@ -94,24 +136,26 @@ export function Sheet({
 
     const handleDismiss = useCallback(() => {
         closing.current = true;
+        gate.setOpen(false);
         Keyboard.dismiss();
         if (asked.current) onClose();
         onClosed?.();
         setDown(true);
-    }, [onClose, onClosed]);
+    }, [onClose, onClosed, gate]);
 
     const renderBackdrop = useCallback(
-        (props: BottomSheetBackdropProps) => (
-            <BottomSheetBackdrop
-                {...props}
-                appearsOnIndex={0}
-                disappearsOnIndex={-1}
-                opacity={1}
-                pressBehavior={dismissable ? 'close' : 'none'}
-                style={[props.style, styles.backdrop]}
-            />
-        ),
-        [dismissable],
+        (props: BottomSheetBackdropProps) =>
+            replaced ? null : (
+                <BottomSheetBackdrop
+                    {...props}
+                    appearsOnIndex={0}
+                    disappearsOnIndex={-1}
+                    opacity={1}
+                    pressBehavior={dismissable ? 'close' : 'none'}
+                    style={[props.style, styles.backdrop]}
+                />
+            ),
+        [dismissable, replaced],
     );
 
     const renderHandle = useCallback(
@@ -141,9 +185,13 @@ export function Sheet({
         </>
     );
 
+    const side = Math.max((window.width - size.sheet) / 2, 0);
+
     return (
         <BottomSheetModal
             ref={sheet}
+            containerComponent={gate.Gate}
+            style={[{ marginHorizontal: side }, replaced && styles.replaced]}
             animationConfigs={timing}
             enableDynamicSizing
             maxDynamicContentSize={maxContent}
@@ -182,7 +230,7 @@ export function Sheet({
     );
 }
 
-function TitleBlock({
+export function TitleBlock({
     title,
     subtitle,
     onPress,
@@ -221,6 +269,7 @@ function TitleBlock({
 }
 
 const styles = StyleSheet.create({
+    replaced: { opacity: 0 },
     backdrop: { backgroundColor: color.scrim },
     sheet: {
         backgroundColor: color.surface,
@@ -229,8 +278,13 @@ const styles = StyleSheet.create({
     },
     handleRow: { alignItems: 'center', paddingTop: space[2.5], paddingBottom: space[1] },
     handle: { width: 38, height: 4, borderRadius: radius.full, backgroundColor: color.line },
-    header: { paddingHorizontal: size.gutter, paddingTop: space[2], paddingBottom: space[3] },
-    headerButton: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+    header: {
+        flexDirection: 'row',
+        paddingHorizontal: size.gutter,
+        paddingTop: space[2],
+        paddingBottom: space[3],
+    },
+    headerButton: { alignItems: 'center', gap: space[3] },
     headerText: { flex: 1, minWidth: 0, gap: space[1] },
     headerPressed: { backgroundColor: color.surface2 },
     scrollContent: { paddingHorizontal: size.gutter, gap: space[3] },

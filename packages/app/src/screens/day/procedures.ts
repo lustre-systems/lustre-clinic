@@ -1,6 +1,7 @@
 import { DECIDUOUS_TEETH, localizeCopy, PERMANENT_TEETH, type Tooth } from '@lustre/shared';
 import { getLocale } from '../../i18n/runtime';
 import type { Appointment, BookedProcedure, ProcedureCategory } from './data';
+import { quadrantName } from './toothNames';
 
 export interface PlannedProcedure {
     id: string;
@@ -19,50 +20,24 @@ export interface ToothGroup {
     subtotal: number;
 }
 
-const QUADRANT_WORDS: Record<string, string> = {
-    UR: 'Upper right',
-    UL: 'Upper left',
-    LL: 'Lower left',
-    LR: 'Lower right',
-};
-
-export interface Quadrant {
-    key: string;
-    name: string;
-    codes: Tooth[];
+// The order a mouth is read in: around from the upper right, permanent teeth before baby ones.
+function teethInOrder(): Tooth[] {
+    const ordered: Tooth[] = [];
+    for (const quadrant of ['UR', 'UL', 'LL', 'LR']) {
+        const permanent = PERMANENT_TEETH.filter((code) => code.startsWith(quadrant));
+        const deciduous = DECIDUOUS_TEETH.filter((code) => code.startsWith(quadrant));
+        if (quadrant.endsWith('R')) permanent.reverse();
+        ordered.push(...permanent, ...deciduous);
+    }
+    return ordered;
 }
 
-export const QUADRANTS: Quadrant[] = ['UR', 'UL', 'LL', 'LR'].map((key) => {
-    const permanent = PERMANENT_TEETH.filter((code) => code.startsWith(key));
-    const deciduous = DECIDUOUS_TEETH.filter((code) => code.startsWith(key));
-    const ordered = key === 'UR' || key === 'LR' ? [...permanent].reverse() : permanent;
-
-    return {
-        key,
-        name: `${QUADRANT_WORDS[key]} · ${key}`,
-        codes: [...ordered, ...deciduous] as Tooth[],
-    };
-});
-
-export function quadrantsMatching(term: string): Quadrant[] {
-    const query = term.trim().toUpperCase();
-    if (!query) return QUADRANTS;
-    return QUADRANTS.map((quadrant) => ({
-        ...quadrant,
-        codes: quadrant.codes.filter((code) => code.includes(query)),
-    })).filter((quadrant) => quadrant.codes.length > 0);
-}
-
-const TOOTH_ORDER = new Map<string, number>(
-    QUADRANTS.flatMap((quadrant, index) =>
-        quadrant.codes.map((code, at) => [code, index * 100 + at] as const),
-    ),
-);
+const TOOTH_ORDER = new Map<string, number>(teethInOrder().map((code, index) => [code, index]));
 
 export function toothPosition(tooth: Tooth | null, general = false): string {
     const say = (copy: string) => localizeCopy(getLocale(), copy);
     if (!tooth) return general ? '' : say('No tooth assigned');
-    return `${say(QUADRANT_WORDS[tooth.slice(0, 2)] ?? '')} · ${tooth.slice(2)}`;
+    return `${say(quadrantName(tooth))} · ${tooth.slice(2)}`;
 }
 
 export function toothGroupsOf<T extends { tooth: Tooth | null }>(
