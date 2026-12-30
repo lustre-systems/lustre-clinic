@@ -385,6 +385,20 @@ describe('the clinic file', () => {
         expect(read.expenseCategories).toEqual([]);
     });
 
+    it('opens a version 2 file, from before requirements, with none', () => {
+        const old = JSON.parse(serializeLocal(freshLocalDb()));
+        old.version = 2;
+        delete old.db.requirements;
+        delete old.db.procedureRequirements;
+        delete old.db.patientRequirements;
+        delete old.db.settings.requirementTemplate;
+
+        const read = parseLocal(JSON.stringify(old));
+
+        expect(read.patientRequirements).toEqual([]);
+        expect(read.settings.requirementTemplate).toContain('{{requirements}}');
+    });
+
     it('counts a clinic with only expenses as one that has records', () => {
         const db = freshLocalDb();
         expect(hasRecords(db)).toBe(false);

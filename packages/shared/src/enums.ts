@@ -44,6 +44,14 @@ export const REMINDER_STATUSES = ['pending', 'sent', 'skipped'] as const;
 export const reminderStatusSchema = z.enum(REMINDER_STATUSES);
 export type ReminderStatus = z.infer<typeof reminderStatusSchema>;
 
+export const REQUIREMENT_STATUSES = ['pending', 'requested', 'done'] as const;
+export const requirementStatusSchema = z.enum(REQUIREMENT_STATUSES);
+export type RequirementStatus = z.infer<typeof requirementStatusSchema>;
+
+export const TOLD_VIA = ['whatsapp', 'in_person'] as const;
+export const toldViaSchema = z.enum(TOLD_VIA);
+export type ToldVia = z.infer<typeof toldViaSchema>;
+
 // biome-ignore format: one line per quadrant reads as a dental chart
 export const PERMANENT_TEETH = [
     'UR1', 'UR2', 'UR3', 'UR4', 'UR5', 'UR6', 'UR7', 'UR8',

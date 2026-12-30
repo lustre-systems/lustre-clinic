@@ -14,6 +14,9 @@ type DateKey =
     | 'expiresAt'
     | 'redeemedAt'
     | 'revokedAt'
+    | 'addedAt'
+    | 'requestedAt'
+    | 'doneAt'
     | 'oldestUnpaidAt'
     | 'from'
     | 'to';

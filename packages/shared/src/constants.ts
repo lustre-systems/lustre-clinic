@@ -42,6 +42,16 @@ export const DEFAULT_REMINDER_TEMPLATE =
 export const REMINDER_PLACEHOLDERS = ['name', 'date', 'time', 'branch', 'clinic', 'ref'] as const;
 export type ReminderPlaceholder = (typeof REMINDER_PLACEHOLDERS)[number];
 
+export const MAX_REQUIREMENT_NAME = 80;
+export const MAX_REQUIREMENT_NOTE = 200;
+export const MAX_REQUIREMENT_TEMPLATE = 1000;
+
+export const DEFAULT_REQUIREMENT_TEMPLATE =
+    'Hello {{name}}, please do the following before {{visit}}: {{requirements}}. Thank you, {{clinic}}.';
+
+export const REQUIREMENT_PLACEHOLDERS = ['name', 'visit', 'requirements', 'clinic'] as const;
+export type RequirementPlaceholder = (typeof REQUIREMENT_PLACEHOLDERS)[number];
+
 export const MIN_DURATION_MINUTES = 5;
 export const MAX_DURATION_MINUTES = 480;
 
@@ -57,6 +67,7 @@ export const WS_EVENT = {
     APPOINTMENT_CHECKED_IN: 'appointment:checked_in',
     DEVICES_UPDATED: 'devices:updated',
     EXPENSES_UPDATED: 'expenses:updated',
+    REQUIREMENTS_UPDATED: 'requirements:updated',
 } as const;
 
 export type WsEvent = (typeof WS_EVENT)[keyof typeof WS_EVENT];

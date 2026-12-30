@@ -4,6 +4,8 @@ import { getDb, type PaymentRow, save, type VisitProcedureRow, type VisitRow } f
 import { broadcast } from '../events';
 import { clinicDayOf, computeTotal, DemoError, resolveProcedureLines, uuidv7 } from '../rules';
 import type { Dated } from '../wire';
+import type { DemoCaller } from './device';
+import { dropForProcedures } from './requirementPlan';
 import { nextOf, pendingNext, setNext, takenBy } from './visitNext';
 
 type Visit = Dated<RouterOutput['visit']['byId']>;
@@ -223,7 +225,7 @@ export const visitHandlers = {
         return getDb().visits.find((visit) => visit.appointmentId === input.appointmentId) ?? null;
     },
 
-    setProcedures(input: RouterInput['visit']['setProcedures']): Visit {
+    setProcedures(input: RouterInput['visit']['setProcedures'], caller?: DemoCaller): Visit {
         const db = getDb();
         const visit = requireVisit(input.visitId);
 
@@ -281,7 +283,7 @@ export const visitHandlers = {
         const computedTotal = recompute(visit.id);
         if (!visit.pricedAt) visit.chargedTotal = computedTotal;
 
-        const booked = next === undefined ? null : setNext(visit, next, new Date());
+        const booked = next === undefined ? null : setNext(visit, next, new Date(), caller?.label ?? null);
 
         save();
         if (booked) broadcast(WS_EVENT.APPOINTMENT_UPDATED);
@@ -470,13 +472,18 @@ export const visitHandlers = {
         const appointment = db.appointments.find((row) => row.id === visit.appointmentId);
         if (!appointment) throw DemoError.notFound('appointment');
 
+        dropForProcedures(appointment.patientId, { planVisitId: visit.id }, []);
         db.visitProcedures = db.visitProcedures.filter((line) => line.visitId !== visit.id);
         db.visits = db.visits.filter((row) => row.id !== visit.id);
+        for (const row of db.patientRequirements) if (row.planVisitId === visit.id) row.planVisitId = null;
 
         const now = new Date();
         const heldTheChair = appointment.status === 'checked_in' && visit.inChairAt !== null;
 
         if (appointment.channel === 'walk_in' || appointment.isOpeningBalance) {
+            dropForProcedures(appointment.patientId, { appointmentId: appointment.id }, []);
+            for (const row of db.patientRequirements)
+                if (row.appointmentId === appointment.id) row.appointmentId = null;
             db.reminders = db.reminders.filter((row) => row.appointmentId !== appointment.id);
             db.appointmentProcedures = db.appointmentProcedures.filter(
                 (row) => row.appointmentId !== appointment.id,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EXPENSE_MONTH_PATTERN, MAX_AMOUNT_PIASTRES } from './constants.ts';
+import { DEFAULT_REQUIREMENT_TEMPLATE, EXPENSE_MONTH_PATTERN, MAX_AMOUNT_PIASTRES } from './constants.ts';
 import {
     appointmentChannelSchema,
     appointmentStatusSchema,
@@ -8,15 +8,18 @@ import {
     paymentMethodSchema,
     questionKindSchema,
     reminderStatusSchema,
+    requirementStatusSchema,
+    toldViaSchema,
     toothSchema,
     whatsAppAppSchema,
 } from './enums.ts';
 
 export const LOCAL_CLINIC_FORMAT = 'lustre-local';
-export const LOCAL_CLINIC_VERSION = 2;
+export const LOCAL_CLINIC_VERSION = 3;
 
 // Version 1 files predate expenses; they open with no expenses and only the default category.
-export const LOCAL_CLINIC_READABLE_VERSIONS: readonly number[] = [1, LOCAL_CLINIC_VERSION];
+// Version 2 files predate requirements; they open with none.
+export const LOCAL_CLINIC_READABLE_VERSIONS: readonly number[] = [1, 2, LOCAL_CLINIC_VERSION];
 
 export const LOCAL_CLINIC_TABLES_SQL = `
     CREATE TABLE IF NOT EXISTS clinic_rows (
@@ -201,6 +204,40 @@ const expense = z.object({
     createdAt: instant,
 });
 
+const requirement = z.object({
+    id: uuid,
+    name: z.string(),
+    active: z.boolean(),
+    createdAt: instant,
+});
+
+const procedureRequirement = z.object({
+    id: uuid,
+    procedureId: uuid,
+    requirementId: uuid,
+    sortOrder: z.number().int(),
+});
+
+const patientRequirement = z.object({
+    id: uuid,
+    patientId: uuid,
+    requirementId: uuid,
+    procedureId: uuid.nullable(),
+    appointmentId: uuid.nullable(),
+    planVisitId: uuid.nullable(),
+    status: requirementStatusSchema,
+    note: z.string().nullable(),
+    addedAt: instant,
+    addedBy: z.string().nullable(),
+    requestedAt: instant.nullable(),
+    requestedBy: z.string().nullable(),
+    requestedVia: toldViaSchema.nullable(),
+    doneAt: instant.nullable(),
+    doneBy: z.string().nullable(),
+    removedAt: instant.nullable(),
+    removedBy: z.string().nullable(),
+});
+
 const settings = z.object({
     clinicName: z.string(),
     clinicPhone: z.string().nullable(),
@@ -211,6 +248,7 @@ const settings = z.object({
     reminderRepeatMinutes: z.number().int(),
     reminderDismissedOn: day.nullable(),
     reminderTemplate: z.string(),
+    requirementTemplate: z.string().default(DEFAULT_REQUIREMENT_TEMPLATE),
     patientRefNext: z.number().int().positive(),
     requireAge: z.boolean(),
     requireGender: z.boolean(),
@@ -222,7 +260,7 @@ const settings = z.object({
 
 export const localClinicFileSchema = z.object({
     format: z.literal(LOCAL_CLINIC_FORMAT),
-    version: z.union([z.literal(1), z.literal(LOCAL_CLINIC_VERSION)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(LOCAL_CLINIC_VERSION)]),
     exportedAt: instant.optional(),
     db: z.object({
         branches: z.array(branch),
@@ -241,6 +279,9 @@ export const localClinicFileSchema = z.object({
         devices: z.array(z.unknown()),
         expenseCategories: z.array(expenseCategory),
         expenses: z.array(expense),
+        requirements: z.array(requirement),
+        procedureRequirements: z.array(procedureRequirement),
+        patientRequirements: z.array(patientRequirement),
         settings,
     }),
 });

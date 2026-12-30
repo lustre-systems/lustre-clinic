@@ -9,13 +9,16 @@ import {
     DEFAULT_REMINDER_REPEAT_MINUTES,
     DEFAULT_REQUIRE_AGE,
     DEFAULT_REQUIRE_GENDER,
+    DEFAULT_REQUIREMENT_TEMPLATE,
     LAB_STATUSES,
     LICENSE_HISTORY_KINDS,
     PAYMENT_METHODS,
     QUESTION_KINDS,
     REMINDER_STATUSES,
+    REQUIREMENT_STATUSES,
     ROLES,
     TEETH,
+    TOLD_VIA,
     WHATSAPP_APPS,
 } from '@lustre/shared';
 import { sql } from 'drizzle-orm';
@@ -32,6 +35,7 @@ import {
     text,
     time,
     timestamp,
+    unique,
     uniqueIndex,
     uuid,
 } from 'drizzle-orm/pg-core';
@@ -282,6 +286,7 @@ export const settings = pgTable(
             .default(DEFAULT_REMINDER_REPEAT_MINUTES),
         reminderDismissedOn: date('reminder_dismissed_on'),
         reminderTemplate: text('reminder_template').notNull(),
+        requirementTemplate: text('requirement_template').notNull().default(DEFAULT_REQUIREMENT_TEMPLATE),
         patientRefNext: integer('patient_ref_next').notNull().default(1),
         requireAge: boolean('require_age').notNull().default(DEFAULT_REQUIRE_AGE),
         requireGender: boolean('require_gender').notNull().default(DEFAULT_REQUIRE_GENDER),
@@ -396,6 +401,71 @@ export const expenses = pgTable(
     ],
 );
 
+export const requirements = pgTable(
+    'requirements',
+    {
+        id: uuid('id').primaryKey(),
+        name: text('name').notNull(),
+        active: boolean('active').notNull().default(true),
+        createdAt: timestamptz('created_at').notNull().defaultNow(),
+    },
+    (t) => [uniqueIndex('requirements_name_unique').on(sql`lower(${t.name})`)],
+);
+
+export const procedureRequirements = pgTable(
+    'procedure_requirements',
+    {
+        id: uuid('id').primaryKey(),
+        procedureId: uuid('procedure_id')
+            .notNull()
+            .references(() => procedureTypes.id),
+        requirementId: uuid('requirement_id')
+            .notNull()
+            .references(() => requirements.id),
+        sortOrder: integer('sort_order').notNull().default(0),
+    },
+    (t) => [unique('procedure_requirements_once').on(t.procedureId, t.requirementId)],
+);
+
+export const patientRequirements = pgTable(
+    'patient_requirements',
+    {
+        id: uuid('id').primaryKey(),
+        patientId: uuid('patient_id')
+            .notNull()
+            .references(() => patients.id, { onDelete: 'cascade' }),
+        requirementId: uuid('requirement_id')
+            .notNull()
+            .references(() => requirements.id),
+        procedureId: uuid('procedure_id').references(() => procedureTypes.id),
+        appointmentId: uuid('appointment_id').references(() => appointments.id, { onDelete: 'set null' }),
+        planVisitId: uuid('plan_visit_id').references(() => visits.id, { onDelete: 'set null' }),
+        status: text('status', { enum: REQUIREMENT_STATUSES }).notNull().default('pending'),
+        note: text('note'),
+        addedAt: timestamptz('added_at').notNull().defaultNow(),
+        addedBy: text('added_by'),
+        requestedAt: timestamptz('requested_at'),
+        requestedBy: text('requested_by'),
+        requestedVia: text('requested_via', { enum: TOLD_VIA }),
+        doneAt: timestamptz('done_at'),
+        doneBy: text('done_by'),
+        removedAt: timestamptz('removed_at'),
+        removedBy: text('removed_by'),
+    },
+    (t) => [
+        index('patient_requirements_patient_id_idx').on(t.patientId),
+        index('patient_requirements_appointment_id_idx').on(t.appointmentId),
+        index('patient_requirements_open_idx')
+            .on(t.status)
+            .where(sql`${t.removedAt} IS NULL AND ${t.status} <> 'done'`),
+        check('patient_requirements_status_valid', sql`${t.status} IN ('pending', 'requested', 'done')`),
+        check(
+            'patient_requirements_requested_via_valid',
+            sql`${t.requestedVia} IN ('whatsapp', 'in_person')`,
+        ),
+    ],
+);
+
 export const schema = {
     branches,
     clinicDays,
@@ -416,4 +486,7 @@ export const schema = {
     licenseHistory,
     expenseCategories,
     expenses,
+    requirements,
+    procedureRequirements,
+    patientRequirements,
 };

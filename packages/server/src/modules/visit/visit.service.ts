@@ -15,6 +15,7 @@ import { computeTotal } from '../../util/money.ts';
 import { clinicDayOf } from '../../util/time.ts';
 import { broadcast } from '../../ws/index.ts';
 import { resolveProcedureLines } from '../procedure/procedure.rules.ts';
+import { dropForProcedures } from '../requirement/requirement.plan.ts';
 import { type NextProcedure, nextOf, pendingNext, setNext, takenBy } from './visit.next.ts';
 import type {
     CheckInInput,
@@ -311,7 +312,11 @@ export const visitService = {
         };
     },
 
-    async setProcedures(input: SetProceduresInput, viewer?: Viewer): Promise<Visit> {
+    async setProcedures(
+        input: SetProceduresInput,
+        viewer?: Viewer,
+        by: string | null = null,
+    ): Promise<Visit> {
         const lines = await resolveProcedureLines(input.procedures);
         const asked =
             input.nextProcedures ??
@@ -374,7 +379,7 @@ export const visitService = {
                 await tx.update(visits).set({ chargedTotal: computedTotal }).where(eq(visits.id, visit.id));
             }
 
-            return next === undefined ? null : setNext(tx, visit, next, new Date());
+            return next === undefined ? null : setNext(tx, visit, next, new Date(), by);
         });
 
         if (booked) broadcast(WS_EVENT.APPOINTMENT_UPDATED, { id: booked });
@@ -612,10 +617,12 @@ export const visitService = {
                 .limit(1);
             if (!appointment) throw AppError.notFound('appointment');
 
+            await dropForProcedures(tx, appointment.patientId, { planVisitId: visit.id }, []);
             await tx.delete(visits).where(eq(visits.id, visit.id));
 
             const now = new Date();
             if (appointment.channel === 'walk_in' || appointment.isOpeningBalance) {
+                await dropForProcedures(tx, appointment.patientId, { appointmentId: appointment.id }, []);
                 await tx.delete(reminders).where(eq(reminders.appointmentId, appointment.id));
                 await tx.delete(appointments).where(eq(appointments.id, appointment.id));
             } else {

@@ -1,5 +1,6 @@
 import {
     DEFAULT_CLINIC_NAME,
+    DEFAULT_REQUIREMENT_TEMPLATE,
     isAcceptableGzip,
     LAB_EXPENSE_CATEGORY_ID,
     LAB_EXPENSE_CATEGORY_NAME,
@@ -75,6 +76,7 @@ export function readLocalFile(file: unknown, checkRows: boolean): { db: DemoDb; 
         throw new LocalStoreError(`the clinic file is version ${String(parsed.version)}`);
     }
     if (parsed.version === 1) withoutExpenses(parsed.db);
+    if (parsed.version < 3) withoutRequirements(parsed.db);
     if (!hasEveryTable(parsed.db)) {
         throw new LocalStoreError('the clinic file is missing part of the clinic');
     }
@@ -109,12 +111,20 @@ function upgrade(db: DemoDb): DemoDb {
     for (const row of db.procedureTypes) row.cost ??= 0;
     for (const line of db.visitProcedures) line.unitCost ??= 0;
     withoutExpenses(db);
+    withoutRequirements(db);
+    db.settings.requirementTemplate ??= DEFAULT_REQUIREMENT_TEMPLATE;
     return db;
 }
 
 function withoutExpenses(db: Partial<DemoDb>): void {
     db.expenseCategories ??= [];
     db.expenses ??= [];
+}
+
+function withoutRequirements(db: Partial<DemoDb>): void {
+    db.requirements ??= [];
+    db.procedureRequirements ??= [];
+    db.patientRequirements ??= [];
 }
 
 function hasEveryTable(db: object): boolean {
