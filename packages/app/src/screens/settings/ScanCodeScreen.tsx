@@ -1,4 +1,4 @@
-import { ERROR_CODE, grantCodeOf, ROLES, type Role } from '@lustre/shared';
+import { ERROR_CODE, invitationOf, localizeCopy, ROLES, type Role } from '@lustre/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -6,7 +6,9 @@ import { BUILD_VARIANT, becomeInDemo, grantCredential, picksDevRole, useDemoMode
 import { QrScanner } from '../../components/domain';
 import { Button, Callout, usePendingAction } from '../../components/ui';
 import { useT } from '../../i18n';
+import { getLocale } from '../../i18n/runtime';
 import { space, Text } from '../../theme';
+import { enterTailnet, NOT_LET_IN, TailnetRefusedError } from '../../tunnel';
 import { Pane } from './components/Pane';
 import { errorText } from './data/errors';
 
@@ -19,6 +21,12 @@ export const REFUSED = {
     [ERROR_CODE.GRANT_REVOKED]: 'This code was withdrawn. Ask for a new one.',
     [ERROR_CODE.LAST_ADMIN]: 'This is the clinic’s only admin phone. Make another phone an admin first.',
 };
+
+/** Why a role code did not work, in the reader's language. */
+export function joinProblem(error: unknown): string {
+    if (error instanceof TailnetRefusedError) return localizeCopy(getLocale(), NOT_LET_IN);
+    return errorText(error, REFUSED);
+}
 
 const DEV_ROLES = picksDevRole(BUILD_VARIANT);
 
@@ -42,17 +50,18 @@ export function ScanCodeScreen({ onBack, onGranted }: ScanCodeScreenProps) {
         if (latched.current) return;
         latched.current = true;
         setScanning(false);
-        const code = grantCodeOf(data);
-        if (!code) {
+        const invitation = invitationOf(data);
+        if (!invitation) {
             setProblem(t('That is not a Lustre role code.'));
             return;
         }
         try {
-            const granted = await redeem.mutateAsync({ code });
+            await enterTailnet(invitation);
+            const granted = await redeem.mutateAsync({ code: invitation.code });
             grantCredential(granted);
             onGranted(granted.role);
         } catch (error) {
-            setProblem(errorText(error, REFUSED));
+            setProblem(joinProblem(error));
         }
     }
 

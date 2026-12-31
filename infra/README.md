@@ -153,6 +153,29 @@ clinic server and prints the QR in the local terminal. `bun grant doctor` and
 (the default is prod). It uses the same SSH host as `bun ship`; pass
 `--host=user@address` if the inventory does not name exactly one clinic.
 
+### The tunnel inside the app
+
+Phones can join the tailnet through Lustre itself (`packages/app/modules/lustre-tunnel`, Tailscale's `tsnet` in Go) instead of the Tailscale app. Everything the app sends to a tailnet address goes through it: the API, `/ws`, updates, crash reports and the reminder alarm's check.
+
+The server adds phones and removes them, so each stack needs its own Tailscale credential. Not one for both: a key must carry exactly the tags of the credential that made it.
+
+1. Signed in as the clinic account, open https://console.tailscale.com/admin/settings/trust-credentials, then Credential → OAuth. Give it write access to **Auth Keys** and **Devices Core**, with `tag:clinic-phone` for prod or `tag:test-phone` for dev.
+2. Deploy that stack once with `TAILSCALE_OAUTH_CLIENT_ID` and `TAILSCALE_OAUTH_CLIENT_SECRET` in the environment. The stack's `.env` keeps them after that.
+
+Treat the secret like an SSH key: Tailscale does not say that the tag limits which devices it can remove, so assume it can remove any of them.
+
+Without them nothing changes: role codes carry no key and phones keep using the Tailscale app. Prod gives phones `tag:clinic-phone`, dev `tag:test-phone`.
+
+- A phone that already has a role code joins by itself after it updates, tests the tunnel and leaves it off.
+- The ops dashboard switches it per phone. A phone that is open follows within a minute.
+- A new role code carries a one-time key that dies with the code. A phone with no Tailscale app uses the tunnel at once.
+- Withdrawing a role removes the phone's device from the tailnet, retrying every minute while Tailscale is out of reach. Devices of the separate Tailscale app are not Lustre's to remove: delete those in the admin console.
+- When the clinic is closed and the app has been in the background for 30 minutes, the tunnel stops until the app is opened. Reminders still ring.
+
+`bun ship --apk` also publishes the APK to the GitHub release `app`, and `.github/workflows/pages.yml` publishes the join page, for phones that are not on the tailnet yet. Turn GitHub Pages on (Settings → Pages → Source: GitHub Actions), then set `join_page_url` on the prod stack in the inventory to `https://lustre-systems.github.io/lustre-clinic/join/`. Until it is set, codes open the clinic's own page, which only a phone already on the tailnet can load.
+
+Building the APK needs Go.
+
 ### License
 
 The server holds a signed license: `{ clinicId, until, issuedAt }`, Ed25519.

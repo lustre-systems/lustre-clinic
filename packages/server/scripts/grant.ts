@@ -39,6 +39,10 @@ function terminalQr(modules: boolean[][]): string {
     return lines.join('\n');
 }
 
+function joinExtras(grant: Awaited<ReturnType<typeof deviceService.issue>>) {
+    return { tailnetKey: grant.tailnetKey, controlUrl: grant.controlUrl, page: grant.joinPage };
+}
+
 const [roleArg, ...labelWords] = process.argv.slice(2);
 const role = roleSchema.safeParse(roleArg);
 
@@ -55,7 +59,7 @@ if (!role.success) {
             timeZone: config.CLINIC_TIME_ZONE,
         });
         const code = grantCodeOf(grant.payload);
-        const qr = tailnetAddress && code ? joinUrl(tailnetAddress, code) : grant.payload;
+        const qr = tailnetAddress && code ? joinUrl(tailnetAddress, code, joinExtras(grant)) : grant.payload;
         const how =
             qr === grant.payload
                 ? 'Scan it in the app: Settings → Scan a role code.'

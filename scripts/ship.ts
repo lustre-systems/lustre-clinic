@@ -226,6 +226,13 @@ async function deploy(): Promise<void> {
 
     say(`Sending the ${tag} releases to ${stack}.`);
     await step('releases', ['bun', 'scripts/pushReleases.ts', `--stack=${stack}`]);
+    if (!dev) await publishApk();
+}
+
+/** The clinic is already updated by now, so a failure here is only something to run again. */
+async function publishApk(): Promise<void> {
+    const published = await timed('public APK', () => run(['bun', 'scripts/publishApk.ts']));
+    if (!published) say('The public APK was not updated. Run `bun scripts/publishApk.ts` to try again.');
 }
 
 function deployFailed(tag: string): never {

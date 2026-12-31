@@ -22,6 +22,7 @@ const TRUNCATED_TABLES = [
     'branches',
     'custom_questions',
     'devices',
+    'tailnet_removals',
     'role_grants',
     'settings',
     'license',

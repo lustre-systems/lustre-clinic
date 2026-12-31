@@ -5,7 +5,7 @@ import { ago, exactTime } from '../format.ts';
 import { trpc } from '../trpc.ts';
 import { CheckHistory } from './CheckHistory.tsx';
 import { clinicFacts, type Fact } from './clinicFacts.ts';
-import { FeatureFlags } from './FeatureFlags.tsx';
+import { TunnelSection } from './TunnelSection.tsx';
 import { Badge, Button, CARD, ErrorNote, type Tone } from './ui.tsx';
 
 type ClinicList = inferRouterOutputs<AppRouter>['clinics']['list'];
@@ -68,7 +68,7 @@ export function ClinicCard({
 
             <CheckHistory checks={clinic.recent} />
 
-            <FeatureFlags clinicId={clinic.id} />
+            <TunnelSection clinic={clinic} />
 
             <footer className="flex flex-wrap items-center gap-3 border-line border-t px-6 py-4">
                 <Button

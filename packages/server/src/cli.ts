@@ -9,6 +9,7 @@ const COMMANDS = {
     seed: () => import('../scripts/seed.ts'),
     grant: () => import('../scripts/grant.ts'),
     license: () => import('../scripts/license.ts'),
+    tunnel: () => import('../scripts/tunnel.ts'),
     'import-local': () => import('../scripts/import-local.ts'),
 };
 

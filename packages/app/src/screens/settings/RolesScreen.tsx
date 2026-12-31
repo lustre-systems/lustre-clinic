@@ -11,7 +11,14 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { getConnectionState, type RouterOutput, useCredential, useDemoMode, useTRPC } from '../../api';
+import {
+    getConnectionState,
+    type RouterOutput,
+    serverAddresses,
+    useCredential,
+    useDemoMode,
+    useTRPC,
+} from '../../api';
 import { formatStamp } from '../../components/domain';
 import {
     ActionBar,
@@ -237,10 +244,14 @@ function GrantRow({ grant, mine, onPress }: { grant: Grant; mine: boolean; onPre
     );
 }
 
-function qrValue(payload: string, demo: boolean): string {
+function qrValue(issued: Issued, demo: boolean): string {
     const base = demo ? null : getConnectionState().baseUrl;
-    const code = grantCodeOf(payload);
-    return base && code ? joinUrl(base, code) : payload;
+    // On the clinic wifi this phone's own address for the server is no use to one joining the tailnet.
+    const server = issued.tailnetKey ? (serverAddresses().tailscale ?? base) : base;
+    const code = grantCodeOf(issued.payload);
+    if (!server || !code) return issued.payload;
+    const { tailnetKey, controlUrl, joinPage } = issued;
+    return joinUrl(server, code, { tailnetKey, controlUrl, page: joinPage });
 }
 
 function MakeCodeSheet({
@@ -301,7 +312,7 @@ function MakeCodeSheet({
         >
             {issued ? (
                 <View style={styles.code}>
-                    <QrCode value={qrValue(issued.payload, demo.enabled)} size={264} testID="roles-qr" />
+                    <QrCode value={qrValue(issued, demo.enabled)} size={264} testID="roles-qr" />
                     <Text variant="subhead" tone="muted" style={styles.codeText}>
                         {t(
                             '{role} code for {label}. Scan it with that phone’s camera, or in Lustre: Settings → Scan a role code. Works once, until {when}.',

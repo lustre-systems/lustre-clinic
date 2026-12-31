@@ -109,6 +109,18 @@ jobs:
           TZ=Africa/Cairo bun test ./packages/app ./packages/shared
           TZ=Asia/Tokyo bun test ./packages/app ./packages/shared
 
+      # The tunnel inside the app (packages/app/modules/lustre-tunnel). The Android
+      # build compiles it; this only runs its own tests.
+      - name: Install Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: packages/app/modules/lustre-tunnel/go/go.mod
+          cache-dependency-path: packages/app/modules/lustre-tunnel/go/go.sum
+
+      - name: Test the tunnel
+        working-directory: packages/app/modules/lustre-tunnel/go
+        run: go vet ./... && go test ./...
+
       # Advisory only. Reports dead code, duplication and complexity introduced by
       # this change as annotations and a job summary; the backlog in untouched
       # files never fails a run, and neither does a failing verdict.

@@ -16,6 +16,7 @@ import { reminderHandlers } from './reminder';
 import { requirementHandlers } from './requirement';
 import { settingsHandlers } from './settings';
 import { statsHandlers } from './stats';
+import { tunnelHandlers } from './tunnel';
 import { visitHandlers } from './visit';
 
 type Handler = (input: never, caller: DemoCaller) => unknown;
@@ -130,6 +131,11 @@ const handlers = {
     'backup.linkDrive': backupHandlers.linkDrive,
 
     'migration.progress': migrationHandlers.progress,
+
+    'tunnel.state': tunnelHandlers.state,
+    'tunnel.invite': tunnelHandlers.invite,
+    'tunnel.joined': tunnelHandlers.joined,
+    'tunnel.report': tunnelHandlers.report,
 
     'device.me': deviceHandlers.me,
     'device.redeem': deviceHandlers.redeem,

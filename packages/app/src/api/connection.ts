@@ -1,4 +1,5 @@
 import { AppState, type NativeEventSubscription } from 'react-native';
+import { tunnelIsOnlyWay } from '../../modules/lustre-tunnel';
 import { noteConnection } from '../reporting/trail';
 import { BUILD_VARIANT, serverAddresses, timing, trpcUrl } from './config';
 import { deviceBackend } from './demo';
@@ -125,6 +126,10 @@ async function probe(base: string, timeoutMs: number): Promise<boolean> {
     }
 }
 
+function tailnetProbeMs(): number {
+    return tunnelIsOnlyWay() ? timing.tunnelProbeMs : timing.tailscaleProbeMs;
+}
+
 let inFlight: Promise<string> | null = null;
 
 async function probeBoth(): Promise<string> {
@@ -138,7 +143,7 @@ async function probeBoth(): Promise<string> {
         return lan;
     }
 
-    if (tailscale && (await probe(tailscale, timing.tailscaleProbeMs))) {
+    if (tailscale && (await probe(tailscale, tailnetProbeMs()))) {
         armStaleTimer();
         emit({
             status: 'online',

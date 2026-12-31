@@ -2,6 +2,7 @@ import { DATABASE_PATH } from '../config.ts';
 import { type ClinicDetails, readDetails } from './details.ts';
 import { checkHealth, type HealthCheck } from './health.ts';
 import { type Clinic, findClinic, listClinics } from './inventory.ts';
+import { type ClinicPhones, readPhones, switchTunnel } from './phones.ts';
 import { describeMigration, type MigrationState, readLatestRelease, readMigrations } from './release.ts';
 import { ClinicStore } from './store.ts';
 
@@ -18,6 +19,7 @@ interface ClinicOverview {
     migration: MigrationState;
     recent: HealthCheck[];
     details: ClinicDetails | null;
+    phones: ClinicPhones | null;
 }
 
 async function check(clinic: Clinic): Promise<void> {
@@ -49,6 +51,7 @@ export const clinicsService = {
                 migration: describeMigration(answer?.migration ?? null, migrations),
                 recent,
                 details: store.details(id),
+                phones: store.phones(id),
             });
         }
         return { latestRelease, clinics: overviews };
@@ -63,6 +66,18 @@ export const clinicsService = {
         const clinic = await findClinic(id);
         const details = await readDetails(clinic);
         store.saveDetails(id, details);
+    },
+
+    async readPhones(id: string): Promise<void> {
+        const clinic = await findClinic(id);
+        const phones = await readPhones(clinic);
+        store.savePhones(id, phones);
+    },
+
+    async switchTunnel(id: string, deviceId: string, on: boolean): Promise<void> {
+        const clinic = await findClinic(id);
+        const phones = await switchTunnel(clinic, deviceId, on);
+        store.savePhones(id, phones);
     },
 };
 

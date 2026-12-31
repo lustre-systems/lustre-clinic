@@ -20,6 +20,7 @@ import { type OpenRecordRequest, PatientsCluster, useInvalidatePatients } from '
 import { phoneFilter, SettingsScreen, slidesFor, WhatsNew } from '../screens/settings';
 import { StatsScreen } from '../screens/stats';
 import { color } from '../theme';
+import { useTunnelRest, useTunnelSync } from '../tunnel';
 import { ApkUpdateBanner } from './ApkUpdateBanner';
 import { BackupsNudge } from './BackupsNudge';
 import { type BackStack, type BackStacks, backFromRoot, createBackStacks } from './backStack';
@@ -77,6 +78,8 @@ export function AppShell() {
     useVisitFinishAction(roleReady ? role : null);
     useArrivalNotices(roleReady ? role : null);
     useCrashReportRole(role);
+    useTunnelSync();
+    useTunnelRest();
 
     const { status } = useConnection();
     const [route, setRoute] = useState<ShellRoute>('app');
@@ -290,7 +293,7 @@ export function AppShell() {
                     {disconnected ? <OfflineScreen /> : null}
                     {refused ? <ProvisionScreen refusal={refusal} /> : null}
                     {outdated || locked ? <LicenseGateScreen license={license} /> : null}
-                    {disconnected ? null : <JoinSheet onDone={showToast} />}
+                    <JoinSheet offline={disconnected} onDone={showToast} />
                 </View>
 
                 {away || bar ? null : (

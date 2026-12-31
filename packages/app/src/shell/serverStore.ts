@@ -14,6 +14,7 @@ import {
     trpcClient,
     useDeviceBackend,
 } from '../api';
+import { leaveTailnet } from '../tunnel/enter';
 import { hydratingSubscribe } from './hydratingSubscribe';
 
 const STORAGE_PREFIX =
@@ -140,6 +141,7 @@ export async function disconnectServer(): Promise<void> {
         reconfiguring: false,
     });
     await AsyncStorage.multiRemove([LAN_KEY, TAILSCALE_KEY]).catch(() => undefined);
+    await leaveTailnet().catch(() => undefined);
 }
 
 export async function saveServerAddresses(next: ServerAddresses): Promise<void> {

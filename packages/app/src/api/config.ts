@@ -51,6 +51,8 @@ export function setServerAddresses(next: Partial<ServerAddresses>): void {
 export const timing = {
     lanProbeMs: 500,
     tailscaleProbeMs: 3_000,
+    // The tunnel starts with the app, and takes about 3 s when nothing else is up.
+    tunnelProbeMs: 7_000,
     requestMs: 5_000,
     reconnectMinMs: 2_000,
     reconnectMaxMs: 30_000,

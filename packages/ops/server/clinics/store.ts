@@ -2,6 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { openDatabase } from '../database.ts';
 import { type ClinicDetails, detailsSchema } from './details.ts';
 import type { HealthCheck } from './health.ts';
+import { type ClinicPhones, clinicPhonesSchema } from './phones.ts';
 
 const KEEP_MS = 30 * 86_400_000;
 
@@ -22,6 +23,10 @@ const SCHEMA = `
         PRIMARY KEY (clinic, checked_at)
     );
     CREATE TABLE IF NOT EXISTS clinic_details (
+        clinic TEXT PRIMARY KEY,
+        body TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS clinic_phones (
         clinic TEXT PRIMARY KEY,
         body TEXT NOT NULL
     );
@@ -73,5 +78,17 @@ export class ClinicStore {
         );
         const row = query.get(clinic);
         return row ? detailsSchema.parse(JSON.parse(row.body)) : null;
+    }
+
+    savePhones(clinic: string, phones: ClinicPhones): void {
+        this.db.run('INSERT OR REPLACE INTO clinic_phones VALUES (?, ?)', [clinic, JSON.stringify(phones)]);
+    }
+
+    phones(clinic: string): ClinicPhones | null {
+        const query = this.db.query<{ body: string }, [string]>(
+            'SELECT body FROM clinic_phones WHERE clinic = ?',
+        );
+        const row = query.get(clinic);
+        return row ? clinicPhonesSchema.parse(JSON.parse(row.body)) : null;
     }
 }

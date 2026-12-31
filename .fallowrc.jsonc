@@ -8,6 +8,7 @@
         // Run by path from scripts/ship.ts and the Ansible play.
         "scripts/pushBinary.ts",
         "scripts/pushReleases.ts",
+        "scripts/publishApk.ts",
         // Loaded by packages/ops/web/index.html, which is Vite's root.
         "packages/ops/web/main.tsx",
         // Run by path from packages/ops/server/walkthrough/slides.ts.

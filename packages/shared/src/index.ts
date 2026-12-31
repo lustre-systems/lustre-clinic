@@ -12,3 +12,4 @@ export * from './localClinic.ts';
 export * from './locale.ts';
 export * from './reminder.ts';
 export * from './requirements.ts';
+export * from './tunnel.ts';

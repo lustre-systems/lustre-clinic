@@ -569,7 +569,7 @@ describe('the join page', () => {
         expect(response.headers.get('content-type')).toContain('text/html');
         const page = await response.text();
         expect(page).toContain('/app/android.apk');
-        expect(page).toContain('://join?code=');
+        expect(page).toContain('://join?');
         expect(page).toContain('location.hash');
     });
 });

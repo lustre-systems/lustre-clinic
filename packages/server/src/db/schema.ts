@@ -19,6 +19,7 @@ import {
     ROLES,
     TEETH,
     TOLD_VIA,
+    type TunnelReport,
     WHATSAPP_APPS,
 } from '@lustre/shared';
 import { sql } from 'drizzle-orm';
@@ -325,6 +326,8 @@ export const roleGrants = pgTable('role_grants', {
     expiresAt: timestamptz('expires_at').notNull(),
     redeemedAt: timestamptz('redeemed_at'),
     revokedAt: timestamptz('revoked_at'),
+    /** The one-time tailnet key printed in this code, so withdrawing the code cancels it. */
+    tailnetKeyId: text('tailnet_key_id'),
 });
 
 export const devices = pgTable('devices', {
@@ -338,6 +341,18 @@ export const devices = pgTable('devices', {
     tokenHash: text('token_hash').notNull().unique(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     revokedAt: timestamptz('revoked_at'),
+    /** The phone's own node on the tailnet, once it has joined by itself. */
+    tailnetNodeId: text('tailnet_node_id').unique(),
+    tunnelEnabled: boolean('tunnel_enabled').notNull().default(false),
+    /** What the phone last said about itself. Null until it runs an app with the tunnel. */
+    tunnelReport: jsonb('tunnel_report').$type<TunnelReport>(),
+    tunnelReportedAt: timestamptz('tunnel_reported_at'),
+});
+
+/** Nodes of phones that lost their role, kept until Tailscale confirms each is gone. */
+export const tailnetRemovals = pgTable('tailnet_removals', {
+    nodeId: text('node_id').primaryKey(),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
 });
 
 export const license = pgTable(
@@ -481,6 +496,7 @@ export const schema = {
     refEdits,
     roleGrants,
     devices,
+    tailnetRemovals,
     settings,
     license,
     licenseHistory,

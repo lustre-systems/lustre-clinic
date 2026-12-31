@@ -1,0 +1,38 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.lustre.clinic'
+version = '0.0.0'
+
+def moduleDir = file('..')
+def nativeOut = file('../.build/out')
+def abis = (findProperty('reactNativeArchitectures') ?: 'arm64-v8a').toString().split(',').collect { it.trim() }
+
+android {
+  namespace "expo.modules.lustretunnel"
+  defaultConfig {
+    versionCode 1
+    versionName '0.0.0'
+    consumerProguardFiles 'proguard-rules.pro'
+  }
+  sourceSets {
+    main.jniLibs.srcDir new File(nativeOut, 'jni')
+  }
+}
+
+def buildTailnet = tasks.register('buildTailnet', Exec) {
+  workingDir moduleDir
+  commandLine(['./build-native.sh'] + abis)
+  inputs.dir(new File(moduleDir, 'go'))
+  inputs.file(new File(moduleDir, 'build-native.sh'))
+  inputs.property('abis', abis)
+  outputs.dir(nativeOut)
+}
+
+tasks.named('preBuild') { dependsOn(buildTailnet) }
+
+dependencies {
+  implementation files(new File(nativeOut, 'classes.jar')) { builtBy(buildTailnet) }
+}

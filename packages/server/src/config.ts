@@ -26,6 +26,15 @@ const envSchema = z.object({
 
     TAILSCALE_HOSTNAME: z.string().optional(),
     TAILSCALE_IP: z.string().optional(),
+    // Lets this server add phones to the tailnet and take them off it again.
+    TAILSCALE_OAUTH_CLIENT_ID: z.string().optional(),
+    TAILSCALE_OAUTH_CLIENT_SECRET: z.string().optional(),
+    TAILSCALE_PHONE_TAG: z.string().default('tag:clinic-phone'),
+    TAILSCALE_API_URL: z.string().default('https://api.tailscale.com'),
+    // Empty means Tailscale's own. Only a test tailnet sets it.
+    TAILSCALE_CONTROL_URL: z.string().default(''),
+    // Where a phone that is not on the tailnet yet can open the join page.
+    JOIN_PAGE_URL: z.string().default(''),
 
     BACKUP_ENCRYPTION_KEY: z.string().optional(),
     BACKUP_DIR: z.string().default('./backups'),

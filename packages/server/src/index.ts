@@ -1,5 +1,6 @@
 import { startBackupJob } from './background/backup.job.ts';
 import { startMinAppJob } from './background/minApp.job.ts';
+import { startTailnetRemovalJob } from './background/tailnetRemoval.job.ts';
 import { config } from './config.ts';
 import { runMigrations } from './db/migrate.ts';
 import { logger } from './logger.ts';
@@ -32,6 +33,7 @@ await settingsService.ensureSeeded();
 
 const backupJob = startBackupJob();
 const minAppJob = startMinAppJob();
+const tailnetRemovalJob = startTailnetRemovalJob();
 
 const server = createServer();
 
@@ -48,6 +50,7 @@ async function shutdown(signal: string) {
     logger.info({ signal }, 'shutting down');
     backupJob.stop();
     minAppJob.stop();
+    tailnetRemovalJob.stop();
     stopMonitoring();
     // Phones hold their socket open indefinitely, and server.stop() waits on
     // them too, so they are told to go first. They reconnect once it is back.

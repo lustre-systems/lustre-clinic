@@ -1392,6 +1392,10 @@ export const COPY_AR = {
     'There is no second phone in the demo. Pick the role this phone should have.':
         'لا يوجد هاتف ثانٍ في الوضع التجريبي. اختر الدور الذي يأخذه هذا الهاتف.',
     'This code was not made by this clinic’s server.': 'هذا الرمز لم ينشئه خادم هذه العيادة.',
+    'This code could not connect the phone to the clinic. It may have been used or expired. Ask for a new one.':
+        'تعذّر توصيل الهاتف بالعيادة باستخدام هذا الرمز. ربما استُخدم من قبل أو انتهت صلاحيته. اطلب رمزًا جديدًا.',
+    'The app cannot reach the clinic computer. Check that this phone has internet, then try again.':
+        'لا يستطيع التطبيق الوصول إلى كمبيوتر العيادة. تأكد من اتصال الهاتف بالإنترنت ثم حاول مرة أخرى.',
     'This code has expired. Ask for a new one.': 'انتهت صلاحية هذا الرمز. اطلب رمزًا جديدًا.',
     'This code has already been used on a phone. Ask for a new one.':
         'استُخدم هذا الرمز على هاتف من قبل. اطلب رمزًا جديدًا.',

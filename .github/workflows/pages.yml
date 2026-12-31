@@ -1,0 +1,56 @@
+name: pages
+
+# The join page a role code opens on a phone that is not on the clinic's tailnet
+# yet. It holds no clinic data: the code and the key stay after the # in the
+# link, which a browser never sends. Needs Settings -> Pages -> Source set to
+# "GitHub Actions" once.
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/server/src/modules/device/joinPage.ts
+      - packages/shared/src/constants.ts
+      - scripts/joinPage.ts
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Write the page
+        run: bun scripts/joinPage.ts _site
+
+      - name: Upload it
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Publish it
+        id: deploy
+        uses: actions/deploy-pages@v4

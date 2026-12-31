@@ -1,17 +1,12 @@
-import { joinLinkOf } from '@lustre/shared';
+import { type Invitation, joinLinkOf } from '@lustre/shared';
 // biome-ignore lint/style/noRestrictedImports: listens for the links Android opens the app with — a native event source
 import { useEffect, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 
-export interface PendingJoin {
-    code: string;
-    server: string | null;
-}
-
-let pending: PendingJoin | null = null;
+let pending: Invitation | null = null;
 const listeners = new Set<() => void>();
 
-function set(next: PendingJoin | null): void {
+function set(next: Invitation | null): void {
     pending = next;
     for (const listener of listeners) listener();
 }
@@ -38,7 +33,7 @@ export function useJoinLinks(): void {
     }, []);
 }
 
-export function usePendingJoin(): PendingJoin | null {
+export function usePendingJoin(): Invitation | null {
     return useSyncExternalStore(subscribe, () => pending);
 }
 

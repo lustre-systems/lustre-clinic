@@ -27,6 +27,7 @@ import { Button, ConfirmSheet, Dot, TextField } from '../components/ui';
 import { useT } from '../i18n';
 import { RecoveryCodePrompt } from '../recovery';
 import { color, radius, space, Text } from '../theme';
+import { enterTailnet, NOT_LET_IN } from '../tunnel';
 import {
     NOT_DEV_SERVER,
     NOT_ON_TAILNET,
@@ -53,7 +54,8 @@ export function SetupScreen() {
     const t = useT();
     const { refusal } = useCredential();
     const current = serverAddresses();
-    const suggested = usePendingJoin()?.server ?? null;
+    const join = usePendingJoin();
+    const suggested = join?.server ?? null;
     const onTailnet = suggested !== null && isTailnetAddress(suggested);
     const [lan, setLan] = useState(current.lan ?? (LAN_ALLOWED && suggested && !onTailnet ? suggested : ''));
     const [tailscale, setTailscale] = useState(current.tailscale ?? (onTailnet ? suggested : ''));
@@ -167,6 +169,14 @@ export function SetupScreen() {
 
         applyAddresses(candidate);
         const startedAt = Date.now();
+        try {
+            if (join) await enterTailnet(join);
+        } catch {
+            applyAddresses(previous);
+            setTesting(false);
+            setAttempt({ ok: false, message: NOT_LET_IN });
+            return;
+        }
         const reached = await reprobe();
         const ms = Date.now() - startedAt;
         setTesting(false);

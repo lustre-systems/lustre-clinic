@@ -1,6 +1,7 @@
 package expo.modules.lustrealarm
 
 import android.os.SystemClock
+import expo.modules.lustretunnel.Tunnel
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,6 +27,9 @@ object ReminderCheck {
   // Inside the ~10 s Android gives an alarm to start its foreground service,
   // with room left to start it.
   private const val BUDGET_MS = 6_000L
+  // The alarm usually wakes a dead process, and the tunnel then takes 2 to 3 s
+  // to start. Leaves enough of the budget for the two requests after it.
+  private const val TUNNEL_START_MS = 4_000L
 
   private sealed interface Answer {
     data class Body(val text: String) : Answer
@@ -35,6 +39,10 @@ object ReminderCheck {
 
   fun shouldRing(check: Check): Boolean {
     val deadline = SystemClock.elapsedRealtime() + BUDGET_MS
+    return Tunnel.whileUp(TUNNEL_START_MS) { ask(check, deadline) }
+  }
+
+  private fun ask(check: Check, deadline: Long): Boolean {
     for (base in check.bases) {
       // Each address gets what is left, not a fixed share: the LAN address
       // timing out on mobile data must still leave time for Tailscale.

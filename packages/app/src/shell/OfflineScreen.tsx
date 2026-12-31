@@ -1,6 +1,7 @@
 import type { CopyVars } from '@lustre/shared';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
+import { tunnelIsOnlyWay } from '../../modules/lustre-tunnel';
 import { allowsLan, BUILD_VARIANT, useConnection } from '../api';
 import { GLYPH } from '../components/domain';
 import { Button } from '../components/ui';
@@ -9,6 +10,15 @@ import { SavedScheduleList, useSavedSchedule } from '../screens/day';
 import { color, space, Text } from '../theme';
 import { DeadEnd } from './DeadEnd';
 import { requestReconfigure } from './serverStore';
+
+function adviceFor(): string {
+    if (tunnelIsOnlyWay()) {
+        return 'The app cannot reach the clinic computer. Check that this phone has internet, then try again.';
+    }
+    return allowsLan(BUILD_VARIANT)
+        ? 'The app cannot reach the clinic computer. Check that you are on the clinic wifi or Tailscale, then try again.'
+        : 'The app cannot reach the clinic computer. Check that you are signed in to Tailscale, then try again.';
+}
 
 export function OfflineScreen() {
     const t = useT();
@@ -29,11 +39,7 @@ export function OfflineScreen() {
         <DeadEnd
             glyph={<GLYPH.offline size={22} color={color.ink2} strokeWidth={2} />}
             title={t('No connection to the clinic')}
-            body={t(
-                allowsLan(BUILD_VARIANT)
-                    ? 'The app cannot reach the clinic computer. Check that you are on the clinic wifi or Tailscale, then try again.'
-                    : 'The app cannot reach the clinic computer. Check that you are signed in to Tailscale, then try again.',
-            )}
+            body={t(adviceFor())}
             after={saved ? <SavedScheduleList schedule={saved} /> : null}
         >
             <Button

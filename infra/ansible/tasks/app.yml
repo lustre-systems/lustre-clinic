@@ -134,6 +134,11 @@
     # The dump encryption key. Supplied by the operator, never generated here:
     # a key this play invented would only ever live on the clinic machine.
     stack_backup_key: "{{ lookup('ansible.builtin.env', 'BACKUP_ENCRYPTION_KEY') or existing.BACKUP_ENCRYPTION_KEY | default('') }}"
+    # Lets the server add phones to the tailnet and remove them. Unset, phones
+    # keep using the Tailscale app.
+    stack_tailscale:
+      client_id: "{{ lookup('ansible.builtin.env', 'TAILSCALE_OAUTH_CLIENT_ID') or existing.TAILSCALE_OAUTH_CLIENT_ID | default('') }}"
+      client_secret: "{{ lookup('ansible.builtin.env', 'TAILSCALE_OAUTH_CLIENT_SECRET') or existing.TAILSCALE_OAUTH_CLIENT_SECRET | default('') }}"
     stack_drive:
       folder_id: "{{ lookup('ansible.builtin.env', 'BACKUP_DRIVE_FOLDER_ID') or existing.BACKUP_DRIVE_FOLDER_ID | default('') }}"
       oauth_client_id: "{{ lookup('ansible.builtin.env', 'BACKUP_DRIVE_OAUTH_CLIENT_ID') or existing.BACKUP_DRIVE_OAUTH_CLIENT_ID | default('') }}"

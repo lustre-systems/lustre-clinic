@@ -11,7 +11,7 @@ import {
     WS_EVENT,
 } from '@lustre/shared';
 import { and, desc, eq, gt, isNotNull, isNull, lte, notExists, or } from 'drizzle-orm';
-import { serverEnvironment } from '../../config.ts';
+import { config, serverEnvironment } from '../../config.ts';
 import { type DatabaseEnvironment, databaseEnvironment } from '../../db/environment.ts';
 import { db, type Executor, sql } from '../../db/index.ts';
 import { devices, roleGrants } from '../../db/schema.ts';
@@ -19,6 +19,7 @@ import { AppError, isAppError } from '../../errors/AppError.ts';
 import { logger } from '../../logger.ts';
 import { broadcast, disconnectDevice, disconnectUnprovisioned } from '../../ws/index.ts';
 import { settingsService } from '../settings/settings.service.ts';
+import { tunnelService } from '../tunnel/tunnel.service.ts';
 import type { IssueGrantInput } from './device.schema.ts';
 
 interface Caller {
@@ -34,6 +35,11 @@ interface IssuedGrant {
     label: string;
     expiresAt: Date;
     payload: string;
+    /** Lets the phone that scans the code onto the tailnet, once. */
+    tailnetKey: string | null;
+    controlUrl: string | null;
+    /** The public copy of the join page, once there is one. */
+    joinPage: string | null;
 }
 
 interface Redeemed {
@@ -98,6 +104,23 @@ async function lockAdmins(executor: Executor): Promise<string[]> {
 async function deleteGrant(executor: Executor, grantId: string): Promise<void> {
     await executor.delete(devices).where(eq(devices.grantId, grantId));
     await executor.delete(roleGrants).where(eq(roleGrants.id, grantId));
+}
+
+/** A phone that changes role is still the same device on the tailnet. */
+async function keepTunnel(
+    executor: Executor,
+    old: typeof devices.$inferSelect,
+    deviceId: string,
+): Promise<void> {
+    await executor
+        .update(devices)
+        .set({
+            tailnetNodeId: old.tailnetNodeId,
+            tunnelEnabled: old.tunnelEnabled,
+            tunnelReport: old.tunnelReport,
+            tunnelReportedAt: old.tunnelReportedAt,
+        })
+        .where(eq(devices.id, deviceId));
 }
 
 async function purge(executor: Executor): Promise<void> {
@@ -201,6 +224,7 @@ export const deviceService = {
         const code = randomToken();
         const id = Bun.randomUUIDv7();
         const expiresAt = new Date(Date.now() + GRANT_TTL_MINUTES * 60_000);
+        const joinKey = await tunnelService.keyForGrant();
 
         await db.insert(roleGrants).values({
             id,
@@ -209,11 +233,21 @@ export const deviceService = {
             codeHash: hashOf(code),
             issuedBy,
             expiresAt,
+            tailnetKeyId: joinKey?.id ?? null,
         });
 
         logger.info({ grantId: id, role: input.role, issuedBy }, 'role grant issued');
         broadcast(WS_EVENT.DEVICES_UPDATED);
-        return { id, role: input.role, label: input.label, expiresAt, payload: grantPayload(code) };
+        return {
+            id,
+            role: input.role,
+            label: input.label,
+            expiresAt,
+            payload: grantPayload(code),
+            tailnetKey: joinKey?.key ?? null,
+            controlUrl: config.TAILSCALE_CONTROL_URL || null,
+            joinPage: config.JOIN_PAGE_URL || null,
+        };
     },
 
     async redeem(code: string, previous: string | null = null): Promise<Redeemed> {
@@ -247,7 +281,7 @@ export const deviceService = {
             });
             const [old] = previous
                 ? await tx
-                      .select({ id: devices.id, grantId: devices.grantId, role: devices.role })
+                      .select()
                       .from(devices)
                       .where(eq(devices.tokenHash, hashOf(previous)))
                       .limit(1)
@@ -258,9 +292,13 @@ export const deviceService = {
                     throw new AppError(ERROR_CODE.LAST_ADMIN, 'this is the only admin phone', 409);
                 }
             }
-            if (old) await deleteGrant(tx, old.grantId);
+            if (old) {
+                await deleteGrant(tx, old.grantId);
+                await keepTunnel(tx, old, deviceId);
+            }
             return {
                 grantId: grant.id,
+                keyId: grant.tailnetKeyId,
                 deviceId,
                 role: grant.role,
                 label: grant.label,
@@ -283,6 +321,8 @@ export const deviceService = {
             throw new AppError(ERROR_CODE.GRANT_INVALID, 'no such grant', 404);
         }
 
+        // The phone is in, with the key or without needing it.
+        void tunnelService.cancelKey(redeemed.keyId);
         if (redeemed.replaced) disconnectDevice(redeemed.replaced);
         logger.info(
             {
@@ -329,7 +369,7 @@ export const deviceService = {
     },
 
     async revoke(grantId: string, caller: Caller): Promise<void> {
-        const deviceId = await db.transaction(async (tx) => {
+        const { deviceId, keyId } = await db.transaction(async (tx) => {
             const [grant] = await tx
                 .select()
                 .from(roleGrants)
@@ -345,9 +385,14 @@ export const deviceService = {
                 if (!caller.deviceId || !admins.includes(caller.deviceId)) throw forbidden('manage roles');
             }
 
+            if (device?.tailnetNodeId) await tunnelService.queueRemoval(tx, device.tailnetNodeId);
             await deleteGrant(tx, grantId);
-            return device?.id ?? null;
+            return { deviceId: device?.id ?? null, keyId: grant.tailnetKeyId };
         });
+
+        // Lustre refuses the phone from here on. Tailscale may take longer, or be out of reach.
+        void tunnelService.cancelKey(keyId);
+        tunnelService.removeSoon();
 
         if (deviceId) disconnectDevice(deviceId);
         logger.info({ grantId, deviceId, revokedBy: caller.deviceId }, 'role grant revoked');

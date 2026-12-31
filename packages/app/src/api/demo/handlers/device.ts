@@ -147,6 +147,9 @@ export const deviceHandlers = {
             label: row.label,
             expiresAt: row.expiresAt,
             payload: grantPayload(code),
+            tailnetKey: null,
+            controlUrl: null,
+            joinPage: null,
         };
     },
 

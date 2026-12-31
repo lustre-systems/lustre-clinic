@@ -15,6 +15,7 @@ import { reminderRouter } from '../modules/reminder/reminder.router.ts';
 import { requirementRouter } from '../modules/requirement/requirement.router.ts';
 import { settingsRouter } from '../modules/settings/settings.router.ts';
 import { statsRouter } from '../modules/stats/stats.router.ts';
+import { tunnelRouter } from '../modules/tunnel/tunnel.router.ts';
 import { versionProcedure } from '../modules/version/version.router.ts';
 import { visitRouter } from '../modules/visit/visit.router.ts';
 import { router } from './init.ts';
@@ -38,6 +39,7 @@ export const appRouter = router({
     release: releaseRouter,
     device: deviceRouter,
     license: licenseRouter,
+    tunnel: tunnelRouter,
     version: versionProcedure,
 });
 

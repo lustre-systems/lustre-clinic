@@ -87,6 +87,10 @@ export const WS_PATH = '/ws';
 export const WS_CLOSE_REFUSED = 1008;
 
 export const APK_PATH = '/app/android.apk';
+
+/** The same file for a phone that cannot open the clinic's server in a browser. `bun ship --apk` replaces it. */
+export const PUBLIC_APK_URL =
+    'https://github.com/lustre-systems/lustre-clinic/releases/download/app/lustre.apk';
 export const UPDATES_MANIFEST_PATH = '/updates/manifest';
 export const UPDATES_ASSETS_PATH = '/updates/assets';
 export const UPDATES_CHANNEL = 'production';

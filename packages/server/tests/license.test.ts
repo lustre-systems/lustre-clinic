@@ -103,7 +103,7 @@ function procedureAt(caller: Caller, path: string): (input?: unknown) => Promise
     ) => Promise<unknown>;
 }
 
-const OPEN = /^(health|release|device|license|backup)\.|^version$/;
+const OPEN = /^(health|release|device|license|backup|tunnel)\.|^version$/;
 
 const SILENCING = ['reminder.dismissToday', 'reminder.resumeToday'];
 
