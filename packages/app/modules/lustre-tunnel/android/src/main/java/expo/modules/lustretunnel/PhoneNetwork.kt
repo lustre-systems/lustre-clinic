@@ -46,9 +46,13 @@ class PhoneNetwork(context: Context) : Platform {
     val active = connectivity.activeNetwork ?: return null
     if (!isVpn(active)) return active
     @Suppress("DEPRECATION")
-    val all = connectivity.allNetworks
-    return all.firstOrNull { reachesInternet(it) && !isVpn(it) }
+    val candidates = connectivity.allNetworks.filter { reachesInternet(it) && !isVpn(it) }
+    // Mobile data stays listed while the phone is on Wi-Fi, and Android uses the Wi-Fi.
+    return candidates.firstOrNull { !isMobile(it) } ?: candidates.firstOrNull()
   }
+
+  private fun isMobile(network: Network): Boolean =
+    connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ?: false
 
   private fun isVpn(network: Network): Boolean =
     connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ?: false
