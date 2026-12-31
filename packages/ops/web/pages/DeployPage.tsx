@@ -57,7 +57,7 @@ export function DeployPage() {
             {plan.data && (
                 <ChangelogSection
                     title={version ? `New in ${version}` : 'New since the last release'}
-                    entries={plan.data.entries}
+                    changes={plan.data.changes}
                 />
             )}
             {version && <WalkthroughSection next={version} released={checkout?.released ?? false} />}

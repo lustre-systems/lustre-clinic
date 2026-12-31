@@ -4,7 +4,14 @@ import { listClinics } from '../clinics/inventory.ts';
 import { DATA_DIR, DATABASE_PATH, REPO_ROOT } from '../config.ts';
 import { ConflictError } from '../errors.ts';
 import { deployBlockers, retryBlockers } from './blockers.ts';
-import { type ChangelogSection, cutVersion, parseChangelog, pendingSections } from './changelog.ts';
+import {
+    type ChangelogGroup,
+    type ChangelogSection,
+    cutVersion,
+    filledGroups,
+    parseChangelog,
+    pendingSections,
+} from './changelog.ts';
 import { type CustomLimits, customRefusal } from './customVersion.ts';
 import { type Checkout, readCheckout } from './git.ts';
 import { type DeployStatus, jobStatus, readLog, startJob, stopJob } from './job.ts';
@@ -19,7 +26,7 @@ let starting = false;
 
 interface DeployPlan {
     checkout: Checkout;
-    entries: string[];
+    changes: ChangelogGroup[];
     /** Whether this goes out as an APK or over the air. */
     apk: boolean;
     options: DeployOption[];
@@ -59,14 +66,14 @@ async function readPlan(): Promise<DeployPlan> {
         hasPasswordFile(),
     ]);
     const sections = await readSections(checkout);
-    const entries = sections.flatMap((section) => section.entries);
+    const changes = sections.flatMap(filledGroups);
     const next = checkout.released ? NOTHING_NEXT : await readNextRelease();
     const cut = cutVersion(sections);
     const options = next.options.map((option) => onlyCutVersion(option, cut));
-    const blockers = deployBlockers({ checkout, clinics: clinics.length, entries: entries.length });
+    const blockers = deployBlockers({ checkout, clinics: clinics.length, changes: changes.length });
     const lowest = next.options.find((option) => option.bump === 'patch')?.version ?? null;
     const custom = { lowest, cut };
-    return { checkout, entries, apk: next.apk, options, custom, blockers, passwordNeeded: !passwordFile };
+    return { checkout, changes, apk: next.apk, options, custom, blockers, passwordNeeded: !passwordFile };
 }
 
 async function expectedVersion({ release, version }: DeployRequest): Promise<string> {

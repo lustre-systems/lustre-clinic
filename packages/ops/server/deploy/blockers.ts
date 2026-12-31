@@ -3,7 +3,7 @@ import type { Checkout } from './git.ts';
 interface Situation {
     checkout: Checkout;
     clinics: number;
-    entries: number;
+    changes: number;
 }
 
 /** `bun ship` can only send to one server, and the update it signs carries that server's address. */
@@ -24,11 +24,11 @@ export function retryBlockers(checkout: Checkout, clinics: number): string[] {
 }
 
 /** What `bun ship` would stop on, said before the click. */
-export function deployBlockers({ checkout, clinics, entries }: Situation): string[] {
+export function deployBlockers({ checkout, clinics, changes }: Situation): string[] {
     if (checkout.released) return retryBlockers(checkout, clinics);
 
     const blockers = [clinicBlocker(clinics), dirtyBlocker(checkout.dirty)];
     if (checkout.branch !== 'main') blockers.push(`This checkout is on ${checkout.branch}, not main.`);
-    if (entries === 0) blockers.push('Nothing is under [Unreleased] in CHANGELOG.md.');
+    if (changes === 0) blockers.push('Nothing is under [Unreleased] in CHANGELOG.md.');
     return blockers.filter((blocker) => blocker !== null);
 }

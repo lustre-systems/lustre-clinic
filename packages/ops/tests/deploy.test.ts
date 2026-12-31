@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deployBlockers, retryBlockers } from '../server/deploy/blockers.ts';
-import { cutVersion, parseChangelog, pendingSections } from '../server/deploy/changelog.ts';
+import { cutVersion, filledGroups, parseChangelog, pendingSections } from '../server/deploy/changelog.ts';
 import { customRefusal } from '../server/deploy/customVersion.ts';
 import { jobStatus, readableLog, readLog, startJob } from '../server/deploy/job.ts';
 import { shipArgs } from '../server/deploy/kinds.ts';
@@ -26,14 +26,28 @@ describe('what the next deploy brings', () => {
 
     test('the unreleased entries', () => {
         const pending = pendingSections(parseChangelog(source.join('\n')), '1.0.0');
-        expect(pending).toEqual([{ name: 'Unreleased', entries: ['One goes on', 'Two'] }]);
+        expect(pending).toEqual([
+            { name: 'Unreleased', groups: [{ title: null, entries: ['One goes on', 'Two'] }] },
+        ]);
         expect(cutVersion(pending)).toBeNull();
+    });
+
+    test('keeps the subheadings', () => {
+        const text = '## [Unreleased]\n\n### Stats\n\n- One\n\n### Empty\n\n### Fixed\n\n- Two\n';
+        const [section] = parseChangelog(text);
+        const groups = section ? filledGroups(section) : [];
+        expect(groups).toEqual([
+            { title: 'Stats', entries: ['One'] },
+            { title: 'Fixed', entries: ['Two'] },
+        ]);
     });
 
     test('entries already cut for a version that was never tagged', () => {
         const cut = source.toSpliced(2, 0, '## [1.0.1] - x');
         const pending = pendingSections(parseChangelog(cut.join('\n')), '1.0.0');
-        expect(pending).toEqual([{ name: '1.0.1', entries: ['One goes on', 'Two'] }]);
+        expect(pending).toEqual([
+            { name: '1.0.1', groups: [{ title: null, entries: ['One goes on', 'Two'] }] },
+        ]);
         expect(cutVersion(pending)).toBe('1.0.1');
     });
 
@@ -48,23 +62,23 @@ describe('what the next deploy brings', () => {
 
 describe('blockers', () => {
     test('a clean main with entries and one clinic can ship', () => {
-        expect(deployBlockers({ checkout: CHECKOUT, clinics: 1, entries: 1 })).toEqual([]);
+        expect(deployBlockers({ checkout: CHECKOUT, clinics: 1, changes: 1 })).toEqual([]);
     });
 
     test('everything bun ship would stop on', () => {
         const checkout = { ...CHECKOUT, branch: 'other', dirty: true };
-        expect(deployBlockers({ checkout, clinics: 2, entries: 0 })).toHaveLength(4);
+        expect(deployBlockers({ checkout, clinics: 2, changes: 0 })).toHaveLength(4);
     });
 
     test('a released commit with uncommitted changes cannot be sent again', () => {
         const checkout = { ...CHECKOUT, released: true, dirty: true };
         expect(retryBlockers(checkout, 1)).toHaveLength(1);
-        expect(deployBlockers({ checkout, clinics: 1, entries: 1 })).toHaveLength(1);
+        expect(deployBlockers({ checkout, clinics: 1, changes: 1 })).toHaveLength(1);
     });
 
     test('a released commit can be sent again whatever the changelog says', () => {
         const checkout = { ...CHECKOUT, released: true };
-        expect(deployBlockers({ checkout, clinics: 1, entries: 0 })).toEqual([]);
+        expect(deployBlockers({ checkout, clinics: 1, changes: 0 })).toEqual([]);
     });
 });
 
