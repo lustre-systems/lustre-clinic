@@ -7,23 +7,37 @@ listed.
 
 ## [Unreleased]
 
-- Anything a patient has to do before a procedure can now be tracked: a blood test, an X-ray, another doctor's clearance, a signed form. Each one is Pending until the patient is told, Requested once they are, and Done when it is back, with the date, which phone did it, and a short note if you want one. In Settings › Procedures & prices, "Needed before it" lists what a procedure needs, and booking or planning it adds those to the patient. More can be added for one patient from their record.
-- Reminders now has two lists. Visits is the reminders as before. Requirements shows who still has to be told, with a WhatsApp button that opens the message already written, and who you are waiting on and for how long. The app never sends it for you: opening WhatsApp marks them as requested, and Undo takes that back. The doctor's phone has Reminders too, and opens it on Requirements.
-- A visit says what is not done yet: on the day, on the appointment, and when checking the patient in. It is only a warning, and "Check in anyway" is always there. Cancelling a visit, or marking a no-show, clears what the patient was never told about and keeps the rest.
-- Settings › Requirements turns names off without touching old records, and changes the WhatsApp message.
-- The card for the next patient on the Day tab now says what they are in for next to how long until they are due.
-- On an unfolded foldable or a tablet, the app now uses the whole screen. The day and the patients stay on the left, and what you tap opens in a card on the right: an appointment with the last visits and check-in, a booking, a payment, or a patient's record. The tabs float by your thumb on a foldable and along the bottom, with their names, on a tablet.
-- On those screens, Stats shows a full-width chart, twelve months at a time on a tablet lying down, and a new card with who still owes money. Tap Revenue and then Cost to see both on the chart, with the profit between them, or switch to a table of the last twelve months.
-- On those screens, Settings and the page you open from it use the whole screen, and working hours are edited next to the week. On a tablet the doctor also sees the patient's answers to the clinic's questions.
-- Folding or unfolding keeps what is open and anything half-filled, and tapping another row while something is unsaved says so instead of losing it. Tablets can be used in landscape. Phones stay in portrait and look the same as before.
-- Folding and unfolding fades to the new layout instead of showing the old one stretched, and words no longer lose their ending afterwards.
-- "Which tooth?" is now a drawing of the mouth instead of a grid of codes. Tap a tooth, or slide a finger across them, and the code and its full name show in the middle; "Continue with UL6" confirms it. An Adult / Baby switch changes to the baby teeth. The patient's right is always on the left of the screen, in Arabic too.
-- Finished actions now answer back: a check draws itself in the message, or on the sheet that closes a visit, with a short soft sound. Something that fails gets a different mark and a lower sound. The sounds follow the phone: on silent or vibrate, there are none. The sounds need the new APK.
-- The phone's back button works again on Android 13, 14 and 15. It did nothing there: not on a sheet, a patient's record or any other page. This needs the new APK.
-- Lustre can now connect to the clinic by itself, without the separate Tailscale app. It is off until we turn it on for each phone, and the Tailscale app keeps working until then. This needs the new APK.
-- If Lustre's own connection stops working on a phone that still has the Tailscale app, the phone goes back to Tailscale by itself. This needs the new APK.
-- A role code can now also connect a new phone to the clinic, so setting one up is a single scan. Withdrawing a phone's role disconnects it from the clinic's network too.
-- An urgent update, such as a security fix, can now be required: the app stops on "Update the app to keep going" until it is installed.
+### Before a procedure
+
+- Track what a patient has to do first: a blood test, an X-ray, a clearance, a signed form. Each is Pending, Requested or Done.
+- Set what each procedure needs in Settings › Procedures & prices, and booking it adds those to the patient. You can also add one to a single patient.
+- Reminders has a new Requirements list, with a WhatsApp message ready to send. The doctor's phone has Reminders too.
+- A visit warns about anything not done yet, but never stops you checking the patient in.
+
+### Tablets and foldables
+
+- The app uses the whole screen: the list stays on the left, and what you tap opens on the right.
+- Stats has a wider chart and shows who still owes money.
+- Tablets work in landscape too. Folding the phone keeps anything half-filled.
+
+### Everyday use
+
+- Pick a tooth on a drawing of the mouth, with a switch for baby teeth.
+- The next patient's card says what they are in for.
+- A check and a soft sound confirm a finished action. On silent there is no sound.
+
+### Connecting to the clinic
+
+- Lustre can connect without the Tailscale app. It stays off until we turn it on for each phone, and goes back to Tailscale by itself if it fails.
+- One role code now sets up a new phone completely. Withdrawing the role also takes the phone off the clinic's network.
+
+### Fixed
+
+- The back button works again on Android 13, 14 and 15.
+
+### Updates
+
+- An urgent update, such as a security fix, can now be required before the app opens.
 
 ## [1.13.1] - 2026-12-18
 
