@@ -92,6 +92,6 @@ export function historyNote(phone: Phone): string | null {
 
     const checks = `${worked} of ${worked + failed} checks worked`;
     const slowest = `slowest ${(slowestMs / 1000).toFixed(1)} s`;
-    const clean = `${cleanDays(phone)} clean days in a row`;
-    return `${clean} · ${checks} · ${slowest} · no internet ${offline} times`;
+    const clean = `Clean days in a row: ${cleanDays(phone)}`;
+    return `${clean} · ${checks} · ${slowest} · without internet: ${offline}`;
 }

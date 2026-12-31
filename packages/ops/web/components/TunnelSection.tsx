@@ -45,7 +45,7 @@ function PhoneRow({
                 />
                 <Badge tone={state.tone}>{state.label}</Badge>
             </div>
-            {history && <p className="mt-1 text-muted text-xs">{history}</p>}
+            {history && <p className="mt-1 pl-13 text-muted text-xs">{history}</p>}
             {confirming && (
                 <div role="alert" className="mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-danger-text">
                     <p className="mb-3">
