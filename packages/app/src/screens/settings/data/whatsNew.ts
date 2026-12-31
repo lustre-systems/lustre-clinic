@@ -1,12 +1,30 @@
 import { type FaqAudience, type FaqFilter, visibleTo } from './faq';
 
-export type WhatsNewArt = 'selfFill' | 'expenses' | 'faq' | 'requirements';
+const DEMO_ARTS = ['requirements', 'needed', 'tooth', 'day', 'foldable'] as const;
+
+/** Art that plays the feature, one step at a time. */
+export type DemoArt = (typeof DEMO_ARTS)[number];
+
+export type WhatsNewArt = DemoArt | 'selfFill' | 'expenses' | 'faq';
+
+export function isDemo(art: WhatsNewArt): art is DemoArt {
+    return DEMO_ARTS.some((demo) => demo === art);
+}
+
+export const STEP_MS = 4300;
+const READING_MS = 3500;
+
+/** How long a slide stays up in the recorded video. */
+export function playTime({ art, steps }: Pick<WhatsNewSlide, 'art' | 'steps'>): number {
+    return isDemo(art) ? steps.length * STEP_MS : READING_MS;
+}
 
 export type WhatsNewSlide = {
     id: string;
     audience: FaqAudience;
     art: WhatsNewArt;
     title: string;
+    /** Where the art is a demo, one line for each of its steps. */
     steps: readonly string[];
     faqId?: string | null;
 };
@@ -28,22 +46,55 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
                 art: 'requirements',
                 title: 'What a patient needs before a procedure',
                 steps: [
-                    'Reminders › Requirements lists who still has to be told about a test, an X-ray or a form. WhatsApp opens with the message written.',
-                    'A visit shows what is not done, on the day and at check-in. You can always check in anyway.',
-                    'Tap Requirements on a patient’s record to add one or mark it done.',
+                    'In Reminders › Requirements, tap WhatsApp.',
+                    'The message is ready. Send it.',
+                    'When it is back, tap Mark done.',
                 ],
                 faqId: 'requirements',
             },
             {
                 id: 'requirements-setup',
                 audience: 'doctor',
-                art: 'requirements',
+                art: 'needed',
                 title: 'Set what each procedure needs',
                 steps: [
-                    'In Settings › Procedures & prices, open a procedure and add to Needed before it.',
-                    'Patients get those as Pending when the procedure is planned or booked.',
+                    'In Settings › Procedures & prices, open a procedure.',
+                    'Tap Add a requirement.',
+                    'Pick what every patient needs first.',
                 ],
                 faqId: 'requirements-setup',
+            },
+            {
+                id: 'tooth-chart',
+                audience: 'everyone',
+                art: 'tooth',
+                title: 'Pick a tooth on a drawing of the mouth',
+                steps: [
+                    'Adding a procedure? Tap the tooth.',
+                    'Baby teeth? Switch at the top.',
+                    'Then tap it the same way.',
+                ],
+            },
+            {
+                id: 'day-touches',
+                audience: 'everyone',
+                art: 'day',
+                title: 'The day, clearer at a glance',
+                steps: [
+                    'The next patient’s card says what they are in for.',
+                    'A check and a soft sound confirm a finished action.',
+                ],
+            },
+            {
+                id: 'foldables',
+                audience: 'doctor',
+                art: 'foldable',
+                title: 'Unfold your phone, see more',
+                steps: [
+                    'Unfold it, and the app uses the whole screen. Tablets too.',
+                    'What you tap opens beside the list.',
+                    'Stats uses all of it too.',
+                ],
             },
         ],
     },

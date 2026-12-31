@@ -1,22 +1,34 @@
-import { useState } from 'react';
+import type { CopyKey } from '@lustre/shared';
+import { type ComponentType, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { GLYPH } from '../../components/domain';
+import { GLYPH, type IconProps, icon } from '../../components/domain';
 import { Button, Chevron, Sheet, useHardwareBack } from '../../components/ui';
 import { useT } from '../../i18n';
 import { color, radius, shadow, space, Text } from '../../theme';
 import { Pill } from './components/Pill';
-import { AUDIENCE_TAG, type ShownSlide, shortVersion, type WhatsNewArt } from './data/whatsNew';
+import { DemoSlide } from './components/whatsNew/DemoSlide';
+import { useAutoplay } from './components/whatsNew/useAutoplay';
+import {
+    AUDIENCE_TAG,
+    isDemo,
+    playTime,
+    type ShownSlide,
+    shortVersion,
+    type WhatsNewArt,
+} from './data/whatsNew';
 import { FaqScreen } from './FaqScreen';
 
 export type WhatsNewProps = {
     slides: readonly ShownSlide[];
     visible: boolean;
     onDone: () => void;
+    /** Turns its own pages, for the recorded video. */
+    autoplay?: boolean;
 };
 
 type FaqTarget = { id: string | null };
 
-export function WhatsNew({ slides, visible, onDone }: WhatsNewProps) {
+export function WhatsNew({ slides, visible, onDone, autoplay = false }: WhatsNewProps) {
     const [index, setIndex] = useState(0);
     const [faq, setFaq] = useState<FaqTarget | null>(null);
     const [wasVisible, setWasVisible] = useState(visible);
@@ -35,6 +47,15 @@ export function WhatsNew({ slides, visible, onDone }: WhatsNewProps) {
     });
 
     const slide = slides[Math.min(index, slides.length - 1)];
+
+    function next() {
+        if (index + 1 < slides.length) setIndex(index + 1);
+        else onDone();
+    }
+
+    const playMs = autoplay && visible && slide ? playTime(slide) : null;
+    useAutoplay(slide?.id, playMs, next);
+
     if (!slide) return null;
 
     return (
@@ -46,7 +67,7 @@ export function WhatsNew({ slides, visible, onDone }: WhatsNewProps) {
                     count={slides.length}
                     onClose={onDone}
                     onBack={() => setIndex(index - 1)}
-                    onNext={() => (index + 1 < slides.length ? setIndex(index + 1) : onDone())}
+                    onNext={next}
                     onFaq={() => setFaq({ id: slide.faqId ?? null })}
                 />
             </Sheet>
@@ -79,7 +100,7 @@ function SlideView({
 }) {
     const t = useT();
     const last = index === count - 1;
-    const [single] = slide.steps.length === 1 ? slide.steps : [];
+    const { art } = slide;
 
     return (
         <View style={styles.slide}>
@@ -99,37 +120,7 @@ function SlideView({
                 </Pressable>
             </View>
 
-            <Art art={slide.art} />
-
-            <View style={styles.heading}>
-                <Pill tone={slide.audience === 'everyone' ? 'muted' : 'soft'}>
-                    {AUDIENCE_TAG[slide.audience]}
-                </Pill>
-                <Text variant="title2" weight="semibold" accessibilityRole="header">
-                    {t(slide.title)}
-                </Text>
-            </View>
-
-            {single !== undefined ? (
-                <Text variant="body" tone="ink2">
-                    {t(single)}
-                </Text>
-            ) : (
-                <View style={styles.steps}>
-                    {slide.steps.map((step, n) => (
-                        <View key={step} style={styles.step}>
-                            <View style={styles.number}>
-                                <Text variant="footnote" weight="semibold" tone="inverse">
-                                    {n + 1}
-                                </Text>
-                            </View>
-                            <Text variant="body" tone="ink2" style={styles.stepText}>
-                                {t(step)}
-                            </Text>
-                        </View>
-                    ))}
-                </View>
-            )}
+            {isDemo(art) ? <DemoSlide key={slide.id} slide={slide} art={art} /> : <TextSlide slide={slide} />}
 
             {slide.faqId !== undefined ? (
                 <Pressable
@@ -171,6 +162,47 @@ function SlideView({
     );
 }
 
+function TextSlide({ slide }: { slide: ShownSlide }) {
+    const t = useT();
+    const [single] = slide.steps.length === 1 ? slide.steps : [];
+
+    return (
+        <>
+            <Art art={slide.art} />
+
+            <View style={styles.heading}>
+                <Pill tone={slide.audience === 'everyone' ? 'muted' : 'soft'}>
+                    {AUDIENCE_TAG[slide.audience]}
+                </Pill>
+                <Text variant="title2" weight="semibold" accessibilityRole="header">
+                    {t(slide.title)}
+                </Text>
+            </View>
+
+            {single !== undefined ? (
+                <Text variant="body" tone="ink2">
+                    {t(single)}
+                </Text>
+            ) : (
+                <View style={styles.steps}>
+                    {slide.steps.map((step, n) => (
+                        <View key={step} style={styles.step}>
+                            <View style={styles.number}>
+                                <Text variant="footnote" weight="semibold" tone="inverse">
+                                    {n + 1}
+                                </Text>
+                            </View>
+                            <Text variant="body" tone="ink2" style={styles.stepText}>
+                                {t(step)}
+                            </Text>
+                        </View>
+                    ))}
+                </View>
+            )}
+        </>
+    );
+}
+
 function Dots({ index, count }: { index: number; count: number }) {
     const t = useT();
     return (
@@ -187,44 +219,35 @@ function Dots({ index, count }: { index: number; count: number }) {
     );
 }
 
+type CardArtProps = { label: CopyKey; Icon: ComponentType<IconProps> };
+
+const CARD_ART: Partial<Record<WhatsNewArt, CardArtProps>> = {
+    selfFill: { label: 'Let the patient fill this in', Icon: icon(GLYPH.handOver) },
+    expenses: { label: 'Add expense', Icon: icon(GLYPH.statCost) },
+};
+
 function Art({ art }: { art: WhatsNewArt }) {
+    if (art === 'faq') return <FaqArt />;
+    const card = CARD_ART[art];
+    return card ? <CardArt {...card} /> : null;
+}
+
+function CardArt({ label, Icon }: CardArtProps) {
     const t = useT();
-    if (art === 'selfFill') {
-        return (
-            <View style={[styles.art, styles.artAccent]}>
-                <View style={styles.artCard}>
-                    <GLYPH.handOver size={20} color={color.accentText} strokeWidth={1.8} />
-                    <Text variant="callout" weight="semibold" tone="accentText">
-                        {t('Let the patient fill this in')}
-                    </Text>
-                </View>
+    return (
+        <View style={[styles.art, styles.artAccent]}>
+            <View style={styles.artCard}>
+                <Icon size={20} stroke={color.accentText} />
+                <Text variant="callout" weight="semibold" tone="accentText">
+                    {t(label)}
+                </Text>
             </View>
-        );
-    }
-    if (art === 'requirements') {
-        return (
-            <View style={[styles.art, styles.artAccent]}>
-                <View style={styles.artCard}>
-                    <GLYPH.requirement size={20} color={color.accentText} strokeWidth={1.8} />
-                    <Text variant="callout" weight="semibold" tone="accentText">
-                        {t('Requirements')}
-                    </Text>
-                </View>
-            </View>
-        );
-    }
-    if (art === 'expenses') {
-        return (
-            <View style={[styles.art, styles.artAccent]}>
-                <View style={styles.artCard}>
-                    <GLYPH.statCost size={20} color={color.accentText} strokeWidth={1.8} />
-                    <Text variant="callout" weight="semibold" tone="accentText">
-                        {t('Add expense')}
-                    </Text>
-                </View>
-            </View>
-        );
-    }
+        </View>
+    );
+}
+
+function FaqArt() {
+    const t = useT();
     return (
         <View style={[styles.art, styles.artMuted]}>
             <View style={[styles.artCard, styles.artList]}>

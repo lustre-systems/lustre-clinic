@@ -1957,17 +1957,25 @@ export const COPY_AR = {
     'In settings, open Procedures & prices, tap the procedure and add to Needed before it. Every patient it is planned or booked for from then on gets those as Pending. Requirements in settings turns a name off and changes the WhatsApp message.':
         'في الإعدادات افتح الإجراءات والأسعار، واضغط الإجراء وأضف إلى «مطلوب قبله». كل مريض يُخطط له الإجراء أو يُحجز له بعد ذلك تُضاف له كمتطلبات معلّقة. ومن المتطلبات في الإعدادات يمكنك إيقاف اسم وتغيير رسالة واتساب.',
     'What a patient needs before a procedure': 'ما يحتاجه المريض قبل الإجراء',
-    'Reminders › Requirements lists who still has to be told about a test, an X-ray or a form. WhatsApp opens with the message written.':
-        'التذكيرات ← المتطلبات تعرض من لم يُبلَّغ بعد بتحليل أو أشعة أو إقرار. يُفتح واتساب والرسالة مكتوبة.',
-    'A visit shows what is not done, on the day and at check-in. You can always check in anyway.':
-        'تعرض الزيارة ما لم يتم، في اليوم وعند تسجيل الوصول. يمكنك دائمًا تسجيل الوصول على أي حال.',
-    'Tap Requirements on a patient’s record to add one or mark it done.':
-        'اضغط المتطلبات في ملف المريض لإضافة متطلب أو تسجيل أنه تم.',
     'Set what each procedure needs': 'حدد ما يحتاجه كل إجراء',
-    'In Settings › Procedures & prices, open a procedure and add to Needed before it.':
-        'في الإعدادات ← الإجراءات والأسعار، افتح إجراءً وأضف إلى «مطلوب قبله».',
-    'Patients get those as Pending when the procedure is planned or booked.':
-        'تُضاف للمرضى كمتطلبات معلّقة عند التخطيط للإجراء أو حجزه.',
+    'Pick a tooth on a drawing of the mouth': 'اختر السن من رسم للفم',
+    'The next patient’s card says what they are in for.': 'بطاقة المريض التالي توضح سبب زيارته.',
+    'Unfold your phone, see more': 'افتح هاتفك القابل للطي لترى أكثر',
+    'In Reminders › Requirements, tap WhatsApp.': 'في التذكيرات ← المتطلبات، اضغط واتساب.',
+    'The message is ready. Send it.': 'الرسالة جاهزة. أرسلها.',
+    'When it is back, tap Mark done.': 'عندما يحضرها المريض، اضغط «سجّل أنه تم».',
+    'Adding a procedure? Tap the tooth.': 'تضيف إجراءً؟ اضغط السن.',
+    'Baby teeth? Switch at the top.': 'أسنان لبنية؟ بدّل من الأعلى.',
+    'The day, clearer at a glance': 'يومك أوضح من أول نظرة',
+    'A check and a soft sound confirm a finished action.': 'علامة صح وصوت خفيف يؤكدان أن ما فعلته قد تم.',
+    'In Settings › Procedures & prices, open a procedure.': 'في الإعدادات ← الإجراءات والأسعار، افتح إجراءً.',
+    'Tap Add a requirement.': 'اضغط «إضافة متطلب».',
+    'Pick what every patient needs first.': 'اختر ما يحتاجه كل مريض أولًا.',
+    'Then tap it the same way.': 'ثم اضغط السن بالطريقة نفسها.',
+    'Unfold it, and the app uses the whole screen. Tablets too.':
+        'افتحه، فيستخدم التطبيق الشاشة كلها. والتابلت أيضًا.',
+    'What you tap opens beside the list.': 'ما تضغطه يُفتح بجوار القائمة.',
+    'Stats uses all of it too.': 'والإحصائيات تستخدمها كلها أيضًا.',
 } as const;
 
 export type CopyKey = keyof typeof COPY_AR;

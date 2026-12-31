@@ -25,6 +25,7 @@ listed.
 - Pick a tooth on a drawing of the mouth, with a switch for baby teeth.
 - The next patient's card says what they are in for.
 - A check and a soft sound confirm a finished action. On silent there is no sound.
+- What's new now shows each feature on the app's own screens, one step at a time.
 
 ### Connecting to the clinic
 

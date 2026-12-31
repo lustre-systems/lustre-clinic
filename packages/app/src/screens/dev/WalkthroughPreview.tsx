@@ -10,7 +10,7 @@ const PHONES: readonly { role: ClientRole; label: string }[] = [
     { role: 'doctor', label: 'Doctor' },
 ];
 
-/** Opens the real What's new for either role. packages/ops drives it by testID to record the video. */
+/** Plays the real What's new for either role. packages/ops opens it by testID to record the video. */
 export function WalkthroughPreview({ versions }: { versions: string }) {
     const [role, setRole] = useState<ClientRole>('secretary');
     const [open, setOpen] = useState(false);
@@ -32,7 +32,7 @@ export function WalkthroughPreview({ versions }: { versions: string }) {
                     testID={`walkthrough-${phone.role}`}
                 />
             ))}
-            <WhatsNew slides={slides} visible={open} onDone={() => setOpen(false)} />
+            <WhatsNew slides={slides} visible={open} onDone={() => setOpen(false)} autoplay />
         </View>
     );
 }

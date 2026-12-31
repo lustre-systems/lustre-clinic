@@ -11,10 +11,14 @@ const slideSchema = z.object({
     id: z.string(),
     audience: z.string(),
     art: z.string(),
+    /** How long it stays up before the app turns the page by itself. */
+    playMs: z.number(),
     title: z.string(),
     steps: z.array(z.string()),
     faqId: z.string().nullish(),
 });
+export type Slide = z.infer<typeof slideSchema>;
+
 const walkthroughSchema = z.object({
     /** False when the release brings no slides, and these are the last ones the phones had. */
     isNew: z.boolean(),
