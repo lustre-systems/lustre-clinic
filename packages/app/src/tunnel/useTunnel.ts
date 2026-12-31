@@ -26,6 +26,7 @@ const sync = tunnel
           invite: () => trpcClient.tunnel.invite.mutate(),
           joined: (input) => trpcClient.tunnel.joined.mutate(input),
           report: (report) => trpcClient.tunnel.report.mutate(report),
+          rolledBack: (reason) => trpcClient.tunnel.rolledBack.mutate({ reason }),
       })
     : null;
 

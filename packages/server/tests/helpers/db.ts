@@ -52,6 +52,7 @@ export async function truncateAll(): Promise<void> {
             branches,
             custom_questions,
             devices,
+            tunnel_days,
             tailnet_removals,
             role_grants,
             settings,

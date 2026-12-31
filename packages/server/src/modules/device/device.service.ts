@@ -14,7 +14,7 @@ import { and, desc, eq, gt, isNotNull, isNull, lte, notExists, or } from 'drizzl
 import { config, serverEnvironment } from '../../config.ts';
 import { type DatabaseEnvironment, databaseEnvironment } from '../../db/environment.ts';
 import { db, type Executor, sql } from '../../db/index.ts';
-import { devices, roleGrants } from '../../db/schema.ts';
+import { devices, roleGrants, tunnelDays } from '../../db/schema.ts';
 import { AppError, isAppError } from '../../errors/AppError.ts';
 import { logger } from '../../logger.ts';
 import { broadcast, disconnectDevice, disconnectUnprovisioned } from '../../ws/index.ts';
@@ -119,6 +119,8 @@ async function keepTunnel(
             tunnelEnabled: old.tunnelEnabled,
             tunnelReport: old.tunnelReport,
             tunnelReportedAt: old.tunnelReportedAt,
+            tunnelRolledBackAt: old.tunnelRolledBackAt,
+            tunnelRollback: old.tunnelRollback,
         })
         .where(eq(devices.id, deviceId));
 }
@@ -293,6 +295,8 @@ export const deviceService = {
                 }
             }
             if (old) {
+                // Before the old phone goes, because its history goes with it.
+                await tx.update(tunnelDays).set({ deviceId }).where(eq(tunnelDays.deviceId, old.id));
                 await deleteGrant(tx, old.grantId);
                 await keepTunnel(tx, old, deviceId);
             }

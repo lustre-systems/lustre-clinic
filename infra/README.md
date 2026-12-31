@@ -168,6 +168,8 @@ Without them nothing changes: role codes carry no key and phones keep using the 
 
 - A phone that already has a role code joins by itself after it updates, tests the tunnel and leaves it off.
 - The ops dashboard switches it per phone. A phone that is open follows within a minute.
+- While the tunnel is on, the phone checks it every minute it is open. If the server answers through the Tailscale app and not through the tunnel, requests go through Tailscale at once. After 5 minutes of that the phone switches its tunnel off by itself and Discord gets `tunnel.rolled_back`. The same happens when the app crashes twice in 10 minutes. It stays off until it is switched on again in the dashboard.
+- The dashboard shows two weeks of those checks per phone. Going back needs the Tailscale app installed and on, so keep it on a phone until it has 7 clean days in a row.
 - A new role code carries a one-time key that dies with the code. A phone with no Tailscale app uses the tunnel at once.
 - Withdrawing a role removes the phone's device from the tailnet, retrying every minute while Tailscale is out of reach. Devices of the separate Tailscale app are not Lustre's to remove: delete those in the admin console.
 - When the clinic is closed and the app has been in the background for 30 minutes, the tunnel stops until the app is opened. Reminders still ring.

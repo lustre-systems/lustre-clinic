@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ago } from '../format.ts';
 import { trpc } from '../trpc.ts';
 import type { ClinicOverview } from './ClinicCard.tsx';
-import { isOnlyWayIn, type Phone, phoneState } from './phoneTunnel.ts';
+import { historyNote, isOnlyWayIn, type Phone, phoneState } from './phoneTunnel.ts';
 import { Switch } from './Switch.tsx';
 import { Badge, Button, ErrorNote } from './ui.tsx';
 
@@ -18,6 +18,7 @@ function PhoneRow({
 }) {
     const [confirming, setConfirming] = useState(false);
     const state = phoneState(phone);
+    const history = historyNote(phone);
 
     function change(on: boolean) {
         if (busy) return;
@@ -44,6 +45,7 @@ function PhoneRow({
                 />
                 <Badge tone={state.tone}>{state.label}</Badge>
             </div>
+            {history && <p className="mt-1 text-muted text-xs">{history}</p>}
             {confirming && (
                 <div role="alert" className="mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-danger-text">
                     <p className="mb-3">
@@ -69,7 +71,7 @@ export function TunnelSection({ clinic }: { clinic: ClinicOverview }) {
     const busy = read.isPending || flip.isPending;
     const error = flip.error ?? read.error;
     const phones = clinic.phones?.phones ?? [];
-    const waiting = phones.filter((phone) => phone.report?.works && !phone.enabled);
+    const waiting = phones.filter((phone) => phone.report?.works && !phone.enabled && !phone.rollback);
 
     return (
         <section aria-label={`Tunnel of ${clinic.id}`} className="border-line border-t px-6 py-5">

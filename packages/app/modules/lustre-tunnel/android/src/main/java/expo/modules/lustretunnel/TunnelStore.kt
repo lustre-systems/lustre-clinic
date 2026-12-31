@@ -27,6 +27,23 @@ class TunnelStore(context: Context) {
     get() = preferences.getBoolean("enabled", false)
     set(value) = preferences.edit().putBoolean("enabled", value).apply()
 
+  /** Wall clock, because it is compared with when earlier processes ended. */
+  var enabledAt: Long
+    get() = preferences.getLong("enabledAt", 0)
+    set(value) = preferences.edit().putLong("enabledAt", value).apply()
+
+  /** Why this phone switched the tunnel off by itself, until the server has heard. */
+  var rolledBack: String?
+    get() = preferences.getString("rolledBack", null)
+    set(value) = preferences.edit().putString("rolledBack", value).apply()
+
+  /** Written at once: the process may be about to crash. */
+  var unfinishedStarts: Int
+    get() = preferences.getInt("unfinishedStarts", 0)
+    set(value) {
+      preferences.edit().putInt("unfinishedStarts", value).commit()
+    }
+
   fun forgetNode() {
     nodeId = null
     stateDir.deleteRecursively()

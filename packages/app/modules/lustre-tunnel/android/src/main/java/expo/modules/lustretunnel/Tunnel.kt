@@ -17,6 +17,7 @@ import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /** The one tailnet node of this process, shared by the app and the alarm. */
@@ -24,26 +25,32 @@ object Tunnel {
   private const val TAG = "LustreTunnel"
   private const val JOIN_TIMEOUT_MS = 30_000L
   private const val UP_TIMEOUT_MS = 10_000L
-  // How long the Tailscale app goes first after the tunnel failed.
-  private const val DISTRUST_MS = 60_000L
+  // How long the Tailscale app goes first after the tunnel failed. Outlasts the
+  // minute between two checks in src/tunnel/watch.ts.
+  private const val DISTRUST_MS = 90_000L
 
   private lateinit var app: Context
   private lateinit var store: TunnelStore
   private lateinit var phone: PhoneNetwork
+  private lateinit var guard: CrashGuard
 
   private var node: Node? = null
   private var watching = false
   @Volatile private var resting = false
   @Volatile private var failedAt: Long? = null
+  private val fallbacks = AtomicInteger()
 
   val joined get() = store.nodeId != null
   val enabled get() = store.enabled
   val nodeId get() = store.nodeId
+  val rolledBack get() = store.rolledBack
 
   fun install(context: Context) {
     app = context
     store = TunnelStore(context)
     phone = PhoneNetwork(context)
+    guard = CrashGuard(context, store)
+    if (guard.keepsCrashing()) rollBack("crashed")
     ProxySelector.setDefault(TunnelRoute(ProxySelector.getDefault()))
     Authenticator.setDefault(TunnelPassword())
     startInBackground()
@@ -56,7 +63,23 @@ object Tunnel {
 
   fun setEnabled(on: Boolean) {
     store.enabled = on
+    if (on) {
+      store.enabledAt = System.currentTimeMillis()
+      store.rolledBack = null
+    }
     if (on) startInBackground() else stop()
+  }
+
+  /** Switched off by the phone itself. It stays off until the operator switches it on again. */
+  fun rollBack(reason: String) {
+    Log.w(TAG, "rolled back: $reason")
+    store.rolledBack = reason
+    store.unfinishedStarts = 0
+    setEnabled(false)
+  }
+
+  fun rollbackHeard() {
+    store.rolledBack = null
   }
 
   /** Returns the node's ID. Throws if the key is refused, and leaves nothing behind then. */
@@ -95,6 +118,18 @@ object Tunnel {
       if (!inUse()) stop()
     }
   }
+
+  /** Whether the server answers through the Tailscale app. */
+  fun reachesDirectly(url: String, timeoutMs: Int): Boolean =
+    phone.hasTailscaleApp() && answers(url, Proxy.NO_PROXY, timeoutMs)
+
+  /** Lets the Tailscale app go first for a while. */
+  fun stepAside() {
+    failedAt = SystemClock.elapsedRealtime()
+  }
+
+  /** Requests the tunnel failed and the Tailscale app took over, since the last call. */
+  fun takeFallbacks(): Int = fallbacks.getAndSet(0)
 
   /** Off without forgetting it is on: the clinic is closed and nobody is looking. */
   fun rest() {
@@ -143,7 +178,8 @@ object Tunnel {
   }
 
   fun noteFailure() {
-    failedAt = SystemClock.elapsedRealtime()
+    stepAside()
+    if (phone.hasTailscaleApp()) fallbacks.incrementAndGet()
   }
 
   fun passwordFor(port: Int): PasswordAuthentication? {
@@ -161,8 +197,10 @@ object Tunnel {
 
   private fun startInBackground() {
     if (!inUse()) return
+    guard.starting()
     thread(name = "tunnel-start") {
       waitQuietly(UP_TIMEOUT_MS)
+      guard.started()
     }
   }
 
@@ -209,6 +247,8 @@ object Tunnel {
     val connection = URL(url).openConnection(proxy) as HttpURLConnection
     connection.connectTimeout = timeoutMs
     connection.readTimeout = timeoutMs
+    // A kept connection would answer for a tunnel that takes no new ones.
+    connection.setRequestProperty("Connection", "close")
     try {
       return connection.responseCode == HttpURLConnection.HTTP_OK
     } catch (error: IOException) {

@@ -16,9 +16,10 @@ function setUp(options: { nodeId?: string; tailscaleApp?: boolean; reaches?: boo
         enabled: false,
         carriesTraffic: false,
         tailscaleApp: options.tailscaleApp ?? true,
+        rolledBack: null,
     };
     const wanted = { invites: true, nodeId: null as string | null, enabled: false };
-    const server = { ownNode: true, joinedFails: false, joinFails: false };
+    const server = { ownNode: true, joinedFails: false, joinFails: false, rollbackFails: false };
 
     const phone = {
         status: () => ({ ...status }),
@@ -37,6 +38,9 @@ function setUp(options: { nodeId?: string; tailscaleApp?: boolean; reaches?: boo
             status.enabled = on;
             status.carriesTraffic = on;
         },
+        rollbackHeard() {
+            status.rolledBack = null;
+        },
     };
     const api = {
         state: async () => ({ ...wanted }),
@@ -54,6 +58,11 @@ function setUp(options: { nodeId?: string; tailscaleApp?: boolean; reaches?: boo
         },
         async report(report: TunnelReport) {
             reports.push(report);
+        },
+        async rolledBack(reason: string) {
+            calls.push(`rolled back ${reason}`);
+            if (server.rollbackFails) throw new Error('no answer');
+            wanted.enabled = false;
         },
     };
     const sync = createTunnelSync(phone, api, () => clock.now);
@@ -133,6 +142,29 @@ describe('when something fails', () => {
         await sync();
         expect(reports).toEqual([{ works: false, route: 'app', tailscaleApp: true }]);
         expect(calls.filter((call) => call === 'reaches')).toHaveLength(1);
+    });
+});
+
+describe('a phone that rolled its tunnel back', () => {
+    test('tells the server first, and stays off', async () => {
+        const { sync, calls, status, wanted } = setUp();
+        await sync();
+        wanted.enabled = true;
+        status.rolledBack = 'unreachable';
+        calls.length = 0;
+        await sync();
+        expect(calls[0]).toBe('rolled back unreachable');
+        expect(status).toMatchObject({ enabled: false, rolledBack: null });
+    });
+
+    test('is not switched on again while the server has not heard', async () => {
+        const { sync, status, wanted, server } = setUp();
+        await sync();
+        wanted.enabled = true;
+        status.rolledBack = 'crashed';
+        server.rollbackFails = true;
+        await expect(sync()).rejects.toThrow();
+        expect(status).toMatchObject({ enabled: false, rolledBack: 'crashed' });
     });
 });
 

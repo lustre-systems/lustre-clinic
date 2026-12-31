@@ -21,6 +21,7 @@ listed.
 - Finished actions now answer back: a check draws itself in the message, or on the sheet that closes a visit, with a short soft sound. Something that fails gets a different mark and a lower sound. The sounds follow the phone: on silent or vibrate, there are none. The sounds need the new APK.
 - The phone's back button works again on Android 13, 14 and 15. It did nothing there: not on a sheet, a patient's record or any other page. This needs the new APK.
 - Lustre can now connect to the clinic by itself, without the separate Tailscale app. It is off until we turn it on for each phone, and the Tailscale app keeps working until then. This needs the new APK.
+- If Lustre's own connection stops working on a phone that still has the Tailscale app, the phone goes back to Tailscale by itself. This needs the new APK.
 - A role code can now also connect a new phone to the clinic, so setting one up is a single scan. Withdrawing a phone's role disconnects it from the clinic's network too.
 - An urgent update, such as a security fix, can now be required: the app stops on "Update the app to keep going" until it is installed.
 

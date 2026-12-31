@@ -1,8 +1,19 @@
 import { z } from 'zod';
-import { tunnelReportSchema } from '../../../shared/src/tunnel.ts';
+import { TUNNEL_ROLLBACKS, tunnelCountsSchema, tunnelReportSchema } from '../../../shared/src/tunnel.ts';
 import { UpstreamError } from '../errors.ts';
 import { run } from '../run.ts';
 import type { Clinic } from './inventory.ts';
+
+const daySchema = z.object({
+    ...tunnelCountsSchema.shape,
+    day: z.string(),
+    rollbacks: z.number(),
+    // A day adds up many counts, so the limit on one does not hold here.
+    worked: z.number(),
+    failed: z.number(),
+    offline: z.number(),
+    fallbacks: z.number(),
+});
 
 // What `lustre tunnel` prints. Names the clinic gave its phones, never a patient.
 const phoneSchema = z.object({
@@ -13,6 +24,12 @@ const phoneSchema = z.object({
     joined: z.boolean(),
     report: tunnelReportSchema.nullable(),
     reportedAt: z.string().nullable(),
+    // Both missing from a server older than them, and from a list saved before.
+    rollback: z
+        .object({ at: z.string(), reason: z.enum(TUNNEL_ROLLBACKS) })
+        .nullable()
+        .default(null),
+    days: z.array(daySchema).default([]),
 });
 
 export const clinicPhonesSchema = z.object({ readAt: z.number(), phones: z.array(phoneSchema) });

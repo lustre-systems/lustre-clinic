@@ -136,6 +136,8 @@ const handlers = {
     'tunnel.invite': tunnelHandlers.invite,
     'tunnel.joined': tunnelHandlers.joined,
     'tunnel.report': tunnelHandlers.report,
+    'tunnel.count': tunnelHandlers.count,
+    'tunnel.rolledBack': tunnelHandlers.rolledBack,
 
     'device.me': deviceHandlers.me,
     'device.redeem': deviceHandlers.redeem,

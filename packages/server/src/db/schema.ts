@@ -19,6 +19,7 @@ import {
     ROLES,
     TEETH,
     TOLD_VIA,
+    TUNNEL_ROLLBACKS,
     type TunnelReport,
     WHATSAPP_APPS,
 } from '@lustre/shared';
@@ -32,6 +33,7 @@ import {
     integer,
     jsonb,
     pgTable,
+    primaryKey,
     smallint,
     text,
     time,
@@ -347,7 +349,28 @@ export const devices = pgTable('devices', {
     /** What the phone last said about itself. Null until it runs an app with the tunnel. */
     tunnelReport: jsonb('tunnel_report').$type<TunnelReport>(),
     tunnelReportedAt: timestamptz('tunnel_reported_at'),
+    /** Set when the phone switched the tunnel off by itself, until the operator switches it on again. */
+    tunnelRolledBackAt: timestamptz('tunnel_rolled_back_at'),
+    tunnelRollback: text('tunnel_rollback', { enum: TUNNEL_ROLLBACKS }),
 });
+
+/** What each phone's checks of its tunnel found, per clinic day. */
+export const tunnelDays = pgTable(
+    'tunnel_days',
+    {
+        deviceId: uuid('device_id')
+            .notNull()
+            .references(() => devices.id, { onDelete: 'cascade' }),
+        day: date('day').notNull(),
+        worked: integer('worked').notNull().default(0),
+        failed: integer('failed').notNull().default(0),
+        offline: integer('offline').notNull().default(0),
+        fallbacks: integer('fallbacks').notNull().default(0),
+        slowestMs: integer('slowest_ms').notNull().default(0),
+        rollbacks: integer('rollbacks').notNull().default(0),
+    },
+    (t) => [primaryKey({ columns: [t.deviceId, t.day] })],
+);
 
 /** Nodes of phones that lost their role, kept until Tailscale confirms each is gone. */
 export const tailnetRemovals = pgTable('tailnet_removals', {
@@ -496,6 +519,7 @@ export const schema = {
     refEdits,
     roleGrants,
     devices,
+    tunnelDays,
     tailnetRemovals,
     settings,
     license,

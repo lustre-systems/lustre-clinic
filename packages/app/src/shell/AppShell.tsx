@@ -20,7 +20,7 @@ import { type OpenRecordRequest, PatientsCluster, useInvalidatePatients } from '
 import { phoneFilter, SettingsScreen, slidesFor, WhatsNew } from '../screens/settings';
 import { StatsScreen } from '../screens/stats';
 import { color } from '../theme';
-import { useTunnelRest, useTunnelSync } from '../tunnel';
+import { useTunnelRest, useTunnelSync, useTunnelWatch } from '../tunnel';
 import { ApkUpdateBanner } from './ApkUpdateBanner';
 import { BackupsNudge } from './BackupsNudge';
 import { type BackStack, type BackStacks, backFromRoot, createBackStacks } from './backStack';
@@ -80,6 +80,7 @@ export function AppShell() {
     useCrashReportRole(role);
     useTunnelSync();
     useTunnelRest();
+    useTunnelWatch();
 
     const { status } = useConnection();
     const [route, setRoute] = useState<ShellRoute>('app');

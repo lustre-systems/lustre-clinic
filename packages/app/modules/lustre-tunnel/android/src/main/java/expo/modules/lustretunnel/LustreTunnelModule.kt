@@ -24,8 +24,15 @@ class LustreTunnelModule : Module() {
         "enabled" to Tunnel.enabled,
         "carriesTraffic" to Tunnel.carriesTraffic(),
         "tailscaleApp" to Tunnel.hasTailscaleApp(),
+        "rolledBack" to Tunnel.rolledBack,
       )
     }
+
+    Function("stepAside") { Tunnel.stepAside() }
+
+    Function("takeFallbacks") { Tunnel.takeFallbacks() }
+
+    Function("rollbackHeard") { Tunnel.rollbackHeard() }
 
     AsyncFunction("join") Coroutine { invitation: InvitationRecord ->
       withContext(Dispatchers.IO) {
@@ -35,6 +42,14 @@ class LustreTunnelModule : Module() {
 
     AsyncFunction("reaches") Coroutine { url: String, timeoutMs: Int ->
       withContext(Dispatchers.IO) { Tunnel.reaches(url, timeoutMs) }
+    }
+
+    AsyncFunction("reachesDirectly") Coroutine { url: String, timeoutMs: Int ->
+      withContext(Dispatchers.IO) { Tunnel.reachesDirectly(url, timeoutMs) }
+    }
+
+    AsyncFunction("rollBack") Coroutine { reason: String ->
+      withContext(Dispatchers.IO) { Tunnel.rollBack(reason) }
     }
 
     AsyncFunction("setEnabled") Coroutine { on: Boolean ->

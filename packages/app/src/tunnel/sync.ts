@@ -1,4 +1,4 @@
-import type { TunnelReport } from '@lustre/shared';
+import type { TunnelReport, TunnelRollback } from '@lustre/shared';
 import type { TunnelInvitation, TunnelStatus } from '../../modules/lustre-tunnel';
 
 const CHECK_TIMEOUT_MS = 5_000;
@@ -12,6 +12,7 @@ export interface PhoneTunnel {
     join(invitation: TunnelInvitation): Promise<string>;
     reaches(url: string, timeoutMs: number): Promise<boolean>;
     setEnabled(on: boolean): Promise<void>;
+    rollbackHeard(): void;
 }
 
 export interface TunnelServer {
@@ -20,6 +21,8 @@ export interface TunnelServer {
     /** False when that is certainly not this phone's device, or it is gone. */
     joined(input: { nodeId: string; onlyWay: boolean }): Promise<boolean>;
     report(report: TunnelReport): Promise<void>;
+    /** Switches this phone off on the server too. */
+    rolledBack(reason: TunnelRollback): Promise<void>;
 }
 
 /**
@@ -88,8 +91,18 @@ export function createTunnelSync(phone: PhoneTunnel, server: TunnelServer, now: 
         reported = { text, at: now() };
     }
 
+    /** Before anything else, or the server's switch would turn the tunnel straight back on. */
+    async function tellRollback(): Promise<void> {
+        const { rolledBack } = phone.status();
+        if (!rolledBack) return;
+        await server.rolledBack(rolledBack);
+        phone.rollbackHeard();
+        check = null;
+    }
+
     /** Throws when the server does not answer; the next call picks up where this one stopped. */
     return async function sync(healthUrl: string): Promise<void> {
+        await tellRollback();
         const before = await server.state();
         if (!before.invites) {
             // No credentials on the server: a phone that joined earlier still follows the switch.

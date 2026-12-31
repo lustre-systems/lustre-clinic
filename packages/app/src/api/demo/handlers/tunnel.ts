@@ -18,4 +18,8 @@ export const tunnelHandlers = {
     },
 
     report(): void {},
+
+    count(): void {},
+
+    rolledBack(): void {},
 };

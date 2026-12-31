@@ -258,3 +258,59 @@ test('the dashboard sees what each phone reported', async () => {
     expect(seen).toMatchObject({ deviceId, label: 'secretary', joined: true, enabled: false, report });
     expect(seen?.reportedAt).toBeInstanceOf(Date);
 });
+
+describe('a phone that switched its tunnel off by itself', () => {
+    test('stays off, is shown, and is not switched on with the rest', async () => {
+        const { client, deviceId } = await joinedPhone('node1');
+        await client.tunnel.report.mutate({ works: true, route: 'app', tailscaleApp: true });
+        await tunnelService.setEnabled(deviceId, true);
+        await client.tunnel.rolledBack.mutate({ reason: 'unreachable' });
+        await tunnelService.setAllEnabled(true);
+
+        expect((await client.tunnel.state.query()).enabled).toBe(false);
+        const [seen] = await tunnelService.phones();
+        expect(seen?.rollback?.reason).toBe('unreachable');
+        expect(seen?.days[0]?.rollbacks).toBe(1);
+    });
+
+    test('starts clean when the operator switches it on again', async () => {
+        const { client, deviceId } = await joinedPhone('node1');
+        await client.tunnel.rolledBack.mutate({ reason: 'crashed' });
+        await tunnelService.setEnabled(deviceId, true);
+        const [seen] = await tunnelService.phones();
+        expect(seen).toMatchObject({ enabled: true, rollback: null });
+    });
+});
+
+describe('the count of a day', () => {
+    const counts = { worked: 10, failed: 1, offline: 2, fallbacks: 3, slowestMs: 900 };
+
+    test('adds up, and keeps the slowest', async () => {
+        const { client } = await joinedPhone('node1');
+        await client.tunnel.count.mutate(counts);
+        await client.tunnel.count.mutate({ ...counts, slowestMs: 400 });
+        const [seen] = await tunnelService.phones();
+        expect(seen?.days).toHaveLength(1);
+        expect(seen?.days[0]).toMatchObject({
+            worked: 20,
+            failed: 2,
+            offline: 4,
+            fallbacks: 6,
+            slowestMs: 900,
+        });
+    });
+
+    test('follows a phone that changes role, and goes with one that loses it', async () => {
+        const admin = await phone('admin');
+        const { client, token } = await joinedPhone('node1');
+        await client.tunnel.count.mutate(counts);
+        const grant = await deviceService.issue({ role: 'doctor', label: 'Doctor' }, null);
+        await deviceService.redeem(codeOf(grant.payload), token);
+        const seen = await tunnelService.phones();
+        expect(seen.find(({ role }) => role === 'doctor')?.days[0]?.worked).toBe(10);
+
+        await admin.client.device.revoke.mutate({ grantId: grant.id });
+        await deviceService.issue({ role: 'doctor', label: 'Doctor' }, null);
+        expect(await sql`SELECT * FROM tunnel_days`).toHaveLength(0);
+    });
+});

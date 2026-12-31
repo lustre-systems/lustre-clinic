@@ -1,6 +1,6 @@
-import { tunnelReportSchema } from '@lustre/shared';
+import { tunnelCountsSchema, tunnelReportSchema } from '@lustre/shared';
 import { deviceProcedure, router } from '../../trpc/init.ts';
-import { joinedInput } from './tunnel.schema.ts';
+import { joinedInput, rolledBackInput } from './tunnel.schema.ts';
 import { tunnelService } from './tunnel.service.ts';
 
 // Stays outside the license: a locked phone still has to reach the server to unlock.
@@ -16,4 +16,12 @@ export const tunnelRouter = router({
     report: deviceProcedure
         .input(tunnelReportSchema)
         .mutation(({ input, ctx }) => tunnelService.report(ctx.caller, input)),
+
+    count: deviceProcedure
+        .input(tunnelCountsSchema)
+        .mutation(({ input, ctx }) => tunnelService.count(ctx.caller, input)),
+
+    rolledBack: deviceProcedure
+        .input(rolledBackInput)
+        .mutation(({ input, ctx }) => tunnelService.rolledBack(ctx.caller, input.reason)),
 });

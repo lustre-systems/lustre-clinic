@@ -1,14 +1,25 @@
-import { ERROR_CODE, GRANT_TTL_MINUTES, type TunnelReport } from '@lustre/shared';
-import { asc, eq } from 'drizzle-orm';
+import {
+    dateKey,
+    ERROR_CODE,
+    GRANT_TTL_MINUTES,
+    type TunnelCounts,
+    type TunnelReport,
+    type TunnelRollback,
+} from '@lustre/shared';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { config } from '../../config.ts';
 import { db, type Executor } from '../../db/index.ts';
-import { devices, roleGrants, tailnetRemovals } from '../../db/schema.ts';
+import { devices, roleGrants, tailnetRemovals, tunnelDays } from '../../db/schema.ts';
 import { AppError } from '../../errors/AppError.ts';
 import { logger } from '../../logger.ts';
+import { alert } from '../../monitoring/index.ts';
 import { type JoinKey, type TailnetDevice, TailscaleApi } from './tailscale.ts';
 
 const INVITATION_SECONDS = 5 * 60;
 const REMOVE_AFTER_MS = 5_000;
+// Two working weeks, to judge whether a phone can do without the Tailscale app.
+const DAYS_SHOWN = 14;
+const NO_COUNTS: TunnelCounts = { worked: 0, failed: 0, offline: 0, fallbacks: 0, slowestMs: 0 };
 
 interface Caller {
     deviceId: string | null;
@@ -35,6 +46,14 @@ export interface PhoneTunnel {
     joined: boolean;
     report: TunnelReport | null;
     reportedAt: Date | null;
+    rollback: { at: Date; reason: TunnelRollback } | null;
+    /** Newest first. */
+    days: TunnelDay[];
+}
+
+interface TunnelDay extends TunnelCounts {
+    day: string;
+    rollbacks: number;
 }
 
 let api: TailscaleApi | null | undefined;
@@ -80,6 +99,29 @@ async function deviceWithHostname(caller: Caller) {
         .limit(1);
     if (!row) throw AppError.notFound('device');
     return { device: row.device, hostname: hostnameFor(row.codeHash) };
+}
+
+async function addToToday(deviceId: string, counts: TunnelCounts, rollbacks: number): Promise<void> {
+    const day = dateKey(Date.now());
+    await db
+        .insert(tunnelDays)
+        .values({ deviceId, day, ...counts, rollbacks })
+        .onConflictDoUpdate({
+            target: [tunnelDays.deviceId, tunnelDays.day],
+            set: {
+                worked: sql`${tunnelDays.worked} + excluded.worked`,
+                failed: sql`${tunnelDays.failed} + excluded.failed`,
+                offline: sql`${tunnelDays.offline} + excluded.offline`,
+                fallbacks: sql`${tunnelDays.fallbacks} + excluded.fallbacks`,
+                slowestMs: sql`greatest(${tunnelDays.slowestMs}, excluded.slowest_ms)`,
+                rollbacks: sql`${tunnelDays.rollbacks} + excluded.rollbacks`,
+            },
+        });
+}
+
+function rollbackOf(device: typeof devices.$inferSelect): PhoneTunnel['rollback'] {
+    if (!device.tunnelRolledBackAt || !device.tunnelRollback) return null;
+    return { at: device.tunnelRolledBackAt, reason: device.tunnelRollback };
 }
 
 async function removeNow(client: TailscaleApi, nodeId: string): Promise<void> {
@@ -183,6 +225,32 @@ export const tunnelService = {
             .where(eq(devices.id, caller.deviceId));
     },
 
+    async count(caller: Caller, counts: TunnelCounts): Promise<void> {
+        if (!caller.deviceId) return;
+        await addToToday(caller.deviceId, counts, 0);
+    },
+
+    /** The phone already switched itself off. This makes it stay off, and tells the operator. */
+    async rolledBack(caller: Caller, reason: TunnelRollback): Promise<void> {
+        if (!caller.deviceId) return;
+        const [device] = await db
+            .update(devices)
+            .set({ tunnelEnabled: false, tunnelRolledBackAt: new Date(), tunnelRollback: reason })
+            .where(eq(devices.id, caller.deviceId))
+            .returning();
+        if (!device) return;
+        await addToToday(device.id, NO_COUNTS, 1);
+        logger.warn({ deviceId: device.id, reason }, 'phone rolled its tunnel back');
+
+        const phone = device.id.slice(-6);
+        void alert({
+            // Alerts with one code are sent once per 15 minutes, and two phones are two alerts.
+            code: `tunnel.rolled_back.${phone}`,
+            summary: 'A phone switched its tunnel off and went back to the Tailscale app.',
+            context: { role: device.role, reason, phone },
+        });
+    },
+
     /** Inside the transaction that takes the role away, so neither can happen without the other. */
     async queueRemoval(executor: Executor, nodeId: string): Promise<void> {
         await executor.insert(tailnetRemovals).values({ nodeId }).onConflictDoNothing();
@@ -204,6 +272,8 @@ export const tunnelService = {
 
     async phones(): Promise<PhoneTunnel[]> {
         const rows = await db.select().from(devices).orderBy(asc(devices.createdAt));
+        const days = await db.select().from(tunnelDays).orderBy(desc(tunnelDays.day));
+        const daysOf = Map.groupBy(days, (day) => day.deviceId);
         return rows.map((row) => ({
             deviceId: row.id,
             label: row.label,
@@ -212,24 +282,28 @@ export const tunnelService = {
             joined: row.tailnetNodeId !== null,
             report: row.tunnelReport,
             reportedAt: row.tunnelReportedAt,
+            rollback: rollbackOf(row),
+            days: (daysOf.get(row.id) ?? []).slice(0, DAYS_SHOWN).map(({ deviceId: _, ...day }) => day),
         }));
     },
 
     async setEnabled(deviceId: string, enabled: boolean): Promise<void> {
+        const forgiven = enabled ? { tunnelRolledBackAt: null, tunnelRollback: null } : {};
         const changed = await db
             .update(devices)
-            .set({ tunnelEnabled: enabled })
+            .set({ tunnelEnabled: enabled, ...forgiven })
             .where(eq(devices.id, deviceId))
             .returning({ id: devices.id });
         if (changed.length === 0) throw AppError.notFound('device');
         logger.info({ deviceId, enabled }, 'tunnel switched');
     },
 
-    /** On reaches only the phones that proved the tunnel works. Off reaches every phone. */
+    /** On reaches only the phones that proved the tunnel works and never rolled back. Off reaches every phone. */
     async setAllEnabled(enabled: boolean): Promise<void> {
         const rows = await db.select().from(devices);
         for (const row of rows) {
-            if (enabled && !row.tunnelReport?.works) continue;
+            const isReady = row.tunnelReport?.works === true && !row.tunnelRolledBackAt;
+            if (enabled && !isReady) continue;
             await this.setEnabled(row.id, enabled);
         }
     },
