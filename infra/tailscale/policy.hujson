@@ -18,6 +18,12 @@
 		"tag:test-phone":    ["autogroup:owner"],
 	},
 
+	// Lets a phone start from the network map it saved last time, without waiting
+	// for Tailscale's servers. Changes nothing about who may reach what.
+	"nodeAttrs": [
+		{"target": ["tag:test-phone"], "attr": ["cache-network-maps"]},
+	],
+
 	"hosts": {
 		// From the admin console's Machines page. A phone that is removed and
 		// re-added gets new addresses: update them here, or it loses access.
