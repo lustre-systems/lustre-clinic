@@ -110,7 +110,10 @@ object Tunnel {
     val running = start()
     try {
       running.waitUntilUp(UP_TIMEOUT_MS)
-      return answers(url, proxyOf(running), timeoutMs)
+      val proxy = proxyOf(running)
+      // The first connection of a new tunnel can outlast the short limit that
+      // lets the Tailscale app take over, and it is what opens the way.
+      return answers(url, proxy, timeoutMs) || answers(url, proxy, timeoutMs)
     } catch (error: Exception) {
       Log.w(TAG, "check failed: ${error.message}")
       return false
