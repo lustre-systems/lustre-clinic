@@ -40,4 +40,6 @@ gomobile bind -target="$targets" -androidapi 24 -javapkg=com.lustre \
 # Gradle cannot put a local .aar inside a library module, so it gets the parts.
 rm -rf "$out/out"
 mkdir -p "$out/out"
-unzip -q "$out/tailnet.aar" classes.jar 'jni/*' -d "$out/out"
+# -DD gives the files today's date. With the archive's own (1979, always), Gradle
+# takes a rebuilt library of the same size for the old one and packs that.
+unzip -q -DD "$out/tailnet.aar" classes.jar 'jni/*' -d "$out/out"
