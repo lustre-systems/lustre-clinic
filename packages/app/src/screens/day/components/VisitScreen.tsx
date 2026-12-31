@@ -2,7 +2,15 @@ import { PIASTRES_PER_POUND, type Tooth } from '@lustre/shared';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { formatMoney } from '../../../components/domain';
-import { Button, Callout, Chevron, duration, Textarea, useKeyboardHeight } from '../../../components/ui';
+import {
+    Button,
+    Callout,
+    Chevron,
+    duration,
+    selectAllOnFocus,
+    Textarea,
+    useKeyboardHeight,
+} from '../../../components/ui';
 import { StatusToast, useToast } from '../../../feedback';
 import { useLocale, useT } from '../../../i18n';
 import { useHideTabs } from '../../../shell/tabsHidden';
@@ -544,7 +552,7 @@ export function VisitScreen({
                                                         )}
                                                         onChangeText={(entry) => reprice(line.id, entry)}
                                                         keyboardType="decimal-pad"
-                                                        selectTextOnFocus
+                                                        onFocus={selectAllOnFocus}
                                                         accessibilityLabel={t('Cost for {name}', {
                                                             name: line.name,
                                                         })}

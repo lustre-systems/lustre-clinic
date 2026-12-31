@@ -6,6 +6,7 @@ import { color, font, radius, size as sizes, space, Text, type } from '../../the
 import type { FieldLayout } from './Field';
 import { Field } from './Field';
 import { Placeholder } from './Placeholder';
+import { selectAllOnFocus } from './selectAllOnFocus';
 
 export type NumericFieldVariant = 'display' | 'end' | 'inline';
 export type NumericFieldSize = 'amount' | 'body';
@@ -41,8 +42,6 @@ export const NumericField = forwardRef<TextInput, NumericFieldProps>(function Nu
         suffix,
         placeholder,
         selectTextOnFocus = true,
-        selection: suppliedSelection,
-        onSelectionChange,
         ...input
     },
     ref,
@@ -50,7 +49,6 @@ export const NumericField = forwardRef<TextInput, NumericFieldProps>(function Nu
     const isRTL = useIsRTL();
     const t = useT();
     const [focused, setFocused] = useState(false);
-    const [selection, setSelection] = useState<TextInputProps['selection']>();
     const display = variant === 'display';
     const figure = display ? 'figure' : size;
 
@@ -77,21 +75,10 @@ export const NumericField = forwardRef<TextInput, NumericFieldProps>(function Nu
                         accessibilityLabel={t(label ?? placeholder ?? '') || undefined}
                         {...input}
                         keyboardType={keyboardType}
-                        selectTextOnFocus={selectTextOnFocus}
-                        selection={suppliedSelection ?? selection}
                         onFocus={(event) => {
                             setFocused(true);
                             input.onFocus?.(event);
-
-                            if (selectTextOnFocus && !suppliedSelection && input.value) {
-                                requestAnimationFrame(() => {
-                                    setSelection({ start: 0, end: input.value?.length ?? 0 });
-                                });
-                            }
-                        }}
-                        onSelectionChange={(event) => {
-                            setSelection(event.nativeEvent.selection);
-                            onSelectionChange?.(event);
+                            if (selectTextOnFocus) selectAllOnFocus(event);
                         }}
                         onBlur={(event) => {
                             setFocused(false);

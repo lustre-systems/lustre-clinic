@@ -34,6 +34,7 @@ listed.
 ### Fixed
 
 - The back button works again on Android 13, 14 and 15.
+- Typing a price or amount no longer loses the first digit: 50 stays 50, not 0.
 
 ### Updates
 

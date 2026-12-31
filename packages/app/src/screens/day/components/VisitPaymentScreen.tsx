@@ -2,7 +2,15 @@ import { PAYMENT_METHODS, type PaymentMethod } from '@lustre/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { formatMoney, MethodIcon } from '../../../components/domain';
-import { Button, Callout, Chevron, duration, Sheet, useKeyboardHeight } from '../../../components/ui';
+import {
+    Button,
+    Callout,
+    Chevron,
+    duration,
+    Sheet,
+    selectAllOnFocus,
+    useKeyboardHeight,
+} from '../../../components/ui';
 import { DrawnMark, playCue, StatusToast, useToast } from '../../../feedback';
 import { useIsRTL, useT } from '../../../i18n';
 import { useHideTabs } from '../../../shell/tabsHidden';
@@ -477,7 +485,7 @@ export function VisitPaymentScreen({
                         onChangeText={setPaidClamped}
                         keyboardType="decimal-pad"
                         accessibilityLabel={t('Amount paid')}
-                        selectTextOnFocus
+                        onFocus={selectAllOnFocus}
                         style={[styles.paidInput, { textAlign: isRTL ? 'left' : 'right' }]}
                         testID="visit-payment-amount"
                     />

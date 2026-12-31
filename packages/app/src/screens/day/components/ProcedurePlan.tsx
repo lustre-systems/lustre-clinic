@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { MoneyValue, ToothGroupCard } from '../../../components/domain';
 import { poundsToPiastres, toPounds } from '../../../components/domain/money';
-import { duration } from '../../../components/ui';
+import { duration, selectAllOnFocus } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { border, color, font, radius, size, space, Text, type } from '../../../theme';
 import type { ProcedureCategory, RequestError } from '../data';
@@ -189,7 +189,7 @@ export function ProcedurePlan({
                                                 value={String(toPounds(item.price))}
                                                 onChangeText={(entry) => reprice(item.id, entry)}
                                                 keyboardType="number-pad"
-                                                selectTextOnFocus
+                                                onFocus={selectAllOnFocus}
                                                 accessibilityLabel={t('Price for {name}', {
                                                     name: item.name,
                                                 })}

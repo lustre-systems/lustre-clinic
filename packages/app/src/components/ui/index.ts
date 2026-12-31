@@ -90,6 +90,7 @@ export type { StepViewProps } from './StepView';
 export { StepView } from './StepView';
 export type { SwitchProps } from './Switch';
 export { Switch } from './Switch';
+export { selectAllOnFocus } from './selectAllOnFocus';
 export type { TagProps, TagTone, TagVariant } from './Tag';
 export { Tag } from './Tag';
 export type { TextareaProps } from './Textarea';
