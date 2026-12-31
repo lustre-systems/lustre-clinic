@@ -63,6 +63,8 @@ export async function checkTunnel(
     }
 
     const tailscaleWorks = await phone.reachesDirectly(healthUrl, CHECK_TIMEOUT_MS);
+    // Switched off under the check, which is why it failed.
+    if (!phone.status().enabled) return { result: 'unused', memory: { ...emptyMemory(), counts } };
     if (!tailscaleWorks) {
         counts.offline += 1;
         return { result: 'offline', memory: { ...memory, counts } };

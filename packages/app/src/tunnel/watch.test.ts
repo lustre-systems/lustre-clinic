@@ -5,7 +5,13 @@ const URL = 'http://100.1.1.1:3000/trpc/health.check';
 const MINUTE = 60_000;
 
 function setUp() {
-    const world = { tunnel: true, tailscale: true, enabled: true, now: 1_000_000 };
+    const world = {
+        tunnel: true,
+        tailscale: true,
+        enabled: true,
+        switchedOffMidCheck: false,
+        now: 1_000_000,
+    };
     const calls: string[] = [];
     let memory = emptyMemory();
     const phone: WatchedTunnel = {
@@ -16,7 +22,10 @@ function setUp() {
             tailscaleApp: world.tailscale,
             rolledBack: null,
         }),
-        reaches: async () => world.tunnel,
+        reaches: async () => {
+            if (world.switchedOffMidCheck) world.enabled = false;
+            return world.tunnel && world.enabled;
+        },
         reachesDirectly: async () => world.tailscale,
         stepAside: () => {
             calls.push('step aside');
@@ -67,6 +76,14 @@ describe('a tunnel that fails while Tailscale works', () => {
         await check();
         expect(calls).not.toContain('roll back unreachable');
     });
+});
+
+test('being switched off during a check is not a failure', async () => {
+    const { world, calls, check, memory } = setUp();
+    world.switchedOffMidCheck = true;
+    expect(await check()).toBe('unused');
+    expect(calls).toEqual([]);
+    expect(memory().counts.failed).toBe(0);
 });
 
 test('no internet, or no Tailscale app to go back to, never switches it off', async () => {
