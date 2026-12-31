@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Compiles go/ into .build/<abi>/ for the Gradle module, which runs this itself.
+# Compiles go/ into android/build/native/out/ for the Gradle module, which runs this itself.
 #   ./build-native.sh arm64-v8a [x86_64 ...]
 set -euo pipefail
 cd "$(dirname "$0")"
-root=$PWD
+# Under android/build, which the release JS bundler leaves out of its inputs.
+out="$PWD/android/build/native"
 
 declare -A GO_ARCH=([arm64-v8a]=arm64 [x86_64]=amd64 [armeabi-v7a]=arm [x86]=386)
 
 export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.1.12297006}"
-export GOBIN="$root/.build/bin"
+export GOBIN="$out/bin"
 export PATH="$GOBIN:$PATH"
 # The build needs a few GB, and /tmp can be a small tmpfs.
-export TMPDIR="$root/.build/tmp" GOTMPDIR="$root/.build/tmp"
+export TMPDIR="$out/tmp" GOTMPDIR="$out/tmp"
 mkdir -p "$TMPDIR"
 
 if ! command -v go >/dev/null; then
@@ -34,9 +35,9 @@ ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384"
 cd go
 go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
 gomobile bind -target="$targets" -androidapi 24 -javapkg=com.lustre \
-    -trimpath -tags "$tags" -ldflags "$ldflags" -o "$root/.build/tailnet.aar" .
+    -trimpath -tags "$tags" -ldflags "$ldflags" -o "$out/tailnet.aar" .
 
 # Gradle cannot put a local .aar inside a library module, so it gets the parts.
-rm -rf "$root/.build/out"
-mkdir -p "$root/.build/out"
-unzip -q "$root/.build/tailnet.aar" classes.jar 'jni/*' -d "$root/.build/out"
+rm -rf "$out/out"
+mkdir -p "$out/out"
+unzip -q "$out/tailnet.aar" classes.jar 'jni/*' -d "$out/out"

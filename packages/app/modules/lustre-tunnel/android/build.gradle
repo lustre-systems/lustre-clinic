@@ -7,7 +7,7 @@ group = 'com.lustre.clinic'
 version = '0.0.0'
 
 def moduleDir = file('..')
-def nativeOut = file('../.build/out')
+def nativeOut = file('build/native/out')
 def abis = (findProperty('reactNativeArchitectures') ?: 'arm64-v8a').toString().split(',').collect { it.trim() }
 
 android {
