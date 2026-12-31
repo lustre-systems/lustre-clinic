@@ -85,6 +85,35 @@ const DEV_STRINGS_XML = `<?xml version="1.0" encoding="utf-8"?>
 </resources>
 `;
 
+// The launcher icon with a DEV badge. Its images carry their own names, so one
+// size is enough: a debug `ic_launcher_foreground` would lose to the release's
+// at every density it was not drawn for.
+const DEV_ICON_XML = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground_dev"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome_dev"/>
+</adaptive-icon>
+`;
+
+const DEV_ICON_IMAGES = {
+    'ic_launcher_foreground_dev.png': 'android-icon-foreground-dev.png',
+    'ic_launcher_monochrome_dev.png': 'android-icon-monochrome-dev.png',
+};
+
+async function writeDevIcon(resFolder, assetsFolder) {
+    const xmlFolder = path.join(resFolder, 'mipmap-anydpi-v26');
+    await fs.mkdir(xmlFolder, { recursive: true });
+    await fs.writeFile(path.join(xmlFolder, 'ic_launcher.xml'), DEV_ICON_XML);
+    await fs.writeFile(path.join(xmlFolder, 'ic_launcher_round.xml'), DEV_ICON_XML);
+
+    const imageFolder = path.join(resFolder, 'mipmap-xxxhdpi');
+    await fs.mkdir(imageFolder, { recursive: true });
+    for (const [name, asset] of Object.entries(DEV_ICON_IMAGES)) {
+        await fs.copyFile(path.join(assetsFolder, asset), path.join(imageFolder, name));
+    }
+}
+
 function withDevIdentity(config) {
     const suffixed = withAppBuildGradle(config, (cfg) => {
         cfg.modResults.contents = applyDevReleaseBuildType(applyDevApplicationId(cfg.modResults.contents));
@@ -100,6 +129,11 @@ function withDevIdentity(config) {
             const releaseFile = path.join(cfg.modRequest.platformProjectRoot, DEV_RELEASE_STRINGS_PATH);
             await fs.mkdir(path.dirname(releaseFile), { recursive: true });
             await fs.writeFile(releaseFile, DEV_STRINGS_XML);
+
+            const sources = path.join(cfg.modRequest.platformProjectRoot, 'app', 'src');
+            const assets = path.join(cfg.modRequest.projectRoot, 'assets');
+            await writeDevIcon(path.join(sources, 'debug', 'res'), assets);
+            await writeDevIcon(path.join(sources, 'devRelease', 'res'), assets);
             return cfg;
         },
     ]);
