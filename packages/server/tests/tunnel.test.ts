@@ -273,6 +273,16 @@ describe('a phone that switched its tunnel off by itself', () => {
         expect(seen?.days[0]?.rollbacks).toBe(1);
     });
 
+    test('joins afresh when its place on the tailnet was deleted, and only then', async () => {
+        const { client } = await joinedPhone('node1');
+        await client.tunnel.rolledBack.mutate({ reason: 'unreachable' });
+        expect((await client.tunnel.state.query()).nodeId).toBe('node1');
+
+        tailscale.devices.delete('node1');
+        await client.tunnel.rolledBack.mutate({ reason: 'unreachable' });
+        expect((await client.tunnel.state.query()).nodeId).toBeNull();
+    });
+
     test('starts clean when the operator switches it on again', async () => {
         const { client, deviceId } = await joinedPhone('node1');
         await client.tunnel.rolledBack.mutate({ reason: 'crashed' });

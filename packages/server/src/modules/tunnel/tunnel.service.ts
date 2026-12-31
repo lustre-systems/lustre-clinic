@@ -124,6 +124,23 @@ function rollbackOf(device: typeof devices.$inferSelect): PhoneTunnel['rollback'
     return { at: device.tunnelRolledBackAt, reason: device.tunnelRollback };
 }
 
+/**
+ * A phone whose place on the tailnet was deleted cannot recover by being switched
+ * on again. Once the server forgets that place, the phone joins afresh by itself.
+ */
+async function forgetIfGone(device: typeof devices.$inferSelect): Promise<void> {
+    const client = tailscale();
+    if (!client || !device.tailnetNodeId) return;
+    try {
+        const found = await client.device(device.tailnetNodeId);
+        if (found) return;
+    } catch (err) {
+        logger.warn({ err, deviceId: device.id }, 'could not look the phone up on the tailnet');
+        return;
+    }
+    await db.update(devices).set({ tailnetNodeId: null }).where(eq(devices.id, device.id));
+}
+
 async function removeNow(client: TailscaleApi, nodeId: string): Promise<void> {
     try {
         await client.removeDevice(nodeId);
@@ -240,6 +257,7 @@ export const tunnelService = {
             .returning();
         if (!device) return;
         await addToToday(device.id, NO_COUNTS, 1);
+        await forgetIfGone(device);
         logger.warn({ deviceId: device.id, reason }, 'phone rolled its tunnel back');
 
         const phone = device.id.slice(-6);
