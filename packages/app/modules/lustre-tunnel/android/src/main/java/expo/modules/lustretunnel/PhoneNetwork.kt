@@ -15,7 +15,7 @@ class PhoneNetwork(context: Context) : Platform {
   private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
   /** True while the Tailscale app is on: a VPN that gave this phone a tailnet address. */
-  fun hasTailscaleApp(): Boolean {
+  override fun hasTailscaleApp(): Boolean {
     val network = connectivity.activeNetwork ?: return false
     if (!isVpn(network)) return false
     val addresses = connectivity.getLinkProperties(network)?.linkAddresses ?: return false

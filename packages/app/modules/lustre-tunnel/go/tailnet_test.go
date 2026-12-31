@@ -119,3 +119,18 @@ func TestParseInterfaces(t *testing.T) {
 		t.Fatalf("got addresses %v", interfaces[0].AltAddrs)
 	}
 }
+
+type fakePhone struct{ hasTailscaleApp bool }
+
+func (fakePhone) InterfacesJSON() string   { return "[]" }
+func (fakePhone) DefaultInterface() string { return "" }
+func (p fakePhone) HasTailscaleApp() bool  { return p.hasTailscaleApp }
+
+func TestDialGivesUpEarlyOnlyWithTheTailscaleAppToFallBackTo(t *testing.T) {
+	if got := dialTimeout(fakePhone{hasTailscaleApp: true}); got != fallbackDialTimeout {
+		t.Errorf("with the Tailscale app: %v", got)
+	}
+	if got := dialTimeout(fakePhone{hasTailscaleApp: false}); got != onlyWayDialTimeout {
+		t.Errorf("without it: %v", got)
+	}
+}
