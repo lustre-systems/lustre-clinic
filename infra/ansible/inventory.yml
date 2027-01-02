@@ -31,6 +31,7 @@ all:
             migrate_on_boot: false
             discord_env: LUSTRE_DISCORD_WEBHOOK_URL
             heartbeat_env: LUSTRE_HEARTBEAT_URL
+            join_page_url: https://join.lustresystems.com/join/
           - name: dev
             environment: development
             api_port: 3001

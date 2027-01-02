@@ -174,7 +174,7 @@ Without them nothing changes: role codes carry no key and phones keep using the 
 - Withdrawing a role removes the phone's device from the tailnet, retrying every minute while Tailscale is out of reach. Devices of the separate Tailscale app are not Lustre's to remove: delete those in the admin console.
 - When the clinic is closed and the app has been in the background for 30 minutes, the tunnel stops until the app is opened. Reminders still ring.
 
-`bun ship --apk` also publishes the APK to the GitHub release `app`, and `.github/workflows/pages.yml` publishes the join page, for phones that are not on the tailnet yet. Turn GitHub Pages on (Settings → Pages → Source: GitHub Actions), then set `join_page_url` on the prod stack in the inventory to `https://lustre-systems.github.io/lustre-clinic/join/`. Until it is set, codes open the clinic's own page, which only a phone already on the tailnet can load.
+`bun ship --apk` also publishes the APK to the GitHub release `app`, and `.github/workflows/pages.yml` publishes the join page, for phones that are not on the tailnet yet. Turn GitHub Pages on (Settings → Pages → Source: GitHub Actions), then set `join_page_url` on the prod stack in the inventory to `https://join.lustresystems.com/join/`. Until it is set, codes open the clinic's own page, which only a phone already on the tailnet can load.
 
 Building the APK needs Go.
 
