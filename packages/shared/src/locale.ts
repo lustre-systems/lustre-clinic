@@ -1967,7 +1967,6 @@ export const COPY_AR = {
     'Adding a procedure? Tap the tooth.': 'تضيف إجراءً؟ اضغط السن.',
     'Baby teeth? Switch at the top.': 'أسنان لبنية؟ بدّل من الأعلى.',
     'The day, clearer at a glance': 'يومك أوضح من أول نظرة',
-    'A check and a soft sound confirm a finished action.': 'علامة صح وصوت خفيف يؤكدان أن ما فعلته قد تم.',
     'In Settings › Procedures & prices, open a procedure.': 'في الإعدادات ← الإجراءات والأسعار، افتح إجراءً.',
     'Tap Add a requirement.': 'اضغط «إضافة متطلب».',
     'Pick what every patient needs first.': 'اختر ما يحتاجه كل مريض أولًا.',

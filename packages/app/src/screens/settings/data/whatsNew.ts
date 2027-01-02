@@ -38,7 +38,7 @@ export type ShownSlide = WhatsNewSlide & { version: string };
 
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
     {
-        version: '1.14.0',
+        version: '2.0.0',
         slides: [
             {
                 id: 'requirements',
@@ -66,7 +66,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
             },
             {
                 id: 'tooth-chart',
-                audience: 'everyone',
+                audience: 'doctor',
                 art: 'tooth',
                 title: 'Pick a tooth on a drawing of the mouth',
                 steps: [
@@ -77,13 +77,10 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
             },
             {
                 id: 'day-touches',
-                audience: 'everyone',
+                audience: 'doctor',
                 art: 'day',
                 title: 'The day, clearer at a glance',
-                steps: [
-                    'The next patient’s card says what they are in for.',
-                    'A check and a soft sound confirm a finished action.',
-                ],
+                steps: ['The next patient’s card says what they are in for.'],
             },
             {
                 id: 'foldables',
